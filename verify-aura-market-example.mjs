@@ -12,8 +12,7 @@ import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './pilot/aura-m
 import { connectBlockRpc, measureBlockObservation } from './range-block-observation.mjs';
 import { balances, checkInstruction, finalizedTransaction, getAccount } from './settlement-reserve-devnet.mjs';
 
-export async function verifyMarketExample({ rpc, connectSource }) {
-  const example = JSON.parse(await readFile(new URL('./pilot/aura-market-example.json', import.meta.url), 'utf8'));
+export async function verifyMarketSettlement(rpc, example) {
   assert.equal(example.program, PROOF_MARKET_PROGRAM);
   const loader = 'BPFLoaderUpgradeab1e11111111111111111111111';
   const program = await getAccount(rpc, example.program);
@@ -63,7 +62,12 @@ export async function verifyMarketExample({ rpc, connectSource }) {
     const fee = signers(closing)[0] === key ? closing.meta.fee : 0n;
     assert.equal(after - before + fee, amount);
   }
+  return { record, opening, reports, closing };
+}
 
+export async function verifyMarketExample({ rpc, connectSource }) {
+  const example = JSON.parse(await readFile(new URL('./pilot/aura-market-example.json', import.meta.url), 'utf8'));
+  const { record } = await verifyMarketSettlement(rpc, example);
   const source = await measureBlockObservation(await connectSource(), record.cutoff);
   assert.equal(JSON.stringify(source), example.evidence, 'The finalized source returned different evidence bytes.');
   const threshold = BigInt(JSON.parse(example.terms).threshold);

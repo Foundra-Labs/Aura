@@ -24,6 +24,7 @@ async function archiveVerifiedSettlement() {
 async function checkPagesSite() {
   const origin = `https://${target}`;
   const expectedOracleStyle = await readFile(new URL('./oracle/style.css', import.meta.url), 'utf8');
+  const expectedRehearsal = await readFile(new URL('./oracle/rehearsal-proof.json', import.meta.url), 'utf8');
   const request = async path => {
     const response = await fetch(origin + path, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
     if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}.`);
@@ -31,7 +32,7 @@ async function checkPagesSite() {
   };
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
-      const [page, venues, aura, guide, board, oracleResponse, oracleStyle] = await Promise.all([
+      const [page, venues, aura, guide, board, oracleResponse, oracleStyle, rehearsalResponse] = await Promise.all([
         request('/markets/').then(response => response.text()),
         request('/api/market-feeds').then(response => response.json()),
         request('/api/aura-feed').then(response => response.json()),
@@ -39,8 +40,9 @@ async function checkPagesSite() {
         request('/api/aura-wagers').then(response => response.json()),
         request('/oracle/'),
         request('/oracle/style.css').then(response => response.text()),
+        request('/oracle/rehearsal-proof.json'),
       ]);
-      const oracle = await oracleResponse.text();
+      const [oracle, rehearsal] = await Promise.all([oracleResponse.text(), rehearsalResponse.text()]);
       if (!page.includes('id="wagers-title"') || !page.includes('id="feed-title"') || guide.format !== 'foundra-aura/agent-guide/v1' ||
           guide.network !== 'solana:devnet' || venues.format !== 'foundra-aura/market-feeds/v1' ||
           !['polymarket', 'kalshi'].every(source => venues.providers?.some(provider => provider.source === source &&
@@ -51,6 +53,8 @@ async function checkPagesSite() {
           board.status !== 'fresh' || !Array.isArray(board.wagers) || guide.oracleExplorer !== '/oracle/' ||
           !page.includes('href="/oracle/"') || !oracle.includes('Verified historical record') ||
           !oracle.includes("id='evaluator-status'") || !oracle.includes('Finalized devnet deployment') ||
+          !oracle.includes('/oracle/rehearsal-proof.json') || rehearsal !== expectedRehearsal ||
+          !rehearsalResponse.headers.get('Content-Type')?.startsWith('application/json') ||
           !oracle.includes("href='/oracle/style.css'") ||
           !oracleResponse.headers.get('Content-Security-Policy')?.includes("script-src 'none'") ||
           oracleStyle !== expectedOracleStyle) {
