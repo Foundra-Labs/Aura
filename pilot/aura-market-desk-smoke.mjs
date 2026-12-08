@@ -240,16 +240,18 @@ assert.equal(nativeEvidence.slot, blockCutoff + 2);
 assert.equal(nativeEvidence.count, 2);
 assert.equal(nativeEvidence.verdict, 'yes');
 assert.match(JSON.parse(nativeEvidence.document).signaturesSha256, /^[a-f0-9]{64}$/);
-assert.deepEqual(await chain.observeFinalizedBlock(fundedBlock, encoder.encode(blockTerms)), nativeEvidence);
-for (const publisher of publishers.slice(0, 2)) {
-  await chain.report(blockInvite.market, publisher.address, nativeEvidence.verdict, encoder.encode(nativeEvidence.document), signerFor(publisher));
+for (const publisher of publishers) {
+  const report = await chain.observeFinalizedBlock(fundedBlock, encoder.encode(blockTerms));
+  assert.deepEqual(report, nativeEvidence);
+  await chain.report(blockInvite.market, publisher.address, report.verdict, encoder.encode(report.document), signerFor(publisher));
 }
 svm.warpToSlot(fundedBlock.reportBy);
 await chain.close(blockInvite.market, relayer.address, signerFor(relayer));
 const paidBlock = await chain.read(blockInvite.market);
 assert.equal(paidBlock.status, 'paid-yes');
+assert.deepEqual(paidBlock.reports.map(report => report.publisher), publishers.map(publisher => publisher.address));
 assert.equal((await documentChecks(paidBlock, blockTerms, nativeEvidence.document)).complete, true);
-console.log('Finalized Solana block evidence was reproduced and signed by two publishers before a verified payout.');
+console.log('Three distinct local test signers reproduced finalized block evidence and signed reports before a verified LiteSVM payout.');
 
 const env = { ASSETS: { fetch: async () => new Response('market assets') } };
 const base = 'https://aura.example';
