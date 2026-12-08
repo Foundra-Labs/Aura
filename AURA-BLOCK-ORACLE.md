@@ -12,6 +12,7 @@ Lean reports `propext` and `Quot.sound` for the window theorem and `propext` for
 lake build Foundra.AuraBlockOracle
 mkdir -p build
 lake exe lean-svm build Foundra.AuraBlockOracle Foundra.AuraBlockOracle.evaluateEntrypoint -o build/aura-block-oracle.so --certify
+lake env lean --run AuraOracleExplorer.lean --check-evaluator-elf build/aura-block-oracle.so
 ```
 
 Run the LiteSVM rehearsal after installing the test dependencies.
@@ -23,7 +24,9 @@ npm run test:aura-block-oracle
 
 The instruction takes zero accounts and six little-endian unsigned 64-bit words, in the order described above. It returns one little-endian u64 containing `1` for Yes or `2` for No. A malformed instruction or an invalid or incomplete window fails.
 
-The test executes the compiled program in LiteSVM and feeds it both boundary cases and observations from the pinned devnet settlement fixture. The reader remains responsible for obtaining authentic finalized records and preserving the ordered signatures. Publisher operators verify their evidence independently and sign reports through the separate market program. The evaluator is a local candidate with its own ELF. [Market proof and deployment](AURA-PROOF-MARKET.md)
+The test executes the compiled program in LiteSVM and feeds it both boundary cases and observations from the pinned devnet settlement fixture. The reader obtains authentic finalized records and preserves the ordered signatures. Publisher operators verify their evidence independently and sign reports through the separate market program. [Market proof and deployment](AURA-PROOF-MARKET.md)
+
+The evaluator deployment finalized on Solana devnet at slot `530789441`. Its deployed 904-byte ELF matches the certified build. An unsigned devnet simulation at slot `530789443` returned Yes in 131 compute units using the archived block observation. Aura’s earlier live wager was funded and settled through the separate market program. [Evaluator program](https://explorer.solana.com/address/HTYag1HWmKWD4u4qDNLq1a7rATF9BRm4r5NhA6vDasSg?cluster=devnet) · [Deployment transaction](https://explorer.solana.com/tx/4L5jLbRYgja4hvveURt54sXAUNiFxTW1LTV4jv3HsR52rvnbvPvhd4sGQFPtt3xuUbDquukexKrDNR6PiaYFS9zL?cluster=devnet) · [Oracle explorer](https://markets.foundraaura.com/oracle/)
 
 ## Oracle Explorer
 

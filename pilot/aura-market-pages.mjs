@@ -50,7 +50,8 @@ async function checkPagesSite() {
           board.format !== 'foundra-aura/wager-board/v1' || board.network !== 'solana:devnet' ||
           board.status !== 'fresh' || !Array.isArray(board.wagers) || guide.oracleExplorer !== '/oracle/' ||
           !page.includes('href="/oracle/"') || !oracle.includes('Verified historical record') ||
-          !oracle.includes("id='evaluator-status'") || !oracle.includes("href='/oracle/style.css'") ||
+          !oracle.includes("id='evaluator-status'") || !oracle.includes('Finalized devnet deployment') ||
+          !oracle.includes("href='/oracle/style.css'") ||
           !oracleResponse.headers.get('Content-Security-Policy')?.includes("script-src 'none'") ||
           oracleStyle !== expectedOracleStyle) {
         throw new Error('The desk, venue feeds, or verified devnet export did not pass verification.');
