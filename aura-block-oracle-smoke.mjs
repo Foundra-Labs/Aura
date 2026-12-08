@@ -125,11 +125,16 @@ try {
   await writeFile(termsPath, recordedTerms);
   const alteredPath = join(temporary, 'altered.json');
   for (const [alter, rejection] of [
-    [result => { result.parentSlot = cutoff; }, /parent before cutoff/],
-    [result => { result.signatures.push(result.signatures[0]); }, /first signatures/],
+    [capture => { capture.records = capture.records.filter(record => record.method !== 'getBlocks'); },
+      /Expected exactly one fixture result for getBlocks/],
+    [capture => { recordFor(capture, 'getBlock').result.parentSlot = cutoff; }, /parent before cutoff/],
+    [capture => {
+      const { signatures } = recordFor(capture, 'getBlock').result;
+      signatures.push(signatures[0]);
+    }, /first signatures/],
   ]) {
     const altered = structuredClone(fixture);
-    alter(recordFor(altered, 'getBlock').result);
+    alter(altered);
     await writeFile(alteredPath, JSON.stringify(altered));
     const result = runPublisher(termsPath, alteredPath);
     assert.equal(result.status, 1);
