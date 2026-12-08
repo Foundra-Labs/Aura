@@ -33,6 +33,8 @@ export async function verifyMarketSettlement(rpc, example) {
   const [opening, closing, ...reports] = await Promise.all(
     [example.opening, example.closing, ...example.reports].map(id => finalizedTransaction(rpc, id)),
   );
+  assert.ok(programData.data.readBigUInt64LE(4) <= opening.slot,
+    'The verified program version must predate wager funding.');
   const market = await prepareAuraProofMarket({ ...record, termsDocument: example.terms });
   assert.equal(market.market, example.market);
   const pot = market.yesStake + market.noStake;
