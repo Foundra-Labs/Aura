@@ -19,6 +19,8 @@ npm run pilot:direct
 
 Open [the local markets desk](http://localhost:3000/markets/). `npm run build:aura-static` builds the website assets in `build/direct-site/`. The Node server and the edge worker each supply the live API routes.
 
+The [public wager board](https://markets.foundraaura.com/markets/#wagers) reads finalized Aura devnet accounts. An operator can set `AURA_PUBLIC_WAGERS` to a comma-separated list of up to 20 funded market addresses approved for public listing by both parties. Unlisted accounts are excluded. The board reports account state, slots, and test lamport amounts and keeps invite links and party identities off the feed. The existing settlement feed supplies the published verification example independently of the board.
+
 Venue adapters are paused by default. Operators can set `AURA_ENABLED_VENUES` to a comma-separated list of `polymarket` and `kalshi` for uses covered by their data permissions. The Solana verifier, paper terminal, and custom drafts work without venue access.
 
 **Official release examples** in the market desk replay the archived BLS December 2024 CPI release and the New York Fed’s SOFR record for January 2, 2025. Each example checks a pinned capture and validates the exact published field. The UI links to the original publisher and lets readers download the checked capture. Run `npm run test:official-sources` to repeat both checks offline. These examples are read-only. Future funded market rules need live capture, complete coverage and a committed edition policy. [BLS CPI release](https://www.bls.gov/news.release/archives/cpi_01152025.htm) · [New York Fed SOFR](https://www.newyorkfed.org/markets/reference-rates/sofr)

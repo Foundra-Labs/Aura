@@ -864,7 +864,14 @@ function openLinkedInvite() {
 window.addEventListener('hashchange', openLinkedInvite);
 openLinkedInvite();
 
-const linkedPost = new URL(location.href).searchParams.get('post');
+const pageParams = new URL(location.href).searchParams;
+const linkedMarket = pageParams.get('market');
+if (linkedMarket && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(linkedMarket)) {
+  selectAuditMarket(linkedMarket);
+  el('audit-form').requestSubmit(el('audit-form').querySelector('button[type="submit"]'));
+}
+
+const linkedPost = pageParams.get('post');
 if (linkedPost) {
   try {
     parseXPostId(linkedPost);

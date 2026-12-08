@@ -8,6 +8,7 @@ const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + r
 const marketFeed = createMarketFeedRoutes({
   enabledSources: enabledMarketSources(process.env.AURA_ENABLED_VENUES),
   heliusApiKey: process.env.AURA_HELIUS_API_KEY,
+  publicWagers: process.env.AURA_PUBLIC_WAGERS,
 });
 
 const port = Number(process.env.PORT ?? 3000);

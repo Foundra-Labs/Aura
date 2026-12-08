@@ -26,6 +26,7 @@ export const directAssets = [
   ['markets/aura-moneyline.js', 'aura-moneyline.js', 'text/javascript'],
   ['markets/aura-stake-match.js', 'aura-stake-match.js', 'text/javascript'],
   ['markets/feeds.js', 'aura-market-feeds.js', 'text/javascript'],
+  ['markets/wager-board.js', 'aura-wager-board.js', 'text/javascript'],
   ['markets/official-releases.mjs', 'aura-official-releases.mjs', 'text/javascript'],
   ['markets/official-bls-cpi.mjs', 'official-bls-cpi.mjs', 'text/javascript'],
   ['markets/official-nyfed-sofr.mjs', 'official-nyfed-sofr.mjs', 'text/javascript'],

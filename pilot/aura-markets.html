@@ -17,6 +17,7 @@
   <script type="module" src="/markets/app.js"></script>
   <script type="module" src="/markets/terminal.js"></script>
   <script type="module" src="/markets/feeds.js"></script>
+  <script type="module" src="/markets/wager-board.js"></script>
   <script type="module" src="/markets/aura-link-ui.js"></script>
   <script type="module" src="/markets/official-releases.mjs"></script>
 </head>
@@ -26,7 +27,7 @@
     <div class="bar-inner wrap">
       <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
       <nav aria-label="Main navigation">
-        <a href="#feeds" aria-current="page">Markets</a><a href="#terminal">Practice</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
+        <a href="#wagers" aria-current="page">Wager board</a><a href="#feeds">Market feeds</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
       </nav>
       <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span><button class="button quiet" id="wallet-button" type="button">Connect wallet</button></div>
     </div>
@@ -38,7 +39,7 @@
         <h1 id="page-title">Take the other side.</h1>
         <p class="masthead-tagline">Peer-to-peer predictions on Solana</p>
         <p>Two named wallets take opposite sides and agree on the terms and evidence before funding a wager.</p>
-        <div class="masthead-actions"><a class="button primary" href="#catalog">Draft a test wager <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="#terminal">Try paper trading</a></div>
+        <div class="masthead-actions"><a class="button primary" href="#wagers">Open wager board <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="#catalog">Draft a test wager</a></div>
       </div>
       <p class="masthead-network"><span aria-hidden="true"></span> Solana devnet · Test SOL only</p>
     </section>
@@ -55,9 +56,34 @@
       <p id="aura-link-feedback" role="status" hidden></p>
     </section>
 
+    <section class="site-section wager-board" id="wagers" aria-labelledby="wagers-title">
+      <div class="section-head wager-board-header">
+        <div><h2 id="wagers-title">Aura wager board</h2><p>Publicly listed wagers and verified settlements on Solana devnet.</p></div>
+        <button class="button quiet" type="button" id="wagers-refresh">Refresh board</button>
+      </div>
+      <div class="wager-columns">
+        <section class="wager-column" aria-labelledby="wagers-open-title">
+          <div class="wager-column-head"><h3 id="wagers-open-title">Open wagers</h3><span id="wagers-count" hidden></span></div>
+          <p class="feed-status" id="wagers-status" role="status">Checking public wagers…</p>
+          <ul class="wager-list" id="wagers-open" hidden></ul>
+          <div class="wager-empty" id="wagers-empty" hidden>
+            <p>No public wagers are open right now.</p>
+            <a class="button quiet" href="#catalog">Draft a test wager</a>
+          </div>
+          <p class="wager-note">Both named wallets fund a wager before it can appear here. Invite links stay with the participants.</p>
+        </section>
+        <section class="wager-column" aria-labelledby="wagers-activity-title">
+          <div class="wager-column-head"><h3 id="wagers-activity-title">Verified activity</h3><a href="/api/aura-feed">Settlement feed</a></div>
+          <p class="feed-status" id="wagers-activity-status" role="status">Checking finalized settlements…</p>
+          <ul class="wager-list" id="wagers-activity" hidden></ul>
+        </section>
+      </div>
+      <noscript><p class="inline-message">Enable JavaScript to read the current board, or open the <a href="/api/aura-wagers">wager board feed</a>.</p></noscript>
+    </section>
+
     <section class="market-feeds site-section" id="feeds" aria-labelledby="feed-title">
       <div class="section-head feed-heading">
-        <div><h2 id="feed-title">Venue reference prices</h2><p>Enabled sources can provide reference prices for your wager.</p></div>
+        <div><h2 id="feed-title">Market feeds</h2><p>External venue prices and rules for drafting an Aura test wager.</p></div>
         <p class="feed-status" id="feed-status" role="status">Checking venue availability…</p>
       </div>
       <div class="feed-controls">
@@ -74,6 +100,10 @@
       <div class="feed-grid" id="feed-markets" aria-label="Venue markets"></div>
       <p class="feed-empty" id="feed-empty" hidden></p>
       <div class="feed-bottom"><p id="feed-count"></p><button type="button" class="button quiet" id="feed-more" hidden>Show more markets</button></div>
+      <div class="venue-destinations" aria-label="Browse original venue markets">
+        <a class="button quiet" href="https://polymarket.com/" target="_blank" rel="noopener noreferrer">Browse Polymarket</a>
+        <a class="button quiet" href="https://kalshi.com/markets" target="_blank" rel="noopener noreferrer">Browse Kalshi</a>
+      </div>
       <noscript><p class="inline-message">Enable JavaScript to load venue quotes.</p></noscript>
     </section>
     <section class="site-section" id="official-releases" aria-labelledby="official-release-title">

@@ -58,10 +58,11 @@ export default {
         }
       }
       const enabledSources = enabledMarketSources(env.AURA_ENABLED_VENUES);
-      const key = enabledSources.join(',');
+      const publicWagers = env.AURA_PUBLIC_WAGERS ?? '';
+      const key = JSON.stringify([enabledSources, publicWagers]);
       const heliusApiKey = env.AURA_HELIUS_API_KEY;
       if (gateway?.key !== key || gateway.heliusApiKey !== heliusApiKey) {
-        gateway = { key, heliusApiKey, route: createMarketFeedRoutes({ enabledSources, heliusApiKey }) };
+        gateway = { key, heliusApiKey, route: createMarketFeedRoutes({ enabledSources, heliusApiKey, publicWagers }) };
       }
       return gateway.route(request, async () => {
         const file = await env.ASSETS.fetch(new Request(new URL('/markets/example.json', request.url)));

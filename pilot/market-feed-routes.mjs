@@ -1,13 +1,14 @@
 import { listSourceMarkets, providers, readOpenSourceMarket, readSourceEvidence, SourceEvidenceError } from './market-sources.mjs';
-import { isAuraMarketAddress, readAuraSettlement, readPublishedAuraMarket } from './aura-published-feed.mjs';
+import { isAuraMarketAddress, readAuraSettlement, readPublicAuraWagers, readPublishedAuraMarket } from './aura-published-feed.mjs';
 import { sourceIdValid, validSourcePin } from './market-source-pin.js';
 
-export const marketFeedPaths = new Set(['/api/market-feeds', '/api/market-evidence', '/api/aura-feed']);
+export const marketFeedPaths = new Set(['/api/market-feeds', '/api/market-evidence', '/api/aura-feed', '/api/aura-wagers']);
 const devnetEndpoints = ['https://api.devnet.solana.com/', 'https://explorer-api.devnet.solana.com/'];
 const maximumBody = 1024 * 1024;
 const freshFor = 30_000;
 const usableFor = 5 * 60_000;
 const auraFeed = { format: 'foundra-aura/verified-market-feed/v1', network: 'solana:devnet' };
+const wagerBoard = { format: 'foundra-aura/wager-board/v1', network: 'solana:devnet' };
 
 export function enabledMarketSources(value) {
   const configured = typeof value === 'string' ? value.split(',').map(source => source.trim()) : [];
@@ -68,8 +69,9 @@ function sample(fetchSnapshot, now) {
 }
 
 export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args), now = () => Date.now(),
-  enabledSources = [], heliusApiKey } = {}) {
+  enabledSources = [], heliusApiKey, publicWagers = '' } = {}) {
   const enabled = new Set(enabledSources);
+  const publicMarkets = [...new Set(publicWagers.split(',').map(address => address.trim()).filter(isAuraMarketAddress))].slice(0, 20);
   const helius = typeof heliusApiKey === 'string' && heliusApiKey.trim()
     ? 'https://devnet.helius-rpc.com/?' + new URLSearchParams({ 'api-key': heliusApiKey.trim() }) : undefined;
   const endpoints = helius ? [helius, ...devnetEndpoints] : devnetEndpoints;
@@ -103,6 +105,7 @@ export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args)
     const example = await loadExample();
     return [await readDevnet(request => readPublishedAuraMarket(example, request))];
   }, now);
+  const boardSample = sample(() => readDevnet(request => readPublicAuraWagers(publicMarkets, request)), now);
 
   async function archivedSettlement(loadArchive, market) {
     if (!loadArchive) return null;
@@ -116,6 +119,11 @@ export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args)
   return async function marketFeed(request, loadExample, loadArchive) {
     const url = new URL(request.url);
     if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405);
+    if (url.pathname === '/api/aura-wagers') {
+      if (url.searchParams.size) return json({ error: 'The public wager board has no filters.' }, 400);
+      const { values: wagers, ...status } = await boardSample();
+      return json({ ...wagerBoard, ...status, wagers }, status.status === 'unavailable' ? 503 : 200);
+    }
     if (url.pathname === '/api/market-feeds') {
       if (url.searchParams.size) {
         if (url.searchParams.size !== 2 || !url.searchParams.has('source') || !url.searchParams.has('id')) {
