@@ -7,6 +7,7 @@
   "baseUrl": "https://markets.foundraaura.com",
   "marketDesk": "/markets/",
   "methodology": "/methodology/",
+  "oracleExplorer": "/oracle/",
   "sourceRepository": { "url": "https://github.com/Foundra-Labs/Aura", "visibility": "public" },
   "program": {
     "address": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",

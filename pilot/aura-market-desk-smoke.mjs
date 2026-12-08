@@ -8,6 +8,16 @@ import { draftFromPost, marketTerms, parseXPostId, previewBlockQuestion, readBlo
 import { runSettlementStep } from './aura-settlement-step.mjs';
 import { wagerPricing } from './aura-moneyline.js';
 
+const builtOracle = readFileSync(new URL('../build/direct-site/oracle/index.html', import.meta.url), 'utf8');
+const builtOracleStyle = readFileSync(new URL('../build/direct-site/oracle/style.css', import.meta.url), 'utf8');
+assert.match(builtOracle, /Verified historical record/);
+assert.match(builtOracle, /id='evaluator-status'/);
+assert.match(builtOracle, /Devnet evaluator deployment pending/);
+assert.match(builtOracle, /href='\/oracle\/style\.css'/);
+assert.doesNotMatch(builtOracle, /<script\b|<style\b/i);
+assert.equal(builtOracleStyle, readFileSync(new URL('./oracle/style.css', import.meta.url), 'utf8'));
+assert.match(readFileSync(new URL('../build/direct-site/markets/index.html', import.meta.url), 'utf8'), /href="\/oracle\/"/);
+
 globalThis.solanaWeb3 = sdk;
 const { createMarketChain, documentChecks, shareMarketInvite, readMarketInvite } =
   await import('../build/direct-site/markets/aura-market-chain.js');
@@ -230,16 +240,18 @@ assert.equal(nativeEvidence.slot, blockCutoff + 2);
 assert.equal(nativeEvidence.count, 2);
 assert.equal(nativeEvidence.verdict, 'yes');
 assert.match(JSON.parse(nativeEvidence.document).signaturesSha256, /^[a-f0-9]{64}$/);
-assert.deepEqual(await chain.observeFinalizedBlock(fundedBlock, encoder.encode(blockTerms)), nativeEvidence);
-for (const publisher of publishers.slice(0, 2)) {
-  await chain.report(blockInvite.market, publisher.address, nativeEvidence.verdict, encoder.encode(nativeEvidence.document), signerFor(publisher));
+for (const publisher of publishers) {
+  const report = await chain.observeFinalizedBlock(fundedBlock, encoder.encode(blockTerms));
+  assert.deepEqual(report, nativeEvidence);
+  await chain.report(blockInvite.market, publisher.address, report.verdict, encoder.encode(report.document), signerFor(publisher));
 }
 svm.warpToSlot(fundedBlock.reportBy);
 await chain.close(blockInvite.market, relayer.address, signerFor(relayer));
 const paidBlock = await chain.read(blockInvite.market);
 assert.equal(paidBlock.status, 'paid-yes');
+assert.deepEqual(paidBlock.reports.map(report => report.publisher), publishers.map(publisher => publisher.address));
 assert.equal((await documentChecks(paidBlock, blockTerms, nativeEvidence.document)).complete, true);
-console.log('Finalized Solana block evidence was reproduced and signed by two publishers before a verified payout.');
+console.log('Three distinct local test signers reproduced finalized block evidence and signed reports before a verified LiteSVM payout.');
 
 const env = { ASSETS: { fetch: async () => new Response('market assets') } };
 const base = 'https://aura.example';

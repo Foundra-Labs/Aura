@@ -54,6 +54,8 @@ export const directAssets = [
   ['methodology/index.html', 'aura-methodology.html', 'text/html'],
   ['methodology/app.js', 'aura-methodology.js', 'text/javascript'],
   ['methodology/agent-guide.json', 'aura-agent-guide.json', 'application/json'],
+  ['oracle/index.html', 'oracle/index.html', 'text/html'],
+  ['oracle/style.css', 'oracle/style.css', 'text/css'],
   ['style.css', 'style.css', 'text/css'],
   ['brand.svg', '../web/foundra-horizontal-gradient.svg', 'image/svg+xml'],
   ['favicon.ico', '../web/favicon.ico', 'image/x-icon'],
@@ -73,7 +75,14 @@ const captureHeaders = {
   Link: '</markets/sources/THIRD-PARTY-NOTICES.txt>; rel="describedby"',
 };
 
+const oraclePageHeaders = {
+  'Cache-Control': 'no-store, no-transform',
+  'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+};
+
 export const directAssetHeaders = {
+  '/oracle/': oraclePageHeaders,
+  '/oracle/index.html': oraclePageHeaders,
   '/markets/sources/bls-cpi-2024-12.html.gz': captureHeaders,
   '/markets/sources/nyfed-sofr-2025-01-02.json': captureHeaders,
 };
