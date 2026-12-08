@@ -37,6 +37,7 @@ jobs:
           npm run test:aura-market-desk
           npm run check:aura-oracle
           npm run build:aura-block-oracle
+          lake env lean --run AuraOracleExplorer.lean --check-evaluator-elf build/aura-block-oracle.so
           npm run test:aura-block-oracle
           npm run test:aura-block-publisher
           npm run build:aura-match

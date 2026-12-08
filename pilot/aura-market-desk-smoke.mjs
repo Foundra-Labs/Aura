@@ -12,7 +12,10 @@ const builtOracle = readFileSync(new URL('../build/direct-site/oracle/index.html
 const builtOracleStyle = readFileSync(new URL('../build/direct-site/oracle/style.css', import.meta.url), 'utf8');
 assert.match(builtOracle, /Verified historical record/);
 assert.match(builtOracle, /id='evaluator-status'/);
-assert.match(builtOracle, /Devnet evaluator deployment pending/);
+assert.match(builtOracle, /Finalized devnet deployment/);
+assert.match(builtOracle, /Finalized deployment slot<\/dt><dd>530789441<\/dd>/);
+assert.match(builtOracle, /Verified evaluator ELF SHA-256/);
+assert.match(builtOracle, /Unsigned devnet simulation at slot 530789443 returned Yes and used 131 compute units/);
 assert.match(builtOracle, /href='\/oracle\/style\.css'/);
 assert.doesNotMatch(builtOracle, /<script\b|<style\b/i);
 assert.equal(builtOracleStyle, readFileSync(new URL('./oracle/style.css', import.meta.url), 'utf8'));

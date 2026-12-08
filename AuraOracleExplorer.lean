@@ -13,11 +13,33 @@ def sha256 (bytes : ByteArray) : String :=
 
 private def artifactSha256 := "167d9a506281d7295e6964779bcfef333e7cc37efb8c5e3f96bde3ad84de862b"
 private def programSha256 := "99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996"
-private def evaluatorDeploymentStatus := "Devnet evaluator deployment pending"
 private def releaseUrl := "https://github.com/Foundra-Labs/Aura/tree/v0.1.0"
 private def releaseFiles := "https://github.com/Foundra-Labs/Aura/blob/v0.1.0"
 private def proofUrl := releaseFiles ++ "/pilot/aura-market-example.json"
 private def replayUrl := releaseFiles ++ "/verify-aura-market-example.mjs"
+
+private structure EvaluatorDeployment where
+  program : String
+  programData : String
+  authority : String
+  signature : String
+  slot : Nat
+  elfBytes : Nat
+  elfSha256 : String
+  simulationSlot : Nat
+  simulationUnits : Nat
+
+private def evaluatorDeployment : Option EvaluatorDeployment := some {
+  program := "HTYag1HWmKWD4u4qDNLq1a7rATF9BRm4r5NhA6vDasSg"
+  programData := "Ckhrz6VWxMR6kFwQs6oJ5Pu2mZmsXKzHqRT7tWhQeTRo"
+  authority := "6teFzrP8qE9qHPwVbgnETBSJ6KRf7CVMaFagR3GUJVWh"
+  signature := "4L5jLbRYgja4hvveURt54sXAUNiFxTW1LTV4jv3HsR52rvnbvPvhd4sGQFPtt3xuUbDquukexKrDNR6PiaYFS9zL"
+  slot := 530789441
+  elfBytes := 904
+  elfSha256 := "1c9f935b4978e4c71faf23e333ead45b03b99eac6cae4523a76973dc568b1208"
+  simulationSlot := 530789443
+  simulationUnits := 131
+}
 
 structure Entry where
   market : String
@@ -61,6 +83,13 @@ private def base58 (text : String) (minLength maxLength : Nat) : Bool :=
 
 private def hexHash (text : String) : Bool :=
   text.length == 64 && text.toList.all fun c => "0123456789abcdef".contains c
+
+private def validDeployment (receipt : EvaluatorDeployment) : Bool :=
+  [receipt.program, receipt.programData, receipt.authority].all (base58 · 32 44) &&
+  receipt.program != receipt.programData && receipt.program != receipt.authority &&
+  receipt.programData != receipt.authority && base58 receipt.signature 64 88 &&
+  hexHash receipt.elfSha256 && receipt.slot > 0 && receipt.simulationSlot ≥ receipt.slot &&
+  receipt.elfBytes > 0 && receipt.simulationUnits > 0
 
 def parseEntry (bytes : ByteArray) : Except String Entry := do
   require (bytes.size ≤ 16_384) "The proof artifact exceeds the size limit."
@@ -157,6 +186,18 @@ private def fact (label value : String) : String :=
 
 private def hashFact (label value : String) : String :=
   s!"<div><dt>{escape label}</dt><dd><code>{escape value}</code></dd></div>"
+
+private def deploymentDetails (entry : Entry) : String :=
+  match evaluatorDeployment with
+  | none => "<p><strong>Devnet evaluator deployment pending</strong></p><p>Lean runs the rule during the site build.</p>"
+  | some receipt => s!"<p><strong>Finalized devnet deployment</strong></p>
+<p>The deployed program evaluates the block window and transaction-count rule. Its verified binary and transaction are recorded below. The historical wager used Aura’s settlement program.</p>
+<dl>{hashFact "Evaluator program" receipt.program}{hashFact "ProgramData account" receipt.programData}
+{hashFact "Upgrade authority" receipt.authority}{hashFact "Deployment signature" receipt.signature}
+{fact "Finalized deployment slot" (toString receipt.slot)}{fact "Certified ELF size" s!"{receipt.elfBytes} bytes"}
+{hashFact "Verified evaluator ELF SHA-256" receipt.elfSha256}</dl>
+<p class='links'>{chainLink "address" receipt.program "Evaluator program"}{chainLink "address" receipt.programData "ProgramData account"}{chainLink "address" receipt.authority "Upgrade authority"}{chainLink "tx" receipt.signature "Deployment transaction"}</p>
+<p>Unsigned devnet simulation at slot {receipt.simulationSlot} returned Yes and used {receipt.simulationUnits} compute units. It used the archived inputs above, including block {entry.block}, {entry.count} transactions, and threshold {entry.threshold}. Lean also evaluates the recorded rule during this site build.</p>"
 
 private def css := r#"
 :root {
@@ -375,13 +416,13 @@ def render (entry : Entry) (site : Bool := false) : String :=
 {fact "Network" "Solana devnet (solana:devnet)"}{fact "Recorded outcome" "Yes"}
 {fact "Finalized settlement slot" (toString entry.settlementSlot)}
 {fact "Yes wallet payout" s!"{comma entry.yesPayout} test lamports"}{fact "No wallet payout" s!"{comma entry.noPayout} test lamports"}
-{hashFact "Market account" entry.market}{hashFact "Aura program" entry.program}</dl>
-<p class='links'>{chainLink "address" entry.market "Market account"}{chainLink "address" entry.program "Program account"}</p></section></div>
+{hashFact "Market account" entry.market}{hashFact "Market settlement program" entry.program}</dl>
+<p class='links'>{chainLink "address" entry.market "Market account"}{chainLink "address" entry.program "Market settlement program"}</p></section></div>
 <div class='grid'><section class='box trail'><h2>Transaction trail</h2><ul>{txn "Funding" entry.opening}{reports}{txn "Settlement" entry.closing}</ul></section>
 <section class='box'><h2>Evidence commitments</h2><dl>
 {hashFact "Feed identifier" entry.feed}{hashFact "Evidence SHA-256" entry.evidenceSha256}{hashFact "Terms SHA-256" entry.termsSha256}
-{hashFact "Proof artifact SHA-256" artifactSha256}{hashFact "Pinned program SHA-256" programSha256}</dl></section></div>
-<section class='box' id='evaluator-status'><h2>Lean oracle evaluator</h2><p><strong>{escape evaluatorDeploymentStatus}</strong></p><p>Lean runs the rule during the site build. The linked on-chain program and transactions identify the historical Aura market settlement.</p></section>
+{hashFact "Proof artifact SHA-256" artifactSha256}{hashFact "Pinned settlement program SHA-256" programSha256}</dl></section></div>
+<section class='box' id='evaluator-status'><h2>Lean oracle evaluator</h2>{deploymentDetails entry}</section>
 <section class='box'><h2>Independently check the record</h2><p>The published Aura verifier checks the historical account, two publisher report transactions, closing transaction, and balance changes against pinned devnet RPC observations. This page displays that result and recomputes document commitments in Lean.</p>
 <p>After installing dependencies in the tagged source, run <code>npm run verify:aura-market-example -- --replay</code> to use its pinned offline RPC fixture.</p>
 <p class='links'><a href='{proofUrl}'>Exact Aura artifact</a><a href='{replayUrl}'>Replay verifier</a><a href='https://markets.foundraaura.com/api/aura-feed?market={escape entry.market}'>Aura settlement feed</a></p></section>
@@ -392,7 +433,8 @@ def selfTest : Bool :=
   sha256 "abc".toUTF8 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" &&
   sha256 "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".toUTF8 ==
     "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" &&
-  escape "<a href='\"&'>" == "&lt;a href=&#39;&quot;&amp;&#39;&gt;"
+  escape "<a href='\"&'>" == "&lt;a href=&#39;&quot;&amp;&#39;&gt;" &&
+  evaluatorDeployment.all validDeployment
 
 end AuraExplorer
 
@@ -409,6 +451,13 @@ def main (args : List String) : IO Unit := do
   unless AuraExplorer.selfTest do throw (IO.userError "SHA-256 or escaping self-test failed.")
   match args with
   | ["--self-test"] => IO.println "SHA-256 and HTML escaping passed."
+  | ["--check-evaluator-elf", path] =>
+    let some receipt := AuraExplorer.evaluatorDeployment
+      | throw (IO.userError "An evaluator deployment receipt is required.")
+    let bytes ← IO.FS.withFile path .read fun handle => handle.read (receipt.elfBytes + 1).toUSize
+    unless bytes.size == receipt.elfBytes && AuraExplorer.sha256 bytes == receipt.elfSha256 do
+      throw (IO.userError "Evaluator ELF differs from the verified devnet deployment receipt.")
+    IO.println "The certified evaluator ELF matches the verified devnet deployment receipt."
   | [input] => IO.println (AuraExplorer.render (← loadEntry input))
   | ["--site", input, output] =>
     let files := siteFiles (← loadEntry input) output
@@ -419,4 +468,4 @@ def main (args : List String) : IO Unit := do
       unless (← IO.FS.readBinFile path) == contents.toUTF8 do
         throw (IO.userError s!"Generated explorer asset differs: {path}. Run npm run build:aura-oracle.")
     IO.println "The Lean-generated explorer HTML and CSS match."
-  | _ => throw (IO.userError "Use: lake env lean --run AuraOracleExplorer.lean [--site|--check-site] INPUT [DIRECTORY]")
+  | _ => throw (IO.userError "Use: lake env lean --run AuraOracleExplorer.lean [--site|--check-site|--check-evaluator-elf] INPUT [DIRECTORY]")
