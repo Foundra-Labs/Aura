@@ -36,6 +36,31 @@
 .market-card p { margin: 0 0 7px; color: #3f3948; font-size: .83rem; line-height: 1.5; }
 .market-card .market-source { color: var(--muted); font-size: .73rem; margin-bottom: 12px; }
 .market-card .button { margin-top: auto; min-height: 36px; }
+#picks { scroll-margin-top: 100px; }
+.headline-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.75rem), 1fr)); gap: 12px; }
+.headline-pick { display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 18px; }
+.headline-pick.shared-pick { border-color: #9071cc; }
+.headline-category { color: #583889; font-size: .74rem; font-weight: 800; }
+.headline-pick h3 { font-size: clamp(1.13rem, 2vw, 1.35rem); line-height: 1.2; letter-spacing: -.025em; }
+.headline-deadline, .headline-rules p { color: var(--muted); font-size: .78rem; }
+.headline-shared { color: #51377c; font-size: .8rem; font-weight: 750; }
+.headline-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: auto; }
+.headline-options .button { min-height: 42px; }
+.aura-terminal-page .headline-options .button[aria-pressed='true'] { color: #fff; background: #5134d4; border-color: #5134d4; }
+.headline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.headline-actions .button { min-height: 35px; }
+.headline-source-link { color: #5134a0; font-size: .8rem; font-weight: 750; }
+.headline-rules { border-top: 1px solid var(--line); padding-top: 8px; font-size: .8rem; }
+.headline-rules summary, #test-tools > summary { cursor: pointer; font-weight: 750; }
+.headline-rules p { margin-block: 8px; }
+#pick-share-status:not(:empty) { margin-top: 10px; }
+#pick-share-link { width: 100%; }
+#pick-creator { margin-top: 12px; padding: 14px 18px; }
+#pick-creator > summary { cursor: pointer; font-weight: 750; }
+#pick-create-form { margin-top: 14px; }
+#pick-create-status:not(:empty) { margin-top: 8px; }
+#test-tools { margin-top: 22px; padding: 14px 18px; }
+#test-tools[open] > summary { margin-bottom: 16px; }
 .challenge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; }
 .live-challenge { gap: 4px; padding: 16px; }
 .live-challenge.shared-challenge { border-color: #9071cc; }

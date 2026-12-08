@@ -243,7 +243,7 @@ el('venue-draft-form').addEventListener('submit', event => {
   });
 });
 el('draft-from-solana').addEventListener('click', () => selectTemplate(templates[0]));
-mountLiveChallenges(challenge => {
+function selectLiveChallenge(challenge) {
   selectTemplate(templates[0]);
   liveChallenge = challenge;
   el('market-question').value = blockMarketQuestion(challenge.minimumTransactions);
@@ -257,7 +257,17 @@ mountLiveChallenges(challenge => {
   el('market-no-stake').value = '0.0002';
   updateDraftOdds();
   el('market-opponent').focus({ preventScroll: true });
-});
+}
+const testTools = el('test-tools');
+if (new URLSearchParams(window.location.search).has('challenge') || window.location.hash === '#challenges') testTools.open = true;
+if (testTools.open) mountLiveChallenges(selectLiveChallenge);
+else {
+  testTools.addEventListener('toggle', function startWalletTests() {
+    if (!testTools.open) return;
+    testTools.removeEventListener('toggle', startWalletTests);
+    mountLiveChallenges(selectLiveChallenge);
+  });
+}
 
 function renderCatalog(category) {
   for (const button of el('market-filters').children) {
