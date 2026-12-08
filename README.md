@@ -19,7 +19,7 @@ npm run pilot:direct
 
 Open [the local markets desk](http://localhost:3000/markets/). `npm run build:aura-static` builds the website assets in `build/direct-site/`. The Node server and the edge worker each supply the live API routes.
 
-**Headline picks** are free browser practice. Pick a side, share the link, and check the outcome against the linked official source and published rule. Create your own challenge by supplying a question, decision rule, source URL, and closing time. The challenge and selected side travel in the link. Picks are stored in the browser and carry no funds or signed or time-stamped record. The board checks deadlines using the device clock and expects people to check official results themselves.
+**Headline picks** are free browser practice. Pick a side, share the link, and check the outcome against the linked official source and published rule. Create your own challenge by supplying a question, decision rule, source URL, and closing time. The challenge and selected side travel in the link. Picks are stored in the browser and carry no funds or signed or time-stamped record. The board checks deadlines using the device clock. The CPI pick can replay a saved capture, and the other picks link to their official result sources.
 
 **Wallet test tools** expose rotating devnet challenges on 9,000-slot boundaries using a sampled finalized devnet slot. Each card commits to a transaction threshold and a 64-slot observation window. A public challenge link contains only the challenge ID. A separate signed invite names the two wallets, stakes, and three publishers and keeps the card's exact deadlines. The first finalized block in the window supplies the evidence. Two matching reports decide the payout, and a no-quorum close returns both stakes. The draft buttons pause when the slot sample is stale. [Challenge feed specification](pilot/aura-agent-guide.json)
 
@@ -28,6 +28,17 @@ Venue adapters are paused by default. Operators can set `AURA_ENABLED_VENUES` to
 **Official release examples** in the market desk replay the archived BLS December 2024 CPI release and the New York Fed’s SOFR record for January 2, 2025. Each example checks a pinned capture and validates the exact published field. The UI links to the original publisher and lets readers download the checked capture. Run `npm run test:official-sources` to repeat both checks offline. These examples are read-only. Future funded market rules need live capture, complete coverage and a committed edition policy. [BLS CPI release](https://www.bls.gov/news.release/archives/cpi_01152025.htm) · [New York Fed SOFR](https://www.newyorkfed.org/markets/reference-rates/sofr)
 
 The [source and asset notices](THIRD-PARTY-NOTICES.txt) include the terms and disclaimers for the publisher captures. [New York Fed Terms of Use](https://www.newyorkfed.org/privacy/termsofuse)
+
+### Capture and replay the November 2026 CPI pick
+
+The practice pick closes at 13:25 UTC on December 10, 2026. Its evidence window runs from the scheduled BLS release at 13:30 UTC through 16:00 UTC. Capture the exact dated archive in a new directory during that window.
+
+```sh
+npm run capture:cpi-pick -- /tmp/aura-november-cpi-pick
+npm run capture:cpi-pick -- --replay /tmp/aura-november-cpi-pick
+```
+
+The resulting `source.html` and `manifest.json` can be replayed at the CPI card under **What decides it?**. Replay checks the supplied byte digest, release identity and exact Table 1 cell. A suppressed reading stays unresolved. The manifest's observation time comes from the collector clock. Independent timestamp evidence is required to establish the publication vintage. [BLS release schedule](https://www.bls.gov/schedule/news_release/cpi.htm)
 
 ### Capture an official edition
 

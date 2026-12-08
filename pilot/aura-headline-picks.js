@@ -1,3 +1,5 @@
+import { cpiPickRule, replayCpiPick } from './aura-cpi-pick.mjs';
+
 const headlines = [
   {
     id: 'goty-gta-vi-2026', category: 'Gaming', question: 'Will GTA VI win Game of the Year?',
@@ -18,10 +20,10 @@ const headlines = [
     rule: 'Yes if the upper end of the target range in the official December 8–9 FOMC statement is below 4.00%. No if it is 4.00% or higher. Use the statement for this meeting only.',
   },
   {
-    id: 'us-cpi-november-2026', category: 'Markets', question: 'Will U.S. inflation come in at 3% or higher?',
-    closesAt: '2026-12-10T13:25:00Z', source: 'Bureau of Labor Statistics',
+    id: cpiPickRule.id, category: 'Markets', question: 'Will U.S. inflation come in at 3% or higher?',
+    closesAt: cpiPickRule.closesAt, source: 'Bureau of Labor Statistics',
     sourceUrl: 'https://www.bls.gov/schedule/news_release/cpi.htm',
-    rule: 'Use the first November 2026 CPI release. Yes if Table 1 shows an unadjusted 12-month change of at least 3.0% for CPI-U, U.S. city average, all items. No below 3.0%.',
+    rule: 'Use the dated December 10 BLS archive for November 2026 CPI. Yes at 3.0% or higher in Table 1, CPI-U, U.S. city average, all items, unadjusted 12-month change. No below 3.0%. The capture window ends at 16:00 UTC on release day.',
   },
 ];
 
@@ -80,6 +82,59 @@ function pickLink(headline, side) {
   if (headline.topic) link.searchParams.set('topic', headline.topic);
   link.hash = 'picks';
   return link;
+}
+
+function cpiReplayForm() {
+  const form = element('form', '', 'headline-cpi-replay');
+  const html = element('input');
+  html.type = 'file';
+  html.accept = '.html,.htm,text/html';
+  html.required = true;
+  const manifest = element('input');
+  manifest.type = 'file';
+  manifest.accept = '.json,application/json';
+  manifest.required = true;
+  const htmlLabel = element('label', 'Saved BLS release HTML');
+  const manifestLabel = element('label', 'Capture manifest JSON');
+  htmlLabel.append(html);
+  manifestLabel.append(manifest);
+  const submit = element('button', 'Replay CPI outcome', 'button quiet');
+  submit.type = 'submit';
+  const result = element('p');
+  result.setAttribute('role', 'status');
+  form.append(htmlLabel, manifestLabel, submit, result);
+  form.addEventListener('change', () => { result.textContent = ''; });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (Date.now() < Date.parse(cpiPickRule.scheduledAt)) {
+      result.textContent = 'Replay opens after the scheduled BLS release.';
+      return;
+    }
+    const archive = html.files?.[0];
+    const ruleManifest = manifest.files?.[0];
+    if (!archive || !ruleManifest) return;
+    if (archive.size > 4 * 1024 * 1024 || ruleManifest.size > 8 * 1024) {
+      result.textContent = 'Choose the original release HTML and its small capture manifest.';
+      return;
+    }
+    submit.disabled = true;
+    html.disabled = true;
+    manifest.disabled = true;
+    result.textContent = '';
+    try {
+      const verified = await replayCpiPick(new Uint8Array(await archive.arrayBuffer()), JSON.parse(await ruleManifest.text()));
+      if (Date.parse(verified.observedAt) > Date.now()) throw new Error('The capture time is in the future.');
+      result.textContent = verified.outcome === 'unresolved' ? 'Unresolved. The captured release has no usable headline reading.' :
+        `Replay result: ${sideLabels[verified.outcome]} at ${verified.displayValue}. The supplied capture matches its digest and the pick rule.`;
+    } catch {
+      result.textContent = 'The supplied capture could not be verified against the CPI pick rule.';
+    } finally {
+      submit.disabled = false;
+      html.disabled = false;
+      manifest.disabled = false;
+    }
+  });
+  return form;
 }
 
 function pickCard(headline) {
@@ -150,6 +205,7 @@ function pickCard(headline) {
   link.rel = 'noopener noreferrer';
   resolution.append(element('summary', 'What decides it?'),
     element('p', `${rule} If the source publishes no clear result, the pick stays unresolved.`), link);
+  if (id === cpiPickRule.id) resolution.append(cpiReplayForm());
   card.append(element('p', category, 'headline-category'), heading);
   if (shared) card.append(shared);
   card.append(deadline, options, actions, resolution);
