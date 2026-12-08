@@ -1,0 +1,106 @@
+.aura-link-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding: 11px 14px;
+  border: 1px solid #e1ddeb;
+  border-radius: 12px;
+  background: #f3f0fb;
+  color: #4d445d;
+  font-size: .83rem;
+}
+.aura-link-connected { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aura-link-connected span { color: #382371; font-weight: 750; }
+.aura-link-identity #aura-link-feedback { flex-basis: 100%; }
+
+.creation-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, .88fr); gap: 13px; align-items: start; }
+.source-drafts { margin-bottom: 12px; }
+.source-drafts h3 { margin: 0 0 6px; font-size: 1.12rem; }
+.source-drafts .muted { margin-bottom: 11px; }
+.official-release-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 12px; }
+.official-release-card { min-height: auto; }
+.official-release-card .controls { flex-wrap: wrap; }
+.official-release-digest { overflow-wrap: anywhere; }
+#custom-drafts .creation-grid { margin-top: 12px; }
+#venue-schedule { margin-bottom: 7px; }
+.market-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.market-filters .filter { min-height: 35px; color: #62566c; padding: 4px 11px; border-radius: 7px; font-weight: 740; }
+.market-filters .filter.active, .market-filters .filter:hover { color: #40277d; background: #ece6fb; }
+.market-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.market-card { display: flex; flex-direction: column; align-items: flex-start; padding: 13px; min-width: 0; }
+.market-card .market-category { color: #624593; font-size: .69rem; font-weight: 790; }
+.market-card h3 { font-size: .99rem; font-weight: 800; margin: 5px 0 4px; }
+.market-card p { margin: 0 0 7px; color: #3f3948; font-size: .83rem; line-height: 1.5; }
+.market-card .market-source { color: var(--muted); font-size: .73rem; margin-bottom: 12px; }
+.market-card .button { margin-top: auto; min-height: 36px; }
+.x-draft { background: #f0ecfa; border-color: #e1d9f4; }
+.x-draft h2, .market-workspace h2 { margin: 0 0 5px; font-size: 1.22rem; letter-spacing: -.035em; font-weight: 800; }
+.x-draft > p { margin-bottom: 10px; }
+.market-workspace { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; align-items: start; }
+.market-workspace #invite,.market-workspace #verify { min-width: 0; }
+.market-workspace button[type=submit],.market-review button { margin-top: 7px; }
+.market-workspace .inline-message { overflow-wrap:anywhere; }
+#create { margin-top: 16px; padding: clamp(17px, 3vw, 30px); border-color: #c8b7ed; }
+#create .section-head { align-items: start; margin-bottom: 6px; }
+#create .section-head h2 { font-size: clamp(1.45rem, 3vw, 2.15rem); }
+#create .section-head > a { min-height: 34px; padding: 6px 9px; }
+.wager-form { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0,.92fr); gap: clamp(14px,3vw,37px); align-items: start; }
+.wager-fields, .wager-settings { min-width: 0; }
+.wager-settings { padding-left: clamp(10px,2vw,23px); border-left: 1px solid #e4dcee; }
+.wager-settings > .primary { margin-top: 11px; width: 100%; }
+.wager-payoff { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; margin:3px 0 15px; padding:1px; border-radius:10px; overflow:hidden; background:#e3daef; }
+.wager-payoff div { padding:9px 10px; background:#f8f5fc; }
+.wager-payoff div:first-child { background:#ece4fb; }
+.wager-payoff dt { color:#413553; font-size:.73rem; font-weight: 800; }
+.wager-payoff small { display:block; margin-top:2px; color:var(--muted); font-size:.67rem; }
+.wager-payoff dd { margin:5px 0 0; color:#4b207e; font:680 .83rem/1.4 var(--mono); overflow-wrap:anywhere; }
+.market-review { margin-top:16px; padding-top:15px; border-top:1px solid var(--line); }
+.market-review .terms dd { overflow-wrap:anywhere; }
+.market-review pre { white-space:pre-wrap; overflow-wrap:anywhere; color:#534663; font-size:.78rem; }
+.market-review .controls { flex-wrap:wrap; }
+.odds-consent { display:flex; align-items:baseline; gap:.55rem; margin-block:.55rem; }
+.odds-consent input { width:auto; min-height:auto; min-width:auto; accent-color:var(--accent); }
+#market-form .odds-consent { display:flex; }
+.market-review input[type=file] { width:100%; font-size:.75rem; }
+.market-workspace .market-review .sources { margin-block:10px; }
+#share-offer { margin-top:12px; }
+@media(max-width:780px) { .creation-grid { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:690px) { .market-workspace,.wager-form { grid-template-columns:minmax(0,1fr); } .wager-settings { border-left:0; padding-left:0; } }
+@media(max-width:390px) { .wager-payoff { grid-template-columns:repeat(2,minmax(0,1fr)); } .wager-payoff div:first-child { grid-column:span 2; } .market-grid { grid-template-columns:minmax(0,1fr); } }
+.method-hero { margin-top: clamp(18px,3vw,36px); padding: clamp(25px,4.8vw,60px); color: #f3f4f7; border-radius: 24px; background: radial-gradient(ellipse at 88% 12%, #2d1e54, #0d0f14 70%); }
+.method-hero h1 { font-size: clamp(2.65rem,6vw,4.8rem); letter-spacing: -.067em; font-weight: 800; }
+.method-hero p { max-width: 44ch; line-height: 1.6; margin-top: 9px; color: #d6d9e5; }
+.method-hero .method-subtitle { font-size: clamp(1.06rem,2.6vw,1.5rem); margin-top: 12px; color: #b5c0f6; font-weight: 750; }
+.aura-terminal-page .method-hero .button { gap: 8px; }
+.aura-terminal-page .method-hero .primary { color: #0d0f14; background: #b5c0f6; }
+.aura-terminal-page .method-hero .primary:hover { background: #d7dffd; }
+.aura-terminal-page .method-hero .quiet { color: #f3f4f7; border-color: #747eaa; background: #1c2132; }
+.aura-terminal-page .method-hero .quiet:hover { background: #282d42; }
+.method-layout { display: grid; grid-template-columns: minmax(145px,.25fr) minmax(0,790px); gap: clamp(16px,4vw,50px); padding-top: clamp(26px,4vw,55px); align-items: start; }
+.method-index { position: sticky; top: 100px; display: grid; gap: 3px; padding-left: 11px; border-left: 1px solid #cec3de; }
+.method-index a { font-size: .8rem; font-weight: 730; padding: 5px 0; }
+.method-body { min-width: 0; }
+.method-body .methodology-section { margin: 0 0 33px; padding: clamp(16px,3vw,28px); border: 1px solid var(--line); border-radius: 15px; background: white; overflow-wrap: anywhere; }
+.methodology-section h2 { font-size: clamp(1.35rem,3vw,1.95rem); font-weight: 800; }
+.methodology-section p { color: #514a5b; font-size: .91rem; line-height: 1.66; margin: 9px 0; }
+.method-metadata,.method-proofs { display: grid; gap: 6px; margin: 13px 0; }
+.method-metadata div,.method-proofs div { padding: 9px 11px; border: 1px solid #e9e1f0; border-radius: 8px; background: #f9f6fc; }
+.method-metadata dt,.method-proofs dt { color: #3f2a62; font-size: .82rem; font-weight: 800; }
+.method-metadata dd,.method-proofs dd { margin: 3px 0 0; color: #4b4258; font-size: .84rem; line-height: 1.55; }
+.protocol-flow { padding-left: 23px; color: #514a5b; line-height: 1.62; font-size: .89rem; }
+.protocol-flow li { padding: 3px 0 4px 3px; }
+.method-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.method-table { overflow: auto; }
+.method-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: .82rem; }
+.method-table :is(th,td) { border-bottom: 1px solid var(--line); padding: 8px 9px 8px 0; vertical-align: top; }
+.method-table th { color: #3c3051; font-weight: 800; }
+.method-table td { color: #514a5b; }
+.method-code { margin: 12px 0; border-radius: 8px; overflow: hidden; background: #201a33; color: #f4eafa; }
+.method-code > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; font-size: .77rem; }
+.method-code > div .button { min-height: 30px; font-size: .7rem; padding: 4px 8px; }
+.method-code pre { margin: 0; padding: 9px 10px 12px; overflow-x: auto; color: #e1d6f9; font-size: .79rem; }
+.method-copy-status:empty { margin: 0; }
+@media(max-width:700px) { .method-layout { grid-template-columns: minmax(0,1fr); gap: 13px; } .method-index { position: static; display: flex; flex-wrap: wrap; gap: 4px 12px; } }

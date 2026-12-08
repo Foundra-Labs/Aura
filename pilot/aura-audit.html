@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D0F14">
+  <meta name="description" content="Replay an Aura v2 settlement directly from its Solana devnet account.">
+  <title>Aura | Settlement audit</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/markets/aura-mark.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/direct/style.css">
+  <script src="/direct/kit.js"></script>
+  <script type="module" src="/direct/audit-app.js"></script>
+</head>
+<body class="aura-direct-page">
+  <header class="bar">
+    <div class="bar-inner wrap">
+      <a class="product" href="/direct/" aria-label="Aura Direct home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
+      <nav aria-label="Main navigation"><a href="/direct/">Challenges</a><a href="/direct/publish/">Publish evidence</a><a href="/direct/audit/" aria-current="page">Audit settlement</a></nav>
+      <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="publisher-intro" aria-labelledby="audit-title">
+      <h1 id="audit-title">Audit a settlement<span>.</span></h1>
+      <p>Read the terms that both wallets signed and replay the test SOL payout from a finalized Aura v2 account on Solana devnet.</p>
+    </section>
+    <div class="audit-columns">
+      <section class="panel editor audit-panel" aria-labelledby="lookup-title">
+        <h2 id="lookup-title">Find a record</h2>
+        <form id="audit-form">
+          <div class="field">
+            <label for="audit-address">Aura v2 account address</label>
+            <input id="audit-address" required maxlength="320" spellcheck="false" autocomplete="off" placeholder="Paste a Solana address">
+          </div>
+          <button id="audit-submit" class="button primary" type="submit">Audit record</button>
+        </form>
+        <div class="audit-examples">
+          <h3>Devnet examples</h3>
+          <div class="controls" aria-label="Finalized example records">
+            <a class="button quiet" href="#record=6dP3epyzaVFKMoackWxAybLMQAhaF8GoritFMSWttRwD">Yes payout</a>
+            <a class="button quiet" href="#record=vf4sVuc4qHTBJWZRmNAd1qohm33cjSwEKDJPy4HkEr6">No payout</a>
+            <a class="button quiet" href="#record=B9sNupJYc1ByjVWVNrkJ73WgNmFPeFbjPWx8RZjj747o">Expiry refund</a>
+          </div>
+        </div>
+        <p class="inline-message" id="audit-notice" role="status" hidden></p>
+        <div class="field" id="audit-share-field" hidden>
+          <label for="audit-share">Shareable audit link</label>
+          <input id="audit-share" readonly>
+        </div>
+      </section>
+      <section class="panel editor audit-panel audit-result" id="audit-result" aria-labelledby="outcome-title" hidden>
+        <header class="review-head">
+          <h2 id="outcome-title">Settlement</h2>
+          <span id="audit-status" class="status"></span>
+        </header>
+        <p class="question" id="audit-question"></p>
+        <div class="review-stakes" id="audit-payment"></div>
+        <dl class="terms" id="audit-terms"></dl>
+        <div class="controls" id="audit-links">
+          <button class="button quiet" type="button" id="copy-audit">Copy audit link</button>
+        </div>
+        <details class="sources audit-sources" open>
+          <summary>Publisher receipts</summary>
+          <div id="audit-receipts" class="audit-receipts"></div>
+          <button id="check-receipts" class="button quiet" type="button">Check receipt accounts</button>
+          <p class="inline-message" id="receipt-notice" role="status" hidden></p>
+        </details>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap footer"><img src="/brand.svg" alt="Foundra Labs" width="711" height="235"><p>Audit records use test SOL on Solana devnet.</p></footer>
+</body>
+</html>

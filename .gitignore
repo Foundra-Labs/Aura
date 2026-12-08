@@ -1,0 +1,8 @@
+node_modules/
+build/
+.lake/
+.env
+.env.*
+.dev.vars
+.wrangler/
+*.keypair.json

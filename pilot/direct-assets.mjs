@@ -1,0 +1,73 @@
+export const directAssets = [
+  ['direct/index.html', 'direct.html', 'text/html'],
+  ['direct/publish/index.html', 'direct-publisher.html', 'text/html'],
+  ['direct/audit/index.html', 'aura-audit.html', 'text/html'],
+  ['direct/audit-app.js', 'aura-audit-app.js', 'text/javascript'],
+  ['direct/aura-audit-chain.js', 'aura-audit-chain.js', 'text/javascript'],
+  ['direct/aura-account-record-codec.mjs', '../aura-account-record-codec.mjs', 'text/javascript'],
+  ['direct/publisher-app.js', 'direct-publisher-app.js', 'text/javascript'],
+  ['direct/app.js', 'direct-app.js', 'text/javascript'],
+  ['direct/direct-wire.js', 'direct-wire.js', 'text/javascript'],
+  ['direct/direct-chain.js', 'direct-chain.js', 'text/javascript'],
+  ['direct/direct-wallet.js', 'direct-wallet.js', 'text/javascript'],
+  ['direct/style.css', 'direct.css', 'text/css'],
+  ['direct/examples.json', 'direct-examples.json', 'application/json'],
+  ['direct/kit.js', '../node_modules/@solana/kit/dist/index.production.min.js', 'text/javascript'],
+  ['direct/kit-LICENSE.txt', '../node_modules/@solana/kit/LICENSE', 'text/plain'],
+  ['markets/index.html', 'aura-markets.html', 'text/html'],
+  ['markets/style.css', 'aura-markets.css', 'text/css'],
+  ['markets/app.js', 'aura-markets-app.js', 'text/javascript'],
+  ['markets/aura-link-ui.js', 'aura-link-ui.js', 'text/javascript'],
+  ['markets/terminal.css', 'aura-terminal.css', 'text/css'],
+  ['markets/terminal.js', 'aura-terminal.js', 'text/javascript'],
+  ['markets/aura-rehearsal.js', 'aura-rehearsal.js', 'text/javascript'],
+  ['markets/aura-market-catalog.js', 'aura-market-catalog.js', 'text/javascript'],
+  ['markets/market-source-pin.js', 'market-source-pin.js', 'text/javascript'],
+  ['markets/aura-moneyline.js', 'aura-moneyline.js', 'text/javascript'],
+  ['markets/aura-stake-match.js', 'aura-stake-match.js', 'text/javascript'],
+  ['markets/feeds.js', 'aura-market-feeds.js', 'text/javascript'],
+  ['markets/official-releases.mjs', 'aura-official-releases.mjs', 'text/javascript'],
+  ['markets/official-bls-cpi.mjs', 'official-bls-cpi.mjs', 'text/javascript'],
+  ['markets/official-nyfed-sofr.mjs', 'official-nyfed-sofr.mjs', 'text/javascript'],
+  ['markets/sources/bls-cpi-2024-12.html.gz', 'bls-cpi-2024-12.html.gz', 'application/gzip'],
+  ['markets/sources/nyfed-sofr-2025-01-02.json', 'nyfed-sofr-2025-01-02.json', 'application/json'],
+  ['markets/sources/THIRD-PARTY-NOTICES.txt', '../THIRD-PARTY-NOTICES.txt', 'text/plain; charset=utf-8'],
+  ['markets/aura-market-deployment.js', 'aura-market-deployment.js', 'text/javascript'],
+  ['markets/aura-market-chain.js', 'aura-market-chain.js', 'text/javascript'],
+  ['markets/aura-proof-market-codec.mjs', '../aura-proof-market-codec.mjs', 'text/javascript'],
+  ['markets/example.json', 'aura-market-example.json', 'application/json'],
+  ['markets/aura-orbit.webp', '../web/aura-orbit.webp', 'image/webp'],
+  ['markets/aura-p2p-header.png', '../web/aura-p2p-header.png', 'image/png'],
+  ['markets/aura-icon.svg', '../web/aura-icon.svg', 'image/svg+xml'],
+  ['markets/aura-mark.png', '../web/aura-mark.png', 'image/png'],
+  ['markets/aura-wordmark.svg', '../web/aura-wordmark.svg', 'image/svg+xml'],
+  ['markets/aura-wordmark-ink.svg', '../web/aura-wordmark-ink.svg', 'image/svg+xml'],
+  ['markets/aura-wordmark.png', '../web/aura-wordmark.png', 'image/png'],
+  ['markets/manrope.woff2', '../web/manrope-latin.woff2', 'font/woff2'],
+  ['markets/manrope-OFL.txt', '../web/manrope-OFL.txt', 'text/plain'],
+  ['methodology/index.html', 'aura-methodology.html', 'text/html'],
+  ['methodology/app.js', 'aura-methodology.js', 'text/javascript'],
+  ['methodology/agent-guide.json', 'aura-agent-guide.json', 'application/json'],
+  ['style.css', 'style.css', 'text/css'],
+  ['brand.svg', '../web/foundra-horizontal-gradient.svg', 'image/svg+xml'],
+  ['favicon.ico', '../web/favicon.ico', 'image/x-icon'],
+];
+
+export const directPagePolicy = "default-src 'self'; object-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.devnet.solana.com; base-uri 'none'; form-action 'none'";
+
+export const directHeaders = {
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': directPagePolicy + "; frame-ancestors 'self'",
+};
+
+const captureHeaders = {
+  'Content-Disposition': 'attachment',
+  Link: '</markets/sources/THIRD-PARTY-NOTICES.txt>; rel="describedby"',
+};
+
+export const directAssetHeaders = {
+  '/markets/sources/bls-cpi-2024-12.html.gz': captureHeaders,
+  '/markets/sources/nyfed-sofr-2025-01-02.json': captureHeaders,
+};

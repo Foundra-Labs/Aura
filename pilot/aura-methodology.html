@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" class="aura-shell">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D0F14">
+  <meta name="description" content="The protocol, Lean checks, and agent API behind Aura’s peer-to-peer predictions on Solana devnet.">
+  <title>Aura Methodology | Solana and Lean</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/markets/aura-mark.png">
+  <link rel="alternate" type="application/json" title="Aura agent guide" href="/methodology/agent-guide.json">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/markets/style.css">
+  <link rel="stylesheet" href="/markets/terminal.css">
+  <script type="module" src="/methodology/app.js"></script>
+</head>
+<body class="aura-terminal-page methodology-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="bar" id="top">
+    <div class="bar-inner wrap">
+      <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
+      <nav aria-label="Main navigation"><a href="/markets/#feeds">Markets</a><a href="/markets/#terminal">Practice</a><a href="/markets/#catalog">Create</a><a href="/markets/#invite">Invites</a><a href="/markets/#verify">Verify</a><a href="/methodology/" aria-current="page">Methodology</a></nav>
+      <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span><a class="button quiet" href="/markets/">Open desk</a></div>
+    </div>
+  </header>
+  <main class="wrap" id="main-content">
+    <section class="method-hero" aria-labelledby="method-title">
+      <h1 id="method-title">Aura methodology</h1>
+      <p class="method-subtitle">Peer-to-peer predictions on Solana</p>
+      <p>Follow a wager between two named wallets from signed terms through evidence and payout. Aura uses test SOL on Solana devnet. Lean checks cover the rules described below.</p>
+      <div class="masthead-actions"><a class="button primary" href="#agent-api">Agent API <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="/methodology/agent-guide.json">Machine-readable guide</a></div>
+    </section>
+    <div class="method-layout">
+      <nav class="method-index" aria-label="On this page">
+        <a href="#protocol">Protocol</a><a href="#lean">Lean verification</a><a href="#evidence">Evidence and settlement</a><a href="#agent-api">Agent API</a><a href="#keeper">Keeper and replay</a>
+      </nav>
+      <div class="method-body">
+        <section class="methodology-section" id="protocol">
+          <h2>Solana market protocol</h2>
+          <p>Aura v3 runs on Solana devnet with test SOL. Two named wallets fund an invite-only binary wager. Their transaction commits both stakes, three publisher addresses, three slot deadlines, and the SHA-256 of the exact terms bytes. Anyone who has the invite link can read the terms.</p>
+          <dl class="method-metadata">
+            <div><dt>Devnet program</dt><dd><a href="https://explorer.solana.com/address/8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d?cluster=devnet" target="_blank" rel="noopener noreferrer"><code>8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d</code></a></dd></div>
+            <div><dt>Certified binary SHA-256</dt><dd><code>99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996</code></dd></div>
+            <div><dt>Account</dt><dd>432-byte market PDA with the <code>AUR3</code> tag and schema version 3</dd></div>
+          </dl>
+          <ol class="protocol-flow">
+            <li><strong>Quote.</strong> With an enabled venue adapter, select an open binary market. Aura commits to the venue, market ID, rules SHA-256, available schedule, moneyline, and retrieval time. Polymarket uses its published Yes indication. Kalshi uses its Yes last trade and displays the bid and ask separately.</li>
+            <li><strong>Deadlines.</strong> Keep the venue’s published UTC dates with the signed terms. The wager sets its own Solana slot deadlines and uses the venue schedule to suggest an observation slot.</li>
+            <li><strong>Fund.</strong> Review the payout and wallet debits. Changes to odds require both wallets’ agreement. The Yes wallet pays the rent deposit and funding fee. Fund before <code>acceptBy</code> and while the recent blockhash is valid.</li>
+            <li><strong>Report.</strong> Each named publisher can sign one verdict and evidence SHA-256 when <code>cutoff ≤ slot &lt; reportBy</code>.</li>
+            <li><strong>Close.</strong> A relayer can close when <code>slot ≥ reportBy</code>. Two matching reports pay the winning wallet. A Void quorum or a missing quorum returns each wallet’s stake.</li>
+          </ol>
+        </section>
+        <section class="methodology-section" id="lean">
+          <h2>What Lean verifies</h2>
+          <dl class="method-proofs">
+            <div><dt>Moneyline arithmetic</dt><dd>For a total of <code>T</code> lamports and a published Yes price of <code>p</code> basis points, the default Yes stake is <code>floor((T × p + 5000) / 10000)</code>. No receives the remainder. The proof covers pot conservation, positive accepted stakes, and the exact rounding that classifies a split as published.</dd></div>
+            <div><dt>Program invariants</dt><dd>The Lean settlement model proves that two quorums among three reports cannot disagree. The program compares the full verdict and evidence digest and rejects missing signatures, duplicate reports, and out-of-window reports at its guards.</dd></div>
+            <div><dt>Certified build and runtime tests</dt><dd>LeanSVM checks program lowering, validated optimization, and executable refinement within its model. A hash check matches the compiled binary to the pinned devnet deployment. LiteSVM tests signed funding, reporting, payouts, and refunds. Browser odds are compared with 100,010 Lean-generated cases, including the u64 boundary.</dd></div>
+          </dl>
+          <p>Each proof applies to the specified model or binary. A signed wager keeps its original stake split while the venue reference can move. The settlement record attests to publisher agreement over the committed evidence. Each party should review the exact terms and choose publishers whose evidence they can verify independently.</p>
+        </section>
+        <section class="methodology-section" id="evidence">
+          <h2>Evidence and settlement</h2>
+          <p>The address lookup checks the devnet genesis, deployed program hash, and finalized market account. It returns the terms and evidence commitments and reconstructs the payout from the recorded stakes and publisher quorum. The bundled example also matches its terms and evidence bytes to those commitments.</p>
+          <p>For a Solana block activity wager, load its committed terms in the verifier and select <strong>Read finalized block evidence</strong> once the 64-slot window finalizes. Aura counts one signature per transaction and prepares the observation and verdict for publishers to review and sign.</p>
+          <p>To decode an account, use byte offsets 0–55 for status, deadlines, stakes, and closing slot, 56–119 for the wallets, 120–151 for the terms hash, and 152–183 for the nonce. Three publisher keys start at 184, the schema version is at 280, and three 48-byte report records start at 288. The PDA commits the opening instruction and wallet addresses with the <code>AUR3</code> seed and bump 255.</p>
+          <p>Venue evidence uses the market ID and rules hash already committed in the invite. Kalshi must publish a finalized Yes or No result. Polymarket must publish a resolved market and one explicit winning token. The evidence endpoint also returns the exact bytes of the canonical document as a string. Hash that string after UTF-8 encoding, preserving its whitespace.</p>
+          <p>Read the recorded 400,000-test-lamport Yes payout or open the same market in the in-app verifier. The independent replay uses finalized transaction history to check the funding, report and close instructions, signers, and balance changes, then reconstructs the Solana block evidence.</p>
+          <div class="method-actions"><a class="button quiet" href="/markets/example.json">Download example package</a><a class="button quiet" href="/markets/#verify">Open settlement verifier</a></div>
+        </section>
+        <section class="methodology-section" id="agent-api">
+          <h2>Agent API</h2>
+          <p>Fetch the public JSON with an HTTP client such as curl. Use a 30-second polling interval for snapshot reads. Treat publishers, terms and market identity as pinned inputs when routing any follow-up action.</p>
+          <div class="method-table">
+            <table><thead><tr><th>GET path</th><th>Inputs</th><th>Output</th></tr></thead><tbody>
+              <tr><td><a href="/api/market-feeds"><code>/api/market-feeds</code></a></td><td>None</td><td>Per-venue status and available open binary markets.</td></tr>
+              <tr><td><code>/api/market-feeds</code></td><td><code>source</code>, <code>id</code></td><td>Exact open market, current quote, and rules hash.</td></tr>
+              <tr><td><code>/api/market-evidence</code></td><td><code>source</code>, <code>id</code>, <code>rulesSha256</code></td><td><code>document</code>, <code>evidenceSha256</code>, <code>verdict</code>.</td></tr>
+              <tr><td><a href="/api/aura-feed"><code>/api/aura-feed</code></a></td><td>None</td><td>Published example with verified document commitments and a proof package link.</td></tr>
+              <tr><td><code>/api/aura-feed</code></td><td><code>market</code> PDA</td><td>Finalized account state, commitments, and reconstructed payout for the requested address.</td></tr>
+            </tbody></table>
+          </div>
+          <p>Venue identifiers are <code>polymarket</code> and <code>kalshi</code>. Use a Polymarket market ID or a Kalshi market ticker. Prices are integer basis points. Lamports and slots in settlement responses are decimal strings.</p>
+          <p>Venue snapshots report <code>fresh</code>, <code>stale</code>, <code>disabled</code>, or <code>unavailable</code>. Only fresh quotes can start a venue draft. Hosted Polymarket and Kalshi feeds are paused pending data permissions. Exact reads from a paused venue return HTTP 503 with <code>source_disabled</code>. For enabled venues, evidence requests return <code>pending</code> while the supported result is unpublished or <code>rules_changed</code> when the latest rules differ from the commitment.</p>
+          <p>Aura address lookups return <code>fresh</code> on a successful finalized read. HTTP 400 <code>invalid_market</code> identifies an invalid query, 404 <code>not_found</code> means the address has no Aura market account, 409 <code>pending</code> means the market awaits settlement, and 503 <code>unavailable</code> means the record could not be checked. The bundled example can also return a cached <code>stale</code> snapshot on the unfiltered route. If RPC reads fail, the hosted fallback can return the exact bundled example as <code>archived</code>. Its <code>observedAt</code> records release-time verification.</p>
+          <div class="method-code"><div><span>Read venue snapshots</span><button class="button quiet" type="button" data-copy="agent-quote-command">Copy command</button></div><pre><code id="agent-quote-command">curl -fsS https://markets.foundraaura.com/api/market-feeds</code></pre></div>
+          <div class="method-code"><div><span>Read the known devnet settlement</span><button class="button quiet" type="button" data-copy="agent-settlement-command">Copy command</button></div><pre><code id="agent-settlement-command">curl -fsS --get https://markets.foundraaura.com/api/aura-feed \
+  --data-urlencode 'market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj'</code></pre></div>
+          <p id="copy-status" class="method-copy-status" role="status"></p>
+        </section>
+        <section class="methodology-section" id="keeper">
+          <h2>Keeper and independent replay</h2>
+          <p>The keeper reads a single market address and prints JSON with <code>action</code>, <code>finalizedSlot</code>, <code>reportBy</code>, and the number of reports. <code>wait</code> means the reporting window is still open. <code>close-ready</code> includes the expected payout. <code>settled</code> indicates the account already has a recorded payout.</p>
+          <div class="method-code"><div><span>Run the read-only keeper</span><button class="button quiet" type="button" data-copy="agent-keeper-command">Copy command</button></div><pre><code id="agent-keeper-command">npm ci
+npm run build:aura-static
+npm run keeper:aura -- --market 5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj</code></pre></div>
+          <p>Add <code>--watch</code> to poll every 15 seconds. To submit a close, use <code>--submit --keypair &lt;local-devnet-keypair&gt; --max-fee-lamports &lt;cap&gt;</code>. The keeper checks the pinned binary and refuses to sign above the fee cap. Funding and publisher reports use the designated wallet signatures.</p>
+          <p>Clone the <a href="https://github.com/Foundra-Labs/Aura">Aura source repository</a> and install dependencies with Node.js 24. Run <code>npm run verify:aura-market-example -- --replay</code> to check the pinned observations offline, or <code>npm run verify:aura-market-example</code> to fetch fresh observations through Solana devnet. Use the pinned Lean toolchain and <code>npm run build:aura-proof-market</code> for the certified binary.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="wrap footer"><a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark-ink.svg" alt="" width="1110" height="342"></a><div class="footer-links"><a href="/markets/">Markets</a><a href="/methodology/agent-guide.json">Agent guide JSON</a><a href="/api/aura-feed">Settlement feed</a><a href="https://github.com/Foundra-Labs/Aura">Source code</a></div><p>Solana devnet · Test SOL only</p></footer>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D0F14">
+  <meta name="description" content="Aura v2 direct challenges for two named wallets using test SOL on Solana devnet.">
+  <title>Aura | Direct challenges</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/markets/aura-mark.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/direct/style.css">
+  <script src="/direct/kit.js"></script>
+  <script type="module" src="/direct/app.js"></script>
+</head>
+<body class="aura-direct-page">
+  <header class="bar">
+    <div class="bar-inner wrap">
+      <a class="product" href="/direct/" aria-label="Aura Direct home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
+      <nav aria-label="Main navigation"><a href="/markets/">Markets</a><a href="#workspace">Challenges</a><a href="/direct/audit/">Audit settlement</a><a href="/direct/publish/">Publish evidence</a></nav>
+      <div class="bar-actions">
+        <span class="environment"><i></i> Solana devnet</span>
+        <button class="button quiet" id="wallet-button" type="button">Connect wallet</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero direct-hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Take the other side.</h1>
+        <p class="direct-tagline">Peer-to-peer predictions on Solana</p>
+        <p>Two named wallets agree on the evidence and sign the same terms to fund an Aura v2 challenge with test SOL on devnet.</p>
+        <div class="hero-actions">
+          <button class="button primary" id="hero-create" type="button">Create challenge <span class="arrow" aria-hidden="true"></span></button>
+          <button class="button quiet" id="hero-open" type="button">Open an invite</button>
+        </div>
+      </div>
+      <aside class="proof-card" id="example">
+        <div class="proof-head"><h2>Verified devnet result</h2><span class="proof-live">Finalized</span></div>
+        <div class="proof-amount">0.0004 <small>Test SOL</small></div>
+        <p>Paid to the Yes wallet</p>
+        <div class="receipt-meter" aria-label="Three signed receipts"><span></span><span></span><span></span></div>
+        <div class="proof-tail"><span>3 signed receipts</span><button class="text-button external" id="open-example" type="button">Inspect result</button></div>
+        <a class="text-button proof-audit" href="/direct/audit/">Audit an Aura v2 settlement</a>
+      </aside>
+    </section>
+    <section class="workspace" id="workspace" aria-labelledby="workspace-title">
+      <div class="section-head"><h2 id="workspace-title">Challenge desk</h2>
+        <div class="filters" role="group" aria-label="Challenge view">
+          <button class="filter active" type="button" id="create-tab" aria-pressed="true">Create</button>
+          <button class="filter" type="button" id="open-tab" aria-pressed="false">Open invite</button>
+        </div>
+      </div>
+      <p id="notice" class="notice" role="status" hidden></p>
+      <div class="desk">
+        <article class="panel editor" id="create">
+          <h3>Create a two-wallet challenge</h3>
+          <form id="challenge-form">
+            <div class="field"><label for="opponent">No wallet address</label>
+              <input id="opponent" name="opponent" required spellcheck="false" autocomplete="off" maxlength="44" placeholder="Solana public address">
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="yes-stake">Yes stake <small>Test SOL</small></label><input id="yes-stake" name="yesStake" inputmode="decimal" required value="0.00012"></div>
+              <div class="field"><label for="no-stake">No stake <small>Test SOL</small></label><input id="no-stake" name="noStake" inputmode="decimal" required value="0.00028"></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="strike">Transaction threshold</label><input id="strike" name="strike" inputmode="numeric" pattern="[0-9]{1,19}" required value="10"></div>
+              <div class="field"><label for="window">Accept within</label><select id="window" name="window"><option value="750">About 5 min</option><option value="2250" selected>About 15 min</option><option value="4500">About 30 min</option></select></div>
+            </div>
+            <details class="sources" id="source-inputs" open>
+              <summary>Evidence sources</summary>
+              <p class="muted">Use three pairs from the <a href="/direct/publish/" class="text-button">publisher desk</a>.</p>
+              <div class="field"><label for="publisher-pair">Publisher pair</label>
+                <input id="publisher-pair" maxlength="250" autocomplete="off" spellcheck="false" placeholder="Paste a pair from a publisher">
+                <button class="button quiet" id="add-pair" type="button">Add to next seat</button>
+              </div>
+              <div id="publisher-fields"></div>
+            </details>
+            <button class="button primary wide" id="review-button" type="submit">Review challenge</button>
+          </form>
+        </article>
+        <article class="panel editor" id="open" hidden>
+          <h3>Open a challenge</h3>
+          <form id="open-form">
+            <div class="field"><label for="invite-link">Aura link or escrow address</label>
+            <textarea id="invite-link" rows="5" required spellcheck="false" placeholder="Paste an invitation or a funded Aura escrow address"></textarea></div>
+            <button class="button primary wide" id="open-button" type="submit">Review challenge</button>
+          </form>
+        </article>
+        <article class="panel editor" id="review" hidden>
+          <div class="review-head"><div><span class="status" id="challenge-state">Awaiting approval</span>
+            <h3 id="review-title">Challenge terms</h3></div><button class="button quiet" id="refresh" type="button">Check devnet</button></div>
+          <p class="question" id="question"></p>
+          <div class="review-stakes" id="review-stakes"></div>
+          <p id="review-payout" class="payout" hidden></p>
+          <dl class="terms" id="review-slots"></dl>
+          <details class="sources" id="review-sources"><summary>Evidence and commitment</summary><dl class="terms" id="commitment"></dl></details>
+          <p class="inline-message" id="funding-notice" role="status" hidden></p>
+          <div class="controls" id="review-actions"></div>
+          <div class="controls" id="proof-links"></div>
+          <div class="example-cases" id="example-cases" role="group" aria-label="Verified devnet examples" hidden></div>
+        </article>
+        <aside class="panel guide">
+          <h3>How it settles</h3>
+          <dl><div><dt>Name a wallet</dt><dd>The invite commits the two wallets, each stake, and the evidence sources.</dd></div>
+          <div><dt>Sign together</dt><dd>Both stakes enter escrow in one transaction. The funded terms are public on Solana.</dd></div>
+          <div><dt>Follow the proof</dt><dd>Signed reports decide who receives the pot. Inconclusive evidence or expiry returns the original stakes.</dd></div></dl>
+          <a class="text-button external" href="https://github.com/Foundra-Labs/receipt_anchor/issues/2" target="_blank" rel="noopener noreferrer">Volunteer as a publisher</a>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><img src="/brand.svg" alt="Foundra Labs" width="711" height="235"><p>Direct challenges use test SOL on Solana devnet.</p></footer>
+  <dialog id="wallet-dialog" aria-labelledby="wallet-title">
+    <header class="dialog-header"><h2 id="wallet-title">Connect a wallet</h2><button type="button" id="wallet-close" class="close" aria-label="Close">×</button></header>
+    <p class="muted">Choose a Solana wallet with devnet enabled.</p>
+    <div id="wallet-list" class="wallet-list"></div>
+    <p class="inline-message" id="wallet-error" role="status" hidden></p>
+  </dialog>
+</body>
+</html>

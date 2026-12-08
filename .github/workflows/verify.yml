@@ -1,0 +1,42 @@
+name: Verify Aura
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: 'false'
+          build: 'false'
+      - run: npm ci
+      - run: npm run test:aura-feeds
+      - run: npm run test:aura-link
+      - run: npm run test:official-sources
+      - run: npm run test:aura-replay
+      - name: Build certified programs and run market checks
+        run: |
+          npm run build:aura-proof-market
+          npm run check:aura-axioms
+          npm run check:aura-binary
+          npm run test:aura-proof-market
+          npm run test:aura-market-desk
+          npm run build:aura-match
+          npm run build:aura-order-fill
+          npm run test:aura-match
+          npm run test:aura-moneyline
+          npm run test:aura-rehearsal

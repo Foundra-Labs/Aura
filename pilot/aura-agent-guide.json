@@ -1,0 +1,61 @@
+{
+  "format": "foundra-aura/agent-guide/v1",
+  "name": "Foundra Aura",
+  "description": "Peer-to-peer predictions on Solana devnet. Two named wallets agree on the terms and evidence before funding with test SOL.",
+  "network": "solana:devnet",
+  "currency": "test SOL",
+  "baseUrl": "https://markets.foundraaura.com",
+  "marketDesk": "/markets/",
+  "methodology": "/methodology/",
+  "sourceRepository": { "url": "https://github.com/Foundra-Labs/Aura", "visibility": "public" },
+  "program": {
+    "address": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+    "binarySha256": "99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996",
+    "accountSchema": 3,
+    "accountBytes": 432,
+    "pdaTag": "AUR3"
+  },
+  "sources": {
+    "polymarket": { "id": "market ID", "defaultPrice": "published Yes indication" },
+    "kalshi": { "id": "market ticker", "defaultPrice": "published Yes last trade" }
+  },
+  "venueAvailability": { "path": "/api/market-feeds", "pausedExactRead": { "status": 503, "code": "source_disabled" } },
+  "readEndpoints": [
+    { "path": "/api/market-feeds", "query": [], "format": "foundra-aura/market-feeds/v1", "pollSeconds": 30 },
+    { "path": "/api/market-feeds", "query": ["source", "id"], "format": "foundra-aura/market-quote/v1" },
+    { "path": "/api/market-evidence", "query": ["source", "id", "rulesSha256"], "fields": ["document", "verdict", "evidenceSha256", "observedAt"], "evidenceEncoding": "SHA-256 of the exact UTF-8 document string" },
+    {
+      "path": "/api/aura-feed",
+      "optionalQuery": ["market"],
+      "format": "foundra-aura/verified-market-feed/v1",
+      "settlementStatuses": ["fresh", "stale", "archived", "unavailable"],
+      "verification": "Checks the pinned program and finalized market account, returns commitments, and reconstructs payouts from account state.",
+      "example": "The unfiltered route also matches the bundled document bytes and links the example proof package.",
+      "archive": "The hosted fallback serves the bundled example only. Its observedAt is the release verification time.",
+      "addressLookup": {
+        "successStatuses": ["fresh", "archived"],
+        "errors": { "invalid_market": 400, "not_found": 404, "pending": 409, "unavailable": 503 }
+      }
+    }
+  ],
+  "amounts": { "quote": "integer basis points", "payoutLamports": "decimal strings", "slots": "decimal strings" },
+  "snapshotStatuses": { "fresh": "usable current quote", "stale": "cached quote with drafting paused", "disabled": "operator has paused this venue source", "unavailable": "source read is unavailable", "archived": "example was verified at observedAt during release" },
+  "evidenceErrors": { "invalid_pin": 400, "pending": 409, "market_mismatch": 409, "rules_changed": 409, "source_disabled": 503, "unavailable": 503 },
+  "example": {
+    "market": "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+    "proofPackage": "/markets/example.json",
+    "replayCommand": "npm run verify:aura-market-example",
+    "replayRequirements": "Node.js 24, installed dependencies, and a Solana devnet RPC with historical transactions and block data.",
+    "offlineReplayCommand": "npm run verify:aura-market-example -- --replay",
+    "offlineReplayScope": "Checks the same market using pinned RPC observations after dependencies are installed.",
+    "replayChecks": "Finalized funding, report and closing transactions, their signers and balance changes, and the reconstructed Solana block evidence."
+  },
+  "keeper": {
+    "command": "npm run keeper:aura -- --market <market-pda>",
+    "mode": "read-only by default",
+    "actions": ["wait", "close-ready", "settled", "submitted"],
+    "submitFlags": ["--submit", "--keypair", "--max-fee-lamports"],
+    "watchSeconds": 15
+  },
+  "signing": { "funding": "both designated wallets sign the exact funding transaction", "reporting": "a committed publisher signs each report", "closing": "a relayer signs after the reporting deadline" }
+}

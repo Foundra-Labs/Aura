@@ -1,0 +1,57 @@
+Foundra Aura source and asset notices
+
+Foundra Labs LLC’s Aura source code and documentation use the MIT License.
+The publisher captures below retain their source terms. Both are historical
+examples for independent replay.
+
+Bureau of Labor Statistics CPI
+
+bls-cpi-2024-12.html.gz preserves the archived December 2024 CPI news release
+(USDL-25-0021) published by the U.S. Bureau of Labor Statistics.
+Original: https://www.bls.gov/news.release/archives/cpi_01152025.htm
+BLS describes its material as public domain except for previously copyrighted
+photographs and illustrations. The BLS emblem is a registered trademark.
+BLS linking and copyright information: https://www.bls.gov/bls/linksite.htm
+
+The exact HTML capture includes the original website wrapper. Its external
+image references include the BLS and Department of Labor marks. The wrapper
+also contains Font Awesome Free SVG paths for Instagram, LinkedIn, Threads,
+X, YouTube, and an envelope, by Fonticons, Inc., under CC BY 4.0. The inline
+Bluesky icon path matches the file documented as public domain and marked as
+a trademark on Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Bluesky_Logo.svg
+The wrapper, its icons, and the referenced marks remain outside Foundra’s
+MIT grant. Aura serves the capture as a gzip download for evidence replay.
+Font Awesome source: https://github.com/FortAwesome/Font-Awesome
+Font Awesome licensing: https://fontawesome.com/license/free
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Federal Reserve Bank of New York SOFR
+
+nyfed-sofr-2025-01-02.json preserves the official API response for SOFR
+effective January 2, 2025.
+Original: https://markets.newyorkfed.org/api/rates/secured/sofr/search.json?startDate=2025-01-02&endDate=2025-01-02&type=rate
+
+The Secured Overnight Financing Rate (SOFR) data is subject to the Terms of
+Use posted at newyorkfed.org. The New York Fed is not responsible for
+publication of the Secured Overnight Financing Rate (SOFR) data by Foundra
+Labs LLC, does not sanction or endorse any particular republication, and has
+no liability for your use.
+
+Foundra Labs LLC is not affiliated with the New York Fed. The New York Fed
+does not sanction, endorse, or recommend any products or services offered
+by Foundra Labs LLC.
+
+The New York Fed calculates SOFR using data provided under a license from
+DTCC Solutions LLC (Solutions), an affiliate of The Depository Trust &
+Clearing Corporation. Solutions, its affiliates, and third parties from
+which they obtained data have no liability for the content of this material.
+The New York Fed Terms of Use describe the applicable terms and limitations:
+https://www.newyorkfed.org/privacy/termsofuse
+
+Manrope and Solana Kit
+
+Manrope is copyright 2018 The Manrope Project Authors, under the SIL Open
+Font License 1.1. See web/manrope-OFL.txt in the repository or
+/markets/manrope-OFL.txt in the hosted desk.
+
+Solana Kit is distributed with its MIT notice at /direct/kit-LICENSE.txt.

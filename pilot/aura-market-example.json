@@ -1,0 +1,17 @@
+{
+  "program": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+  "market": "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+  "terms": "{\"version\":1,\"question\":\"Will the first finalized Solana devnet block include a transaction?\",\"source\":\"Finalized Solana devnet block history\",\"cutoff\":\"530292566\",\"threshold\":1,\"rule\":\"In the 64 slots from cutoff inclusive, read the first finalized block with a parent before cutoff. Count every first transaction signature. Yes means at least one transaction. If the observation cannot be proved or no two evidence reports agree, return both stakes.\"}",
+  "evidence": "{\"cluster\":\"devnet\",\"feed\":\"solana-devnet:first-finalized-block-transaction-count:v1\",\"unit\":\"transactions\",\"cutoff\":\"530292566\",\"windowEnd\":\"530292629\",\"blockSlot\":\"530292566\",\"parentSlot\":\"530292565\",\"blockhash\":\"AV5wsSYQBH9hacZjNFVHicUkcSjbvh5BWwi2K7SGiDwM\",\"observationId\":\"9e274d2e2f0e3bb988a1711493188688843b0841659f03d5cc70b4d84c979c3a\",\"bounds\":[\"15\",\"15\"],\"payloadHex\":\"41555241524e47319e274d2e2f0e3bb988a1711493188688843b0841659f03d5cc70b4d84c979c3a0f000000000000000f00000000000000\"}",
+  "payout": {
+    "yesAmount": "400000",
+    "noAmount": "0"
+  },
+  "finalSlot": "530292756",
+  "opening": "5YMHN23Xj98jQAU65YHGFWR3W2Ay9CjcztcU6f184hR3SJCJL4Vfx29voLCpC4qkiiGNZDRrKkWWyCiAKF9h5e6C",
+  "reports": [
+    "4rK8Lbun4yNQYGnWW8zrEK7iRFdCnhCuoBN7rKma3c31GFFkKo7hQPqHHwLK8pKFHfh8zXvUqG1ShfSz1xjQcS89",
+    "5SPeQdrwQpSeuwn5ru8D11C3wCSAwXMpSCkAG8kE7Q3VmxXeHsp117P2FcEro2v5rmrpqmhRtFcuUJfHydbTin2y"
+  ],
+  "closing": "4YKCKLcogSpWcKiHmxvA3XMahWiazhuxyemPiqNdC56uYfRpJ23u8VhdnSdN123UgfqkwZYJHzVDtko6CWRRAVBe"
+}

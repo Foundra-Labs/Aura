@@ -1,0 +1,79 @@
+import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
+import { auraLinkPaths, createAuraLinkRoute } from './aura-link-routes.mjs';
+
+let gateway;
+let link;
+
+function response(body, status = 200) {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+async function readXPost(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== 'GET') return response({ error: 'Use GET.' }, 405);
+  const id = url.searchParams.get('id');
+  if (!/^\d{5,22}$/.test(id ?? '')) return response({ error: 'Use a public X post ID.' }, 400);
+  if (!env.X_BEARER_TOKEN || !env.X_LOOKUP_LIMIT) return response({ error: 'Paste the post text to continue.' }, 503);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const { success } = await env.X_LOOKUP_LIMIT.limit({ key: ip });
+  if (!success) return response({ error: 'X lookup limit reached. Paste the post text to continue.' }, 429);
+
+  const cacheKey = new Request(`${url.origin}/api/x-post?id=${id}`);
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return cached;
+  try {
+    const result = await fetch(`https://api.x.com/2/tweets/${id}?tweet.fields=note_tweet`, {
+      headers: { authorization: `Bearer ${env.X_BEARER_TOKEN}` },
+      redirect: 'manual', signal: AbortSignal.timeout(5000),
+    });
+    if (!result.ok) return response({ error: 'X lookup failed. Paste the post text to continue.' }, 502);
+    const { data } = await result.json();
+    const text = data?.note_tweet?.text ?? data?.text;
+    if (data?.id !== id || typeof text !== 'string' || text.length > 30000) {
+      return response({ error: 'X returned no public post text.' }, 502);
+    }
+    const publicPost = Response.json({ id, text }, { headers: { 'Cache-Control': 'public, max-age=300' } });
+    await caches.default.put(cacheKey, publicPost.clone());
+    return publicPost;
+  } catch {
+    return response({ error: 'X lookup failed. Paste the post text to continue.' }, 502);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const { pathname: path, search } = new URL(request.url);
+    if (auraLinkPaths.has(path)) {
+      const key = env.AURA_LINK_SESSION_KEY;
+      if (!link || link.key !== key) link = { key, route: createAuraLinkRoute({ AURA_LINK_SESSION_KEY: key }) };
+      return link.route(request);
+    }
+    if (path === '/api/x-post') return readXPost(request, env);
+    if (marketFeedPaths.has(path)) {
+      if ((path === '/api/market-evidence' || search) && env.MARKET_EVIDENCE_LIMIT) {
+        const key = request.headers.get('CF-Connecting-IP') || 'unknown';
+        if (!(await env.MARKET_EVIDENCE_LIMIT.limit({ key })).success) {
+          return Response.json({ error: 'Verification limit reached. Try again in a minute.' }, { status: 429,
+            headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
+        }
+      }
+      const enabledSources = enabledMarketSources(env.AURA_ENABLED_VENUES);
+      const key = enabledSources.join(',');
+      const heliusApiKey = env.AURA_HELIUS_API_KEY;
+      if (gateway?.key !== key || gateway.heliusApiKey !== heliusApiKey) {
+        gateway = { key, heliusApiKey, route: createMarketFeedRoutes({ enabledSources, heliusApiKey }) };
+      }
+      return gateway.route(request, async () => {
+        const file = await env.ASSETS.fetch(new Request(new URL('/markets/example.json', request.url)));
+        if (!file.ok) throw new Error('The Aura proof package is unavailable.');
+        return file.json();
+      }, async () => {
+        try {
+          const file = await env.ASSETS.fetch(new Request(new URL('/markets/verified-settlement.json', request.url)));
+          return file.ok ? await file.json() : null;
+        } catch { return null; }
+      });
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

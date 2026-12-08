@@ -1,0 +1,763 @@
+{
+  "format": "foundra-aura/devnet-rpc-fixture/v1",
+  "network": "solana:devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "observedAt": "2026-12-08T02:53:39.820Z",
+  "records": [
+    {
+      "method": "getAccountInfo",
+      "params": [
+        "4jgKidEtALBCgtk7iGGwDKEKWb6kTnCJotBZS7TCLR5L",
+        {
+          "encoding": "base64",
+          "commitment": "finalized"
+        }
+      ],
+      "result": {
+        "context": {
+          "apiVersion": "4.5.0-rc.1",
+          "slot": {
+            "$bigint": "530678799"
+          }
+        },
+        "value": {
+          "data": [
+            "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",
+            "base64"
+          ],
+          "executable": false,
+          "lamports": {
+            "$bigint": "29120675"
+          },
+          "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+          "rentEpoch": {
+            "$bigint": "18446744073709551615"
+          },
+          "space": {
+            "$bigint": "11181"
+          }
+        }
+      }
+    },
+    {
+      "method": "getAccountInfo",
+      "params": [
+        "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+        {
+          "commitment": "finalized",
+          "encoding": "base64"
+        }
+      ],
+      "result": {
+        "context": {
+          "apiVersion": "4.5.0-rc.1",
+          "slot": {
+            "$bigint": "530678804"
+          }
+        },
+        "value": {
+          "data": [
+            "AgAAAAAAAABWn5sfAAAAAFafmx8AAAAABaCbHwAAAADA1AEAAAAAAMBFBAAAAAAAFKCbHwAAAADHr4a7vgV2IktRHtrK0TvcI3970CIWS0TbZ7ANN9B61nX9M633yXLZHudboDSovSL7rTK4SoSA/8xLHyebGIknR/fDO2XCSxhpqI2+yK1dse/YMKtGMlWpl5ZMsPMbdGvtpqnbi8rX53gldZCAi79ELg6jtYmM4weIu021SmJk8muwtrPAHRq3soFOleXOE6shSK6bEUHFaE0aj8CcvXkpBVENe772R3oMo2k5ZMzO+9GpTFuaxQvElaVNAG93QHzcNrtzoFN6NnZ1jeh/qIFat2vcJZkPmR1Xk6Rxz9+E0gMAAAAAAAAAAgAAAAAAAACvn5sfAAAAAIKXQ2SXBl6GQWFBAAz6QUrV9XfBg6UJGKDz5c064OB8AgAAAAAAAAC/n5sfAAAAAIKXQ2SXBl6GQWFBAAz6QUrV9XfBg6UJGKDz5c064OB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "base64"
+          ],
+          "executable": false,
+          "lamports": {
+            "$bigint": "1442000"
+          },
+          "owner": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+          "rentEpoch": {
+            "$bigint": "18446744073709551615"
+          },
+          "space": {
+            "$bigint": "432"
+          }
+        }
+      }
+    },
+    {
+      "method": "getAccountInfo",
+      "params": [
+        "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+        {
+          "encoding": "base64",
+          "commitment": "finalized"
+        }
+      ],
+      "result": {
+        "context": {
+          "apiVersion": "4.5.0-rc.1",
+          "slot": {
+            "$bigint": "530678795"
+          }
+        },
+        "value": {
+          "data": [
+            "AgAAADeB6scLn9VVadQOEytsHfstDCxaCpfaoLG/Xb/wZytD",
+            "base64"
+          ],
+          "executable": true,
+          "lamports": {
+            "$bigint": "422300"
+          },
+          "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+          "rentEpoch": {
+            "$bigint": "18446744073709551615"
+          },
+          "space": {
+            "$bigint": "36"
+          }
+        }
+      }
+    },
+    {
+      "method": "getBlock",
+      "params": [
+        530292566,
+        {
+          "commitment": "finalized",
+          "encoding": "json",
+          "transactionDetails": "signatures",
+          "rewards": false,
+          "maxSupportedTransactionVersion": 0
+        }
+      ],
+      "result": {
+        "blockHeight": 517343229,
+        "blockTime": 1796605730,
+        "blockhash": "AV5wsSYQBH9hacZjNFVHicUkcSjbvh5BWwi2K7SGiDwM",
+        "parentSlot": 530292565,
+        "previousBlockhash": "D6aMZfcNvSNgU9WL9xJwhjbpmtmtekjzpNbASjzTqK95",
+        "signatures": [
+          "8LWM5i2Q2JSi887o5oLP2BqDw5weS3j9hu5onXoMxXLJKFSELoN8Fb4LA82XhKmQTWobJ1ZjLyABHFCWH5YW2Bo",
+          "2RaccdE7ifSNEcbJ7jvWqhEiTzi4TdYdWdNVAnpVwzuRB79F32rbfz2yAocMCWziZwMbY7iudbzEW1xFSM8eeEho",
+          "wc26FGLRAjFQNZmuupA6eKtkqzgwTTDsUMLxH4fUfaPfXbrStBewNWseUbqPrjzmyopxWoiwVSJVvQV2pNQog7m",
+          "2RNsgq9VW57C3tKaVXjtpxNs42pYUt7ms5rMFJPMWBqmLDHzhyUgLMx9CayLDAhM2CGtj3323DRfTMDjAffoRyWq",
+          "iyuAKz3YHFW3xrqQz2FmPSauhHd8QKHGpjau8x6GNnDRcETAzH9XWNe4dWhd4PRhtmGSUkHngMvdAw1pH22phXG",
+          "AjZvsJoHBTkur8Xk8gixTJj4RHXVBiiwsAJRoxX5WEwEqPKygdjPeLu6jET9z7bEexSxZ77vSeKx2naSE28ed2X",
+          "5mCL6XSmEX6mfTT3uNKjUPPCu5m1NRHyFyQfNJBYd7NfAJiSAdxTkxHfsgGBMecpRDSLHP7cxDoWox98q4M5xLnP",
+          "2JfrwAUJVEH23FWevzWJ5JGzaNxmjsqoTXjAXrz4qebdaGcxcFKtrq7JLge4HKmNFs2T2saTrwQtfnjX8DqjhLXj",
+          "499UXo2v5N2XxdwJf7rEa8MhzEfuwrKUvPPNFiggfdFq6kburD8BaxUHQtrVrGJxJ9kmfnYagfAHpBSz6gED4A6G",
+          "3ssL2qPA5WfRhCFPmPM3bnBE4nH3E32XjPWrjHqpmUJAGaFq6bztVDnHr242wPxhSEFQZNzD4aaY67Lut7Si6Pkx",
+          "31J2XD2BKHJEjvy4JqtFsWjr7WRQbXs9UcGayzMxVpWnFWRCDQ1ZT6xWyU2ce2Ti9eFyJqe2nSfq1Jn8XRETPgnp",
+          "3AcQkKdKY75MZys5mgnCNpRQApaiwHZbsi3uXcHaJidURBMriSZSbb6rPVBS6iJooiqjtqGpiXr3bPqhUWZH7PwA",
+          "fx8UsPWpXNRvZ6FUeDqCRaYLXHREzE8BUP2NrtELsPAMVvUbA8LWLLkdW5SnXWpyK8jgunVYb4w9gibg5hzw4PW",
+          "4nPfbfpsY3ZBSEa4NNgHK8b3AiuAiJDdrGnbnQbU1z6RaRLvQH869tYcnkanU19sXjP7UtCXjXY8u2vPPVKv57Je",
+          "4S29LS11kv636zxvCZL9DVkwFQMZFtyPNGaiUJoDaKShoMgNdpUPMbpU532GEvVCQP7p7sHfPb1TqJV3RtpiV5LN"
+        ]
+      }
+    },
+    {
+      "method": "getBlocks",
+      "params": [
+        530292566,
+        530292629,
+        {
+          "commitment": "finalized",
+          "minContextSlot": 530292629
+        }
+      ],
+      "result": [
+        530292566,
+        530292567,
+        530292568,
+        530292569,
+        530292570,
+        530292571,
+        530292572,
+        530292573,
+        530292574,
+        530292575,
+        530292576,
+        530292577,
+        530292578,
+        530292579,
+        530292580,
+        530292581,
+        530292582,
+        530292583,
+        530292584,
+        530292585,
+        530292586,
+        530292587,
+        530292588,
+        530292589,
+        530292590,
+        530292591,
+        530292592,
+        530292593,
+        530292594,
+        530292595,
+        530292596,
+        530292597,
+        530292598,
+        530292599,
+        530292600,
+        530292601,
+        530292602,
+        530292603,
+        530292604,
+        530292605,
+        530292606,
+        530292607,
+        530292608,
+        530292609,
+        530292610,
+        530292611,
+        530292612,
+        530292613,
+        530292614,
+        530292615,
+        530292616,
+        530292617,
+        530292618,
+        530292619,
+        530292620,
+        530292621,
+        530292622,
+        530292623,
+        530292624,
+        530292625,
+        530292626,
+        530292627,
+        530292628,
+        530292629
+      ]
+    },
+    {
+      "method": "getSlot",
+      "params": [
+        {
+          "commitment": "finalized"
+        }
+      ],
+      "result": 530678821
+    },
+    {
+      "method": "getTransaction",
+      "params": [
+        "4YKCKLcogSpWcKiHmxvA3XMahWiazhuxyemPiqNdC56uYfRpJ23u8VhdnSdN123UgfqkwZYJHzVDtko6CWRRAVBe",
+        {
+          "commitment": "finalized",
+          "encoding": "json",
+          "maxSupportedTransactionVersion": 0
+        }
+      ],
+      "result": {
+        "blockTime": {
+          "$bigint": "1796605776"
+        },
+        "meta": {
+          "computeUnitsConsumed": {
+            "$bigint": "403"
+          },
+          "costUnits": {
+            "$bigint": "2333"
+          },
+          "err": null,
+          "fee": {
+            "$bigint": "5000"
+          },
+          "innerInstructions": [],
+          "loadedAddresses": {
+            "readonly": [],
+            "writable": []
+          },
+          "logMessages": [
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d invoke [1]",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d consumed 403 of 200000 compute units",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d success"
+          ],
+          "postBalances": [
+            {
+              "$bigint": "4718784100"
+            },
+            {
+              "$bigint": "1442000"
+            },
+            {
+              "$bigint": "4720000"
+            },
+            {
+              "$bigint": "3838000"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "postTokenBalances": [],
+          "preBalances": [
+            {
+              "$bigint": "4718789100"
+            },
+            {
+              "$bigint": "1842000"
+            },
+            {
+              "$bigint": "4720000"
+            },
+            {
+              "$bigint": "3438000"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "preTokenBalances": [],
+          "rewards": [],
+          "status": {
+            "Ok": null
+          }
+        },
+        "slot": {
+          "$bigint": "530292756"
+        },
+        "transaction": {
+          "message": {
+            "accountKeys": [
+              "9Pt3c4sjs6RED1mKY3s16XnsJtBZXa3L88ySUUiwqhw1",
+              "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+              "8wadkdMXJeMTNRVPYiTdfKAfhSL97rDcyNyvwdLhv5JN",
+              "ESVNMeQWf3tDJUATuzSr8Dvm6T25szXm3zaWUaEKJr6h",
+              "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d"
+            ],
+            "addressTableLookups": [],
+            "header": {
+              "numReadonlySignedAccounts": 0,
+              "numReadonlyUnsignedAccounts": 1,
+              "numRequiredSignatures": 1
+            },
+            "instructions": [
+              {
+                "accounts": [
+                  1,
+                  3,
+                  2
+                ],
+                "data": "W723RTUpoZ",
+                "programIdIndex": 4,
+                "stackHeight": 1
+              }
+            ],
+            "recentBlockhash": "6crvmj9SfDAhqzUWuWhycaJBzPa3qwEMpthvNhLp1NwA"
+          },
+          "signatures": [
+            "4YKCKLcogSpWcKiHmxvA3XMahWiazhuxyemPiqNdC56uYfRpJ23u8VhdnSdN123UgfqkwZYJHzVDtko6CWRRAVBe"
+          ]
+        },
+        "transactionIndex": {
+          "$bigint": "13"
+        },
+        "version": 0
+      }
+    },
+    {
+      "method": "getTransaction",
+      "params": [
+        "4rK8Lbun4yNQYGnWW8zrEK7iRFdCnhCuoBN7rKma3c31GFFkKo7hQPqHHwLK8pKFHfh8zXvUqG1ShfSz1xjQcS89",
+        {
+          "commitment": "finalized",
+          "encoding": "json",
+          "maxSupportedTransactionVersion": 0
+        }
+      ],
+      "result": {
+        "blockTime": {
+          "$bigint": "1796605751"
+        },
+        "meta": {
+          "computeUnitsConsumed": {
+            "$bigint": "331"
+          },
+          "costUnits": {
+            "$bigint": "2401"
+          },
+          "err": null,
+          "fee": {
+            "$bigint": "10000"
+          },
+          "innerInstructions": [],
+          "loadedAddresses": {
+            "readonly": [],
+            "writable": []
+          },
+          "logMessages": [
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d invoke [1]",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d consumed 331 of 200000 compute units",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d success"
+          ],
+          "postBalances": [
+            {
+              "$bigint": "4718799100"
+            },
+            {
+              "$bigint": "5000000"
+            },
+            {
+              "$bigint": "1842000"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "postTokenBalances": [],
+          "preBalances": [
+            {
+              "$bigint": "4718809100"
+            },
+            {
+              "$bigint": "5000000"
+            },
+            {
+              "$bigint": "1842000"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "preTokenBalances": [],
+          "rewards": [],
+          "status": {
+            "Ok": null
+          }
+        },
+        "slot": {
+          "$bigint": "530292655"
+        },
+        "transaction": {
+          "message": {
+            "accountKeys": [
+              "9Pt3c4sjs6RED1mKY3s16XnsJtBZXa3L88ySUUiwqhw1",
+              "8FNunhHQgPVXXKJD4L3L12CiqGopobGYUh6HnqFN6Qet",
+              "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+              "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d"
+            ],
+            "addressTableLookups": [],
+            "header": {
+              "numReadonlySignedAccounts": 1,
+              "numReadonlyUnsignedAccounts": 1,
+              "numRequiredSignatures": 2
+            },
+            "instructions": [
+              {
+                "accounts": [
+                  2,
+                  1
+                ],
+                "data": "w8HwiZT2S2X7VLJ52Rtg3BF5riTusE5LKkTVEkVeJpWmuox24bGN6J6zPo8tUHN6DEjXvNMnHkGAEgtKsoR2VMs543kcGRrz1idRP8uWEMnSGN3VKtdcAEo",
+                "programIdIndex": 3,
+                "stackHeight": 1
+              }
+            ],
+            "recentBlockhash": "6tRUcahzbzUJKgFBWPk9DHXhZgqpK41MgB5zkRUT4vvT"
+          },
+          "signatures": [
+            "4rK8Lbun4yNQYGnWW8zrEK7iRFdCnhCuoBN7rKma3c31GFFkKo7hQPqHHwLK8pKFHfh8zXvUqG1ShfSz1xjQcS89",
+            "29pWZXZVMakUL3Qa5EnezGpXDwxzSvLKkjFhUaDz1EECK5ipUrrMTxWAokx1QsngXofyysLBu55uke5SZoXFfhFn"
+          ]
+        },
+        "transactionIndex": {
+          "$bigint": "14"
+        },
+        "version": 0
+      }
+    },
+    {
+      "method": "getTransaction",
+      "params": [
+        "5SPeQdrwQpSeuwn5ru8D11C3wCSAwXMpSCkAG8kE7Q3VmxXeHsp117P2FcEro2v5rmrpqmhRtFcuUJfHydbTin2y",
+        {
+          "commitment": "finalized",
+          "encoding": "json",
+          "maxSupportedTransactionVersion": 0
+        }
+      ],
+      "result": {
+        "blockTime": {
+          "$bigint": "1796605755"
+        },
+        "meta": {
+          "computeUnitsConsumed": {
+            "$bigint": "331"
+          },
+          "costUnits": {
+            "$bigint": "2401"
+          },
+          "err": null,
+          "fee": {
+            "$bigint": "10000"
+          },
+          "innerInstructions": [],
+          "loadedAddresses": {
+            "readonly": [],
+            "writable": []
+          },
+          "logMessages": [
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d invoke [1]",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d consumed 331 of 200000 compute units",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d success"
+          ],
+          "postBalances": [
+            {
+              "$bigint": "4718789100"
+            },
+            {
+              "$bigint": "5000000"
+            },
+            {
+              "$bigint": "1842000"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "postTokenBalances": [],
+          "preBalances": [
+            {
+              "$bigint": "4718799100"
+            },
+            {
+              "$bigint": "5000000"
+            },
+            {
+              "$bigint": "1842000"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "preTokenBalances": [],
+          "rewards": [],
+          "status": {
+            "Ok": null
+          }
+        },
+        "slot": {
+          "$bigint": "530292671"
+        },
+        "transaction": {
+          "message": {
+            "accountKeys": [
+              "9Pt3c4sjs6RED1mKY3s16XnsJtBZXa3L88ySUUiwqhw1",
+              "MkisQZYQLkKsrMN4j2ZWgFYrRePo1XrnW3PbSeB6m7h",
+              "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+              "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d"
+            ],
+            "addressTableLookups": [],
+            "header": {
+              "numReadonlySignedAccounts": 1,
+              "numReadonlyUnsignedAccounts": 1,
+              "numRequiredSignatures": 2
+            },
+            "instructions": [
+              {
+                "accounts": [
+                  2,
+                  1
+                ],
+                "data": "w8HwiZT2S2Xk9TsUQBSKVjnjv6eqEhZaM76fdLbKwZvwEStJEHCJVp8kC1p9tnrkB7U5AgryH9ZxDsTvUwRAUEjssfvVKyAMMdrL2FjbQCwXnNGUBmVjkxj",
+                "programIdIndex": 3,
+                "stackHeight": 1
+              }
+            ],
+            "recentBlockhash": "9MQmWLB2S7oGpzPWtPB2bEij7vYDBA1TXEJ94y8Y9UrT"
+          },
+          "signatures": [
+            "5SPeQdrwQpSeuwn5ru8D11C3wCSAwXMpSCkAG8kE7Q3VmxXeHsp117P2FcEro2v5rmrpqmhRtFcuUJfHydbTin2y",
+            "5Y3fSPEweQKzkVVrmpfoxrdaXaFqPsvppUWAkKws1xCyWBEuBzR3fvMnbaPWKTTdXoF3NxmH1UH3pPadxtNFFzt6"
+          ]
+        },
+        "transactionIndex": {
+          "$bigint": "0"
+        },
+        "version": 0
+      }
+    },
+    {
+      "method": "getTransaction",
+      "params": [
+        "5YMHN23Xj98jQAU65YHGFWR3W2Ay9CjcztcU6f184hR3SJCJL4Vfx29voLCpC4qkiiGNZDRrKkWWyCiAKF9h5e6C",
+        {
+          "commitment": "finalized",
+          "encoding": "json",
+          "maxSupportedTransactionVersion": 0
+        }
+      ],
+      "result": {
+        "blockTime": {
+          "$bigint": "1796605718"
+        },
+        "meta": {
+          "computeUnitsConsumed": {
+            "$bigint": "7022"
+          },
+          "costUnits": {
+            "$bigint": "10444"
+          },
+          "err": null,
+          "fee": {
+            "$bigint": "15000"
+          },
+          "innerInstructions": [
+            {
+              "index": 0,
+              "instructions": [
+                {
+                  "accounts": [
+                    2,
+                    3
+                  ],
+                  "data": "3Bxs4beXMKsjXh6o",
+                  "programIdIndex": 4,
+                  "stackHeight": 2
+                },
+                {
+                  "accounts": [
+                    3
+                  ],
+                  "data": "9krTDVs6aqBxZWb9",
+                  "programIdIndex": 4,
+                  "stackHeight": 2
+                },
+                {
+                  "accounts": [
+                    3
+                  ],
+                  "data": "SYXsJq246PSpx7BrL4kBma84J24fM4EEMrsD58Te6pgud4T9",
+                  "programIdIndex": 4,
+                  "stackHeight": 2
+                },
+                {
+                  "accounts": [
+                    2,
+                    3
+                  ],
+                  "data": "3Bxs4Z7LNWwh9vFZ",
+                  "programIdIndex": 4,
+                  "stackHeight": 2
+                },
+                {
+                  "accounts": [
+                    1,
+                    3
+                  ],
+                  "data": "3Bxs4Z1v6J8cFLuD",
+                  "programIdIndex": 4,
+                  "stackHeight": 2
+                }
+              ]
+            }
+          ],
+          "loadedAddresses": {
+            "readonly": [],
+            "writable": []
+          },
+          "logMessages": [
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d invoke [1]",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d consumed 7022 of 200000 compute units",
+            "Program 8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d success"
+          ],
+          "postBalances": [
+            {
+              "$bigint": "4718809100"
+            },
+            {
+              "$bigint": "4720000"
+            },
+            {
+              "$bigint": "3438000"
+            },
+            {
+              "$bigint": "1842000"
+            },
+            {
+              "$bigint": "1"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "postTokenBalances": [],
+          "preBalances": [
+            {
+              "$bigint": "4718824100"
+            },
+            {
+              "$bigint": "5000000"
+            },
+            {
+              "$bigint": "5000000"
+            },
+            {
+              "$bigint": "0"
+            },
+            {
+              "$bigint": "1"
+            },
+            {
+              "$bigint": "422300"
+            }
+          ],
+          "preTokenBalances": [],
+          "rewards": [],
+          "status": {
+            "Ok": null
+          }
+        },
+        "slot": {
+          "$bigint": "530292514"
+        },
+        "transaction": {
+          "message": {
+            "accountKeys": [
+              "9Pt3c4sjs6RED1mKY3s16XnsJtBZXa3L88ySUUiwqhw1",
+              "8wadkdMXJeMTNRVPYiTdfKAfhSL97rDcyNyvwdLhv5JN",
+              "ESVNMeQWf3tDJUATuzSr8Dvm6T25szXm3zaWUaEKJr6h",
+              "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+              "11111111111111111111111111111111",
+              "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d"
+            ],
+            "addressTableLookups": [],
+            "header": {
+              "numReadonlySignedAccounts": 0,
+              "numReadonlyUnsignedAccounts": 2,
+              "numRequiredSignatures": 3
+            },
+            "instructions": [
+              {
+                "accounts": [
+                  3,
+                  2,
+                  1,
+                  4
+                ],
+                "data": "DDxNFwHGSUTVF7PG58xPQDEB4H7FGUr823pYkgZTFsxxmHkEb4n2gbEQkMgofDtcnj5mJN82djcZKYgnCnGkL32HEGgWg7LiC75Sn7FNJ4ZkuTNGUuJ2YZ4tTVUe2DHmo1NHJEkaQsMPnShhCNgwpHSDERxJBSGm3o8AECVQURkV6CscyDRUnZ4hcBP1hanpKorwYDUe7rVQXz4w5dsKAVBocnMAyEQvGXVNQSwyfCugMESzPuTUfSZaVNSjFWEbVRqtQqnYEXSoE2abrLHb5SLYC3PfJJrHLXkHyR",
+                "programIdIndex": 5,
+                "stackHeight": 1
+              }
+            ],
+            "recentBlockhash": "BbwkADwohsD5cLQfkcUAXmp3RQ8fwBEV77vBJ2CJfwWM"
+          },
+          "signatures": [
+            "5YMHN23Xj98jQAU65YHGFWR3W2Ay9CjcztcU6f184hR3SJCJL4Vfx29voLCpC4qkiiGNZDRrKkWWyCiAKF9h5e6C",
+            "23AqA4yZ6kP7NHEG3Hboo83R4y7KxXDj1VQVe52F1MV2wcgnejkzkst31Kxq33JkyPYinZWqRZhtGWNLS8wCWQt8",
+            "221SyyczPSWCB1uJDrauKkUwi3AYQSGKeCLpRa33fCxSEcRjYZap4Z1C1x6RK8uXnpfuzW1wE8hkyXQhs21f3ydD"
+          ]
+        },
+        "transactionIndex": {
+          "$bigint": "7"
+        },
+        "version": 0
+      }
+    }
+  ]
+}
