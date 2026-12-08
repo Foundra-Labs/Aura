@@ -34,6 +34,22 @@
 <div><dt>Verified evaluator ELF SHA-256</dt><dd><code>1c9f935b4978e4c71faf23e333ead45b03b99eac6cae4523a76973dc568b1208</code></dd></div></dl>
 <p class='links'><a href='https://explorer.solana.com/address/HTYag1HWmKWD4u4qDNLq1a7rATF9BRm4r5NhA6vDasSg?cluster=devnet'>Evaluator program</a><a href='https://explorer.solana.com/address/Ckhrz6VWxMR6kFwQs6oJ5Pu2mZmsXKzHqRT7tWhQeTRo?cluster=devnet'>ProgramData account</a><a href='https://explorer.solana.com/address/6teFzrP8qE9qHPwVbgnETBSJ6KRf7CVMaFagR3GUJVWh?cluster=devnet'>Upgrade authority</a><a href='https://explorer.solana.com/tx/4L5jLbRYgja4hvveURt54sXAUNiFxTW1LTV4jv3HsR52rvnbvPvhd4sGQFPtt3xuUbDquukexKrDNR6PiaYFS9zL?cluster=devnet'>Deployment transaction</a></p>
 <p>Unsigned devnet simulation at slot 530789443 returned Yes and used 131 compute units. It used the archived inputs above, including block 530292566, 15 transactions, and threshold 1. Lean also evaluates the recorded rule during this site build.</p></section>
+<section class='box' id='publisher-rehearsal' aria-labelledby='publisher-rehearsal-title'>
+<h2 id='publisher-rehearsal-title'>Foundra-operated publisher rehearsal</h2>
+<p>Three publisher keys operated by Foundra Labs reported Yes with the same evidence for this separate Solana devnet wager. The market required two matching reports.</p>
+<div class='grid'><dl>
+<div><dt>Observed source</dt><dd>Block 530790013 · 13 transactions · minimum 1</dd></div>
+<div><dt>Test stakes</dt><dd>20,000 lamports on Yes · 20,000 on No</dd></div>
+<div><dt>Finalized payouts</dt><dd>40,000 lamports to Yes · 0 to No</dd></div>
+<div><dt>Evidence SHA-256</dt><dd><code>b1db5a3ea148c246f193f05decc2f918b0ee4a2cb2471bddc7c5fed1c5fb9b25</code></dd></div><div><dt>Proof JSON SHA-256</dt><dd><code>5e14d3d515ad91734466b418d7fe5dc72c7df46649ff0e12ad4f2255643505b4</code></dd></div></dl>
+<ul class='trail'>
+<li><a href='https://explorer.solana.com/tx/4Hd8zhp6trxLrWDdtbfRCEvMV3BThsgJmXRQQVk7e9MkrULWQjBgLEQ9FbeQcdNiB8k4gCR8AYZxGb1umPALydgN?cluster=devnet'>Funding</a> at slot 530789688</li><li><a href='https://explorer.solana.com/tx/5mbPdGUkTg5UKvbZ7YFycsKLhJw6R7NiewgTqhxK3iEDNdRHUNKP5dsiB5zt1UTQXroNGNzS1GovZCFabtRjHW5f?cluster=devnet'>Report 1</a> at slot 530790086 ·
+<a href='https://explorer.solana.com/address/5YnTqV3vLh2c8tSiYS8ksZeKNRibUzCn5ybgT2ofQHQ9?cluster=devnet'>Publisher 1 account</a><code>5YnTqV3vLh2c8tSiYS8ksZeKNRibUzCn5ybgT2ofQHQ9</code></li><li><a href='https://explorer.solana.com/tx/3sBBQaFSquCZFa6yntBWmZ2gEUKqNUfsbS5MM9YcsyVU7PqZxKGw5ifYf4BPDajZ9R8ThroSm94orGTpwaWJ3YT6?cluster=devnet'>Report 2</a> at slot 530790096 ·
+<a href='https://explorer.solana.com/address/8d1g988MFeERNTwCB3PHjJd66hYxojqh8SzCgCVmMUSL?cluster=devnet'>Publisher 2 account</a><code>8d1g988MFeERNTwCB3PHjJd66hYxojqh8SzCgCVmMUSL</code></li><li><a href='https://explorer.solana.com/tx/2mUgiVjhTZXziPi9Yvm6oTq46t2KSDw4AruL3ZGbWFPAePTJAe3HhfGvHdd7Bj13SKyK36GAgM5MgAqBdiLZMGWK?cluster=devnet'>Report 3</a> at slot 530790106 ·
+<a href='https://explorer.solana.com/address/WWKoEsMDJqwXSTDVm8pxBW9ssND6HsVKzjRGpRTJj1Z?cluster=devnet'>Publisher 3 account</a><code>WWKoEsMDJqwXSTDVm8pxBW9ssND6HsVKzjRGpRTJj1Z</code></li>
+<li><a href='https://explorer.solana.com/tx/5Y3mcDVTihao34d3SCEHBE7MSFVui85kpgisRfuEdch66Np9KdWybdxKeWE8PKfvBviABj2wNZky5gefuvLXa9pN?cluster=devnet'>Settlement</a> at slot 530790349</li></ul></div>
+<p class='links'><a href='https://explorer.solana.com/address/3d2Fc5HY551d3zpQYTvhmoZNxt3TX5Kf5yR5teBkqD4V?cluster=devnet'>Market account</a><a href='https://explorer.solana.com/block/530790013?cluster=devnet'>Source block</a>
+<a href='/oracle/rehearsal-proof.json' download>Download rehearsal proof JSON</a></p></section>
 <section class='box'><h2>Independently check the record</h2><p>The published Aura verifier checks the historical account, two publisher report transactions, closing transaction, and balance changes against pinned devnet RPC observations. This page displays that result and recomputes document commitments in Lean.</p>
 <p>After installing dependencies in the tagged source, run <code>npm run verify:aura-market-example -- --replay</code> to use its pinned offline RPC fixture.</p>
 <p class='links'><a href='https://github.com/Foundra-Labs/Aura/blob/v0.1.0/pilot/aura-market-example.json'>Exact Aura artifact</a><a href='https://github.com/Foundra-Labs/Aura/blob/v0.1.0/verify-aura-market-example.mjs'>Replay verifier</a><a href='https://markets.foundraaura.com/api/aura-feed?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj'>Aura settlement feed</a></p></section>

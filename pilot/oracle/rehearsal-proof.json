@@ -1,0 +1,63 @@
+{
+  "format": "foundra-aura/audit/v1",
+  "program": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+  "market": "3d2Fc5HY551d3zpQYTvhmoZNxt3TX5Kf5yR5teBkqD4V",
+  "finalizedSlot": 530792625,
+  "account": {
+    "data": [
+      "AgAAAAAAAABlNqMfAAAAAH02ox8AAAAAvTejHwAAAAAgTgAAAAAAACBOAAAAAAAAzTejHwAAAABi09N8rrmyK1GIThCLnIu/4XeMLXdlUWAy3e+wR6615O9hUKvewByrf5mxpVJ5lWNpskjZrwaH749eMK8pyfhtfTBkXUig/Jpu/av1z/PASduP51JJZXES8Nd7ZuCA5wERnF0nuKVjM6hB21I17H4P22fYTe8yWncFictq0hrEqEOTKFlIRlt10uo4iQhq/xq6z9VijZUAyy/mCL085MZ2cTt7C1ykHx5juitxveLJleSFIXPPJ8b0zDAdsvcWXykHjwAUz8l+xj2wOGZ8TJveQiDZGNAuwmdVM7FK6FdSkAMAAAAAAAAAAgAAAAAAAADGNqMfAAAAALHbWj6hSMJG8ZPwXezC+Riw7kosskcb3cfF/tHF+5slAgAAAAAAAADQNqMfAAAAALHbWj6hSMJG8ZPwXezC+Riw7kosskcb3cfF/tHF+5slAgAAAAAAAADaNqMfAAAAALHbWj6hSMJG8ZPwXezC+Riw7kosskcb3cfF/tHF+5sl",
+      "base64"
+    ],
+    "executable": false,
+    "lamports": 1442000,
+    "owner": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+    "rentEpoch": 18446744073709552000,
+    "space": 432
+  },
+  "terms": "eyJ2ZXJzaW9uIjoxLCJxdWVzdGlvbiI6IldpbGwgdGhlIGZpcnN0IGZpbmFsaXplZCBTb2xhbmEgZGV2bmV0IGJsb2NrIGluIHRoZSA2NC1zbG90IHdpbmRvdyBzdGFydGluZyBhdCB0aGUgY3V0b2ZmIGluY2x1ZGUgYXQgbGVhc3QgMSB0cmFuc2FjdGlvbj8iLCJzb3VyY2UiOiJGaW5hbGl6ZWQgU29sYW5hIGRldm5ldCBibG9jayIsInRhcmdldCI6IjEiLCJydWxlIjoiVXNlIHRoZSBmaXJzdCBmaW5hbGl6ZWQgYmxvY2sgaW4gdGhlIDY0LXNsb3Qgd2luZG93IGJlZ2lubmluZyBhdCB0aGUgY3V0b2ZmLiBDb3VudCBvbmUgZmlyc3Qgc2lnbmF0dXJlIHBlciB0cmFuc2FjdGlvbiwgaW5jbHVkaW5nIHZvdGVzIGFuZCBmYWlsZWQgdHJhbnNhY3Rpb25zLiBSZWNvcmQgdGhlIHNsb3QsIHBhcmVudCBzbG90LCBibG9ja2hhc2gsIGFuZCBTSEEtMjU2IG9mIHRoZSB0cmFuc2FjdGlvbiBzaWduYXR1cmUgbGlzdCBhcyBhIEpTT04gYXJyYXkuIFllcyBtZWFucyB0aGUgY291bnQgbWVldHMgb3IgZXhjZWVkcyB0aGUgbWluaW11bS4iLCJ1bnJlc29sdmVkIjoiUmVmdW5kIGJvdGggc3Rha2VzIGlmIG5vIHR3byBwdWJsaXNoZXJzIGFncmVlIG9uIHRoZSBzYW1lIG91dGNvbWUgYW5kIGV2aWRlbmNlIGJlZm9yZSByZXBvcnRpbmcgY2xvc2VzLiIsIm9ic2VydmF0aW9uIjp7ImZvcm1hdCI6ImZvdW5kcmEtYXVyYS9maXJzdC1kZXZuZXQtYmxvY2svdjEiLCJtaW5pbXVtVHJhbnNhY3Rpb25zIjoxfSwicHJpY2luZyI6eyJ2ZXJzaW9uIjoxLCJtb2RlIjoiY3VzdG9tIn19",
+  "evidence": "eyJmb3JtYXQiOiJmb3VuZHJhLWF1cmEvZmlyc3QtZGV2bmV0LWJsb2NrL3YxIiwiY3V0b2ZmIjo1MzA3OTAwMTMsInNsb3QiOjUzMDc5MDAxMywicGFyZW50U2xvdCI6NTMwNzkwMDEyLCJibG9ja2hhc2giOiJCeXlxNnNRaUdKeHVFTkM3aldEeGlnenVabnJvTlhTZEpOQzhzMUNyUzNFVSIsInNpZ25hdHVyZXNTaGEyNTYiOiJjYjViYjE0OWI4NjM5MTUzNzNlNzZlMmFkOTkxZjQyNDIyY2U0NDBjMTA3ODE4YjBiYmRmMmNmY2EwMjkyZDY1IiwiY291bnQiOjEzLCJtaW5pbXVtVHJhbnNhY3Rpb25zIjoxLCJ2ZXJkaWN0IjoieWVzIn0=",
+  "rehearsal": {
+    "custody": "foundra-operated",
+    "network": "solana:devnet",
+    "funding": {
+      "signature": "4Hd8zhp6trxLrWDdtbfRCEvMV3BThsgJmXRQQVk7e9MkrULWQjBgLEQ9FbeQcdNiB8k4gCR8AYZxGb1umPALydgN",
+      "slot": 530789688
+    },
+    "reports": [
+      {
+        "publisher": "5YnTqV3vLh2c8tSiYS8ksZeKNRibUzCn5ybgT2ofQHQ9",
+        "signature": "5mbPdGUkTg5UKvbZ7YFycsKLhJw6R7NiewgTqhxK3iEDNdRHUNKP5dsiB5zt1UTQXroNGNzS1GovZCFabtRjHW5f",
+        "slot": 530790086
+      },
+      {
+        "publisher": "8d1g988MFeERNTwCB3PHjJd66hYxojqh8SzCgCVmMUSL",
+        "signature": "3sBBQaFSquCZFa6yntBWmZ2gEUKqNUfsbS5MM9YcsyVU7PqZxKGw5ifYf4BPDajZ9R8ThroSm94orGTpwaWJ3YT6",
+        "slot": 530790096
+      },
+      {
+        "publisher": "WWKoEsMDJqwXSTDVm8pxBW9ssND6HsVKzjRGpRTJj1Z",
+        "signature": "2mUgiVjhTZXziPi9Yvm6oTq46t2KSDw4AruL3ZGbWFPAePTJAe3HhfGvHdd7Bj13SKyK36GAgM5MgAqBdiLZMGWK",
+        "slot": 530790106
+      }
+    ],
+    "closing": {
+      "signature": "5Y3mcDVTihao34d3SCEHBE7MSFVui85kpgisRfuEdch66Np9KdWybdxKeWE8PKfvBviABj2wNZky5gefuvLXa9pN",
+      "slot": 530790349
+    },
+    "outcome": "yes",
+    "stakeLamports": {
+      "yes": "20000",
+      "no": "20000"
+    },
+    "payoutLamports": {
+      "yes": "40000",
+      "no": "0"
+    },
+    "evidenceSha256": "b1db5a3ea148c246f193f05decc2f918b0ee4a2cb2471bddc7c5fed1c5fb9b25",
+    "source": {
+      "blockSlot": 530790013,
+      "transactionCount": 13,
+      "minimumTransactions": 1
+    }
+  }
+}

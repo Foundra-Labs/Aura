@@ -96,7 +96,7 @@
 .wager-payoff small { display:block; margin-top:2px; color:var(--muted); font-size:.67rem; }
 .wager-payoff dd { margin:5px 0 0; color:#4b207e; font:680 .83rem/1.4 var(--mono); overflow-wrap:anywhere; }
 .market-review { margin-top:16px; padding-top:15px; border-top:1px solid var(--line); }
-.market-review .terms dd { overflow-wrap:anywhere; }
+.market-review .terms dt,.market-review .terms dd { overflow-wrap:anywhere; }
 .market-review pre { white-space:pre-wrap; overflow-wrap:anywhere; color:#534663; font-size:.78rem; }
 .market-review .controls { flex-wrap:wrap; }
 .odds-consent { display:flex; align-items:baseline; gap:.55rem; margin-block:.55rem; }

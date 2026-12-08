@@ -30,6 +30,13 @@ The evaluator deployment finalized on Solana devnet at slot `530789441`. Its dep
 
 ## Oracle Explorer
 
+The explorer includes the Foundra-operated devnet rehearsal with links to the finalized funding, three reports, and settlement. Download its proof and import it under **Open a saved proof bundle** in Aura Markets. To repeat the full transaction and evidence checks, run the release verifier with the bundled proof or an explicitly supplied file. It checks the deployed wager program, exact instructions and signer roles, and settled balance changes on devnet. The Lean publisher independently reproduces the original evidence bytes from finalized block data. [Oracle Explorer](https://markets.foundraaura.com/oracle/#publisher-rehearsal) · [Aura Markets verifier](https://markets.foundraaura.com/markets/#verify)
+
+```sh
+npm run verify:aura-rehearsal
+npm run verify:aura-rehearsal -- path/to/rehearsal-proof.json
+```
+
 The [Oracle Explorer](https://markets.foundraaura.com/oracle/) renders a published devnet proof with the Lean evaluator and LeanSVM’s SHA-256 specification. The HTML shows the committed rule, observation window, original source, two report transactions, and finalized payout. The renderer validates the pinned artifact and recomputes its document hashes. The Aura replay verifier checks the underlying chain observations.
 
 ```sh
