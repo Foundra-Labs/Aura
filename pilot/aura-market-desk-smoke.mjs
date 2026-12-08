@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as sdk from '@solana/kit';
 import { FailedTransactionMetadata, LiteSVM } from 'litesvm';
 import worker from './aura-market-worker.mjs';
+import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
 import { draftFromPost, marketTerms, parseXPostId, previewBlockQuestion, readBlockTerms, templates } from './aura-market-catalog.js';
 import { runSettlementStep } from './aura-settlement-step.mjs';
 import { wagerPricing } from './aura-moneyline.js';
@@ -159,6 +160,59 @@ assert.equal(writtenBlock.question, previewBlockQuestion('2 transactions'));
 assert.match(previewBlockQuestion('1'), /1 transaction\?$/);
 assert.equal(previewBlockQuestion('twenty'), blockTemplate.question);
 assert.deepEqual(readBlockTerms(JSON.stringify({ ...writtenBlock, question: overrideTitle })), readBlockTerms(blockTerms));
+
+const finalizedSlot = 10_000;
+const listings = liveChallenges(finalizedSlot);
+assert.equal(listings.length, 3);
+assert.equal(new Set(listings.map(listing => listing.id)).size, 3);
+assert.equal(new Set(listings.map(listing => listing.minimumTransactions)).size, 3);
+for (const listing of listings) {
+  assert.equal(listing.cutoff, 18_000);
+  assert.equal(listing.acceptBy, listing.cutoff - 750);
+  assert.equal(listing.reportBy, listing.cutoff + 2_250);
+  assert.deepEqual(readLiveChallenge(listing.id), listing);
+}
+const challenge = listings[0];
+const matchingTerms = minimum => marketTerms(blockTemplate, blockTemplate.question, String(minimum));
+const makeChallenge = { challengeId: challenge.id, termsDocument: matchingTerms(challenge.minimumTransactions),
+  yesWallet: reviewed.yesWallet, noWallet: reviewed.noWallet, publishers: reviewed.publishers,
+  yesStake: reviewed.yesStake, noStake: reviewed.noStake, acceptSlots: '50', observeSlots: '10', reportSlots: '100' };
+let confirmedSlot = finalizedSlot;
+const challengeChain = createMarketChain(program.address, async (method, params) => {
+  if (method === 'getGenesisHash') return 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
+  assert.equal(method, 'getSlot');
+  assert.deepEqual(params, [{ commitment: 'confirmed' }]);
+  return confirmedSlot;
+});
+
+for (const currentSlot of [finalizedSlot, challenge.acceptBy - 1]) {
+  confirmedSlot = currentSlot;
+  const fixed = await challengeChain.makeInvite(makeChallenge);
+  const reviewedChallenge = await challengeChain.review(fixed);
+  assert.deepEqual([reviewedChallenge.acceptBy, reviewedChallenge.cutoff, reviewedChallenge.reportBy],
+    [challenge.acceptBy, challenge.cutoff, challenge.reportBy].map(BigInt));
+  assert.equal(readBlockTerms(fixed.termsDocument).minimumTransactions, challenge.minimumTransactions);
+  await assert.rejects(() => challengeChain.review({ ...fixed, cutoff: String(challenge.cutoff + 1) }),
+    /changed the committed market terms|required PDA bump/);
+}
+const tamperedId = challenge.id + '-tampered';
+assert.equal(readLiveChallenge(tamperedId), null);
+await assert.rejects(() => challengeChain.makeInvite({ ...makeChallenge, challengeId: tamperedId }));
+await assert.rejects(() => challengeChain.makeInvite({
+  ...makeChallenge, termsDocument: matchingTerms(challenge.minimumTransactions + 1),
+}));
+const [futureChallenge] = liveChallenges(challenge.acceptBy);
+assert.equal(futureChallenge.cutoff, challenge.cutoff + 9_000);
+await assert.rejects(() => challengeChain.makeInvite({
+  ...makeChallenge, challengeId: futureChallenge.id, termsDocument: matchingTerms(futureChallenge.minimumTransactions),
+}));
+confirmedSlot = challenge.acceptBy;
+await assert.rejects(() => challengeChain.makeInvite(makeChallenge));
+const unfixed = await challengeChain.makeInvite({ ...makeChallenge, challengeId: undefined });
+assert.deepEqual([unfixed.acceptBy, unfixed.cutoff, unfixed.reportBy],
+  [confirmedSlot + 50, confirmedSlot + 60, confirmedSlot + 160].map(String));
+console.log('Live challenge listings fixed canonical deadlines and rejected mismatched, malformed, future, and expired rounds.');
+
 const blockInvite = await chain.makeInvite({ termsDocument: blockTerms, yesWallet: reviewed.yesWallet, noWallet: reviewed.noWallet,
   publishers: reviewed.publishers, yesStake: reviewed.yesStake, noStake: reviewed.noStake,
   acceptSlots: '10', observeSlots: '10', reportSlots: '100' });

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { listSourceMarkets, readSourceEvidence } from './market-sources.mjs';
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { marketTerms, templates } from './aura-market-catalog.js';
+import { liveChallengeFeed, liveChallenges } from './aura-live-challenges.js';
 import { sameVenueTerms, venueSchedule } from './market-source-pin.js';
 import { americanOdds, publishedLine, readWagerPricing, splitMoneyline, wagerPricing } from './aura-moneyline.js';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-deployment.js';
@@ -14,6 +15,56 @@ assert.equal(guide.program.address, PROOF_MARKET_PROGRAM);
 assert.equal(guide.program.binarySha256, PROOF_MARKET_BINARY_SHA256);
 assert.equal(guide.example.market, example.market);
 assert.deepEqual(new Set(guide.readEndpoints.map(endpoint => endpoint.path)), marketFeedPaths);
+
+const boardRequest = new Request('https://example.test/api/aura-wagers');
+const emptyBoard = createMarketFeedRoutes({ fetchImpl: () => assert.fail('An empty board must not query RPC.') });
+assert.deepEqual(await (await emptyBoard(boardRequest)).json().then(result => result.wagers), []);
+assert.equal((await emptyBoard(new Request(boardRequest.url + '?market=' + example.market))).status, 400);
+
+const fixture = JSON.parse(readFileSync(new URL('../fixtures/aura-market-example-devnet.json', import.meta.url), 'utf8'));
+const accounts = new Map(fixture.records.filter(({ method }) => method === 'getAccountInfo')
+  .map(({ params, result }) => [params[0], result.value]));
+const settledAccount = accounts.get(example.market);
+const bytes = Buffer.from(settledAccount.data[0], 'base64');
+bytes.writeBigUInt64LE(1n, 0);
+bytes.writeBigUInt64LE(0n, 48);
+bytes.fill(0, 288);
+const fundedAccount = { ...settledAccount, data: [bytes.toString('base64'), 'base64'] };
+const missingAccount = '11111111111111111111111111111111';
+let boardTime = Date.parse('2026-12-08T08:00:00Z');
+let boardAccount = fundedAccount;
+let boardAvailable = true;
+const allowlistedBoard = createMarketFeedRoutes({ publicWagers: `bad,${example.market},${missingAccount},${example.market}`,
+  now: () => boardTime, fetchImpl: async (_, { body }) => {
+    const { id, method, params } = JSON.parse(body);
+    if (!boardAvailable) return new Response(null, { status: 503 });
+    if (method === 'getMultipleAccounts') {
+      assert.deepEqual(params, [[example.market, missingAccount], { commitment: 'finalized', encoding: 'base64' }]);
+      return Response.json({ id, result: { context: { slot: Number(example.finalSlot) + 1 }, value: [boardAccount, null] } });
+    }
+    return Response.json({ id, result: method === 'getGenesisHash' ? 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' :
+      { value: accounts.get(params[0]) } });
+  },
+});
+const fundedBoard = await (await allowlistedBoard(boardRequest)).json();
+assert.equal(fundedBoard.status, 'fresh');
+assert.equal(fundedBoard.wagers.length, 1);
+assert.equal(fundedBoard.wagers[0].market, example.market);
+assert.equal(fundedBoard.wagers[0].state, 'funded');
+assert.deepEqual(fundedBoard.wagers[0].stakeLamports, { yes: '120000', no: '280000' });
+assert.deepEqual(Object.keys(fundedBoard.wagers[0]).sort(), [
+  'cutoffSlot', 'market', 'observedSlot', 'reportBySlot', 'stakeLamports', 'state', 'verification',
+]);
+boardTime += 30_000;
+boardAccount = settledAccount;
+const settledBoard = await (await allowlistedBoard(boardRequest)).json();
+assert.equal(settledBoard.wagers[0].state, 'paid-yes');
+assert.deepEqual(settledBoard.wagers[0].payoutLamports, { yes: '400000', no: '0' });
+boardTime += 30_000;
+boardAvailable = false;
+assert.equal(await (await allowlistedBoard(boardRequest)).json().then(result => result.status), 'stale');
+boardTime += 300_000;
+assert.equal((await allowlistedBoard(boardRequest)).status, 503);
 
 const condition = '0x' + 'ab'.repeat(32);
 const poly = {
@@ -140,6 +191,40 @@ const rejected = await app(request('/api/market-evidence?source=kalshi&source=po
 assert.equal(rejected.status, 400);
 assert.equal((await app(new Request('https://example.test/api/market-feeds', { method: 'POST' }))).status, 405);
 assert.equal((await app(request('/api/aura-feed'), () => { throw new Error('Unavailable archive'); })).status, 503);
+let challengeNow = now;
+let challengeSlot = 10_000;
+const challengeRpc = [];
+const challenges = createMarketFeedRoutes({ now: () => challengeNow, fetchImpl: async (url, options) => {
+  const { id, method, params } = JSON.parse(options.body);
+  const host = new URL(url).hostname;
+  challengeRpc.push([host, method]);
+  assert.match(host, /^(api\.devnet|explorer-api\.devnet)\.solana\.com$/);
+  if (challengeSlot === null) return new Response(null, { status: 503 });
+  if (method === 'getGenesisHash') {
+    return Response.json({ id, result: host.startsWith('api.') ? 'another-network' : 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' });
+  }
+  assert.equal(host, 'explorer-api.devnet.solana.com');
+  assert.equal(method, 'getSlot');
+  assert.deepEqual(params, [{ commitment: 'finalized' }]);
+  return Response.json({ id, result: challengeSlot });
+} });
+const readChallenges = () => challenges(request('/api/aura-challenges'));
+assert.equal((await challenges(request('/api/aura-challenges?slot=1'))).status, 400);
+assert.equal(challengeRpc.length, 0);
+const [challengeFirst, challengeSecond] = await Promise.all([readChallenges(), readChallenges()]);
+const listing = await challengeFirst.json();
+assert.deepEqual(listing, await challengeSecond.json());
+assert.deepEqual(listing, { format: liveChallengeFeed, network: 'solana:devnet', status: 'fresh',
+  observedAt: new Date(challengeNow).toISOString(), finalizedSlot: challengeSlot, challenges: liveChallenges(challengeSlot) });
+assert.deepEqual(challengeRpc, [['api.devnet.solana.com', 'getGenesisHash'],
+  ['explorer-api.devnet.solana.com', 'getGenesisHash'], ['explorer-api.devnet.solana.com', 'getSlot']]);
+challengeSlot = null;
+challengeNow += 30_000;
+assert.deepEqual(await (await readChallenges()).json(), { ...listing, status: 'stale' });
+challengeNow += 271_000;
+const unavailableChallenges = await readChallenges();
+assert.equal(unavailableChallenges.status, 503);
+assert.deepEqual((await unavailableChallenges.json()).challenges, []);
 const rpcCalls = [];
 let primaryAvailable = true;
 const devnet = createMarketFeedRoutes({ fetchImpl: async (url, options) => {

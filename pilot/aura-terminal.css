@@ -84,6 +84,29 @@
 .masthead-network { position: absolute; right: clamp(16px, 3vw, 38px); bottom: 20px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 1px solid #7782ac; border-radius: 30px; color: #f3f4f7; background: #0d0f14e8; font-size: .71rem; font-weight: 760; }
 .masthead-network span { width: 6px; height: 6px; border-radius: 50%; background: #b5c0f6; }
 
+.wager-board .wager-board-header { flex-wrap: wrap; margin-bottom: 16px; }
+.wager-board-header .button { min-height: 38px; }
+.wager-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wager-column { min-width: 0; border: 1px solid var(--line); border-radius: 15px; background: white; padding: clamp(15px, 2.4vw, 23px); }
+.wager-column-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wager-column h3 { margin: 0; color: var(--ink); font-size: 1.08rem; letter-spacing: -.025em; }
+.wager-column-head a, .wager-record-actions > a:not(.button) { color: #554076; font-weight: 750; font-size: .75rem; }
+.wager-column-head span { background: #eee9fa; color: #4c3472; font-weight: 800; font-size: .75rem; border-radius: 2rem; padding: 3px 9px; }
+.wager-column .feed-status { display: flex; align-items: center; gap: 7px; margin: 8px 0 14px; color: var(--muted); font-size: .78rem; }
+.wager-list { list-style: none; padding: 0; margin: 0; }
+.wager-record { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.wager-record h4 { margin: 5px 0; font-size: .92rem; overflow-wrap: anywhere; }
+.wager-record p, .wager-note { color: var(--muted); font-size: .76rem; line-height: 1.55; }
+.wager-stage { display: inline-block; color: #21594b; background: #e7f4ed; border-radius: 5px; padding: 3px 7px; font-size: .7rem; font-weight: 800; }
+.wager-record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.wager-record-actions .button, .wager-empty .button { font-size: .76rem; min-height: 36px; }
+.wager-empty { padding: 12px; border-radius: 9px; background: #f4f1f9; }
+.wager-empty p { margin: 0 0 9px; color: #574d65; font-size: .84rem; }
+.wager-note { margin-top: 12px; }
+.venue-destinations { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.venue-destinations .button { min-height: 36px; font-size: .76rem; }
+@media (max-width: 660px) { .wager-columns { grid-template-columns: 1fr; } }
+
 .market-feeds.site-section { margin-top: clamp(36px, 4.5vw, 60px); }
 .market-feeds .section-head { align-items: end; margin-bottom: 17px; }
 .market-feeds .feed-status { display: flex; align-items: baseline; gap: 7px; font-size: .76rem; max-width: 41ch; text-align: right; justify-content: flex-end; }

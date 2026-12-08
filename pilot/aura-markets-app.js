@@ -3,6 +3,7 @@ import { hex, requireValue, solText, solToLamports, toBase64 } from '../direct/d
 import { createMarketChain, documentChecks, readMarketInvite, shareMarketInvite } from './aura-market-chain.js';
 import { hashAuraDocument } from './aura-proof-market-codec.mjs';
 import { blockMarketQuestion, draftFromPost, marketTerms, parseXPostId, previewBlockQuestion, readBlockTerms, templates } from './aura-market-catalog.js';
+import { mountLiveChallenges } from './aura-live-challenges-ui.js';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-deployment.js';
 import { sameVenueTerms, sourceIdValid, sourceNames, validSourcePin, venueSchedule, venueScheduleFields } from './market-source-pin.js';
 import { matchStakeCaps } from './aura-stake-match.js';
@@ -15,6 +16,7 @@ let template;
 let xPost;
 let marketSource;
 let line;
+let liveChallenge;
 let draftRevision = 0;
 let outgoing;
 let incoming;
@@ -133,6 +135,9 @@ function selectTemplate(selected, post, source, published) {
   xPost = post;
   marketSource = source;
   line = published;
+  liveChallenge = undefined;
+  el('challenge-deadlines').hidden = true;
+  el('relative-deadlines').hidden = false;
   const nativeBlock = selected.id === 'block' && !source;
   discardDraftReview();
   el('create').hidden = false;
@@ -238,6 +243,31 @@ el('venue-draft-form').addEventListener('submit', event => {
   });
 });
 el('draft-from-solana').addEventListener('click', () => selectTemplate(templates[0]));
+function selectLiveChallenge(challenge) {
+  selectTemplate(templates[0]);
+  liveChallenge = challenge;
+  el('market-question').value = blockMarketQuestion(challenge.minimumTransactions);
+  el('market-target').value = String(challenge.minimumTransactions);
+  el('market-target').readOnly = true;
+  el('link-market').hidden = true;
+  el('relative-deadlines').hidden = true;
+  el('challenge-deadlines').hidden = false;
+  el('challenge-deadlines').textContent = `Fund before slot ${challenge.acceptBy}. Observe slots ${challenge.cutoff}–${challenge.cutoff + 63}. Report before slot ${challenge.reportBy}.`;
+  el('market-yes-stake').value = '0.0002';
+  el('market-no-stake').value = '0.0002';
+  updateDraftOdds();
+  el('market-opponent').focus({ preventScroll: true });
+}
+const testTools = el('test-tools');
+if (new URLSearchParams(window.location.search).has('challenge') || window.location.hash === '#challenges') testTools.open = true;
+if (testTools.open) mountLiveChallenges(selectLiveChallenge);
+else {
+  testTools.addEventListener('toggle', function startWalletTests() {
+    if (!testTools.open) return;
+    testTools.removeEventListener('toggle', startWalletTests);
+    mountLiveChallenges(selectLiveChallenge);
+  });
+}
 
 function renderCatalog(category) {
   for (const button of el('market-filters').children) {
@@ -387,6 +417,8 @@ el('market-form').addEventListener('submit', event => {
     const termsDocument = marketTerms(template, value('market-question'), value('market-target'), xPost, marketSource, pricing);
     el('market-document').textContent = termsDocument;
     details(el('market-commitments'), [...readableTerms(termsDocument), ...pricingFields(termsDocument, yesStake, noStake),
+      ...(liveChallenge ? [['Accept by slot', String(liveChallenge.acceptBy)], ['Observation cutoff slot', String(liveChallenge.cutoff)],
+        ['Report by slot', String(liveChallenge.reportBy)]] : []),
       ['Yes stake', solText(yesStake)], ['No stake', solText(noStake)]]);
     el('market-review').hidden = false;
     el('sign-offer').hidden = true;
@@ -400,6 +432,7 @@ el('market-form').addEventListener('submit', event => {
     const invite = await chain.makeInvite({ termsDocument, yesWallet, noWallet: value('market-opponent'),
       publishers: Array.from({ length: 3 }, (_, index) => value(`market-publisher-${index}`)),
       yesStake, noStake,
+      challengeId: liveChallenge?.id,
       acceptSlots: value('market-accept'), observeSlots: value('market-observe'), reportSlots: value('market-report') });
     const market = await chain.review(invite);
     const quote = await chain.quote(market);
@@ -864,7 +897,14 @@ function openLinkedInvite() {
 window.addEventListener('hashchange', openLinkedInvite);
 openLinkedInvite();
 
-const linkedPost = new URL(location.href).searchParams.get('post');
+const pageParams = new URL(location.href).searchParams;
+const linkedMarket = pageParams.get('market');
+if (linkedMarket && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(linkedMarket)) {
+  selectAuditMarket(linkedMarket);
+  el('audit-form').requestSubmit(el('audit-form').querySelector('button[type="submit"]'));
+}
+
+const linkedPost = pageParams.get('post');
 if (linkedPost) {
   try {
     parseXPostId(linkedPost);

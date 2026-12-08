@@ -21,6 +21,11 @@
   },
   "venueAvailability": { "path": "/api/market-feeds", "pausedExactRead": { "status": 503, "code": "source_disabled" } },
   "readEndpoints": [
+    { "path": "/api/aura-wagers", "query": [], "format": "foundra-aura/wager-board/v1", "pollSeconds": 30,
+      "verification": "Publisher-configured public devnet addresses, checked against the pinned program and finalized account state. Funded rows track observation and reporting slots. Invite links and party identities are never included." },
+    { "path": "/api/aura-challenges", "query": [], "format": "foundra-aura/devnet-challenges/v1", "pollSeconds": 30,
+      "fields": ["status", "observedAt", "finalizedSlot", "challenges"],
+      "challenge": "Public draft with a minimum transaction count and fixed integer acceptBy, cutoff, and reportBy slots. Fresh snapshots can start drafts. Two designated wallets still have to fund each wager." },
     { "path": "/api/market-feeds", "query": [], "format": "foundra-aura/market-feeds/v1", "pollSeconds": 30 },
     { "path": "/api/market-feeds", "query": ["source", "id"], "format": "foundra-aura/market-quote/v1" },
     { "path": "/api/market-evidence", "query": ["source", "id", "rulesSha256"], "fields": ["document", "verdict", "evidenceSha256", "observedAt"], "evidenceEncoding": "SHA-256 of the exact UTF-8 document string" },
