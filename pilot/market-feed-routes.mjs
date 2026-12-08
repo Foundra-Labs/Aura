@@ -1,8 +1,9 @@
 import { listSourceMarkets, providers, readOpenSourceMarket, readSourceEvidence, SourceEvidenceError } from './market-sources.mjs';
-import { isAuraMarketAddress, readAuraSettlement, readPublicAuraWagers, readPublishedAuraMarket } from './aura-published-feed.mjs';
+import { auraDevnetGenesis, isAuraMarketAddress, readAuraSettlement, readPublicAuraWagers, readPublishedAuraMarket } from './aura-published-feed.mjs';
+import { liveChallengeFeed, liveChallenges } from './aura-live-challenges.js';
 import { sourceIdValid, validSourcePin } from './market-source-pin.js';
 
-export const marketFeedPaths = new Set(['/api/market-feeds', '/api/market-evidence', '/api/aura-feed', '/api/aura-wagers']);
+export const marketFeedPaths = new Set(['/api/market-feeds', '/api/market-evidence', '/api/aura-feed', '/api/aura-challenges', '/api/aura-wagers']);
 const devnetEndpoints = ['https://api.devnet.solana.com/', 'https://explorer-api.devnet.solana.com/'];
 const maximumBody = 1024 * 1024;
 const freshFor = 30_000;
@@ -106,6 +107,12 @@ export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args)
     return [await readDevnet(request => readPublishedAuraMarket(example, request))];
   }, now);
   const boardSample = sample(() => readDevnet(request => readPublicAuraWagers(publicMarkets, request)), now);
+  const challengeSample = sample(() => readDevnet(async request => {
+    if (await request('getGenesisHash', []) !== auraDevnetGenesis) throw new Error('Expected Solana devnet.');
+    const slot = await request('getSlot', [{ commitment: 'finalized' }]);
+    if (!liveChallenges(slot).length) throw new Error('Invalid finalized slot.');
+    return [slot];
+  }), now);
 
   async function archivedSettlement(loadArchive, market) {
     if (!loadArchive) return null;
@@ -123,6 +130,12 @@ export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args)
       if (url.searchParams.size) return json({ error: 'The public wager board has no filters.' }, 400);
       const { values: wagers, ...status } = await boardSample();
       return json({ ...wagerBoard, ...status, wagers }, status.status === 'unavailable' ? 503 : 200);
+    }
+    if (url.pathname === '/api/aura-challenges') {
+      if (url.searchParams.size) return json({ error: 'Use the base challenge feed URL.' }, 400);
+      const { values: [slot = null], ...status } = await challengeSample();
+      return json({ format: liveChallengeFeed, network: 'solana:devnet', ...status,
+        finalizedSlot: slot, challenges: liveChallenges(slot) }, slot === null ? 503 : 200);
     }
     if (url.pathname === '/api/market-feeds') {
       if (url.searchParams.size) {

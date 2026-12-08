@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { listSourceMarkets, readSourceEvidence } from './market-sources.mjs';
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { marketTerms, templates } from './aura-market-catalog.js';
+import { liveChallengeFeed, liveChallenges } from './aura-live-challenges.js';
 import { sameVenueTerms, venueSchedule } from './market-source-pin.js';
 import { americanOdds, publishedLine, readWagerPricing, splitMoneyline, wagerPricing } from './aura-moneyline.js';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-deployment.js';
@@ -190,6 +191,40 @@ const rejected = await app(request('/api/market-evidence?source=kalshi&source=po
 assert.equal(rejected.status, 400);
 assert.equal((await app(new Request('https://example.test/api/market-feeds', { method: 'POST' }))).status, 405);
 assert.equal((await app(request('/api/aura-feed'), () => { throw new Error('Unavailable archive'); })).status, 503);
+let challengeNow = now;
+let challengeSlot = 10_000;
+const challengeRpc = [];
+const challenges = createMarketFeedRoutes({ now: () => challengeNow, fetchImpl: async (url, options) => {
+  const { id, method, params } = JSON.parse(options.body);
+  const host = new URL(url).hostname;
+  challengeRpc.push([host, method]);
+  assert.match(host, /^(api\.devnet|explorer-api\.devnet)\.solana\.com$/);
+  if (challengeSlot === null) return new Response(null, { status: 503 });
+  if (method === 'getGenesisHash') {
+    return Response.json({ id, result: host.startsWith('api.') ? 'another-network' : 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' });
+  }
+  assert.equal(host, 'explorer-api.devnet.solana.com');
+  assert.equal(method, 'getSlot');
+  assert.deepEqual(params, [{ commitment: 'finalized' }]);
+  return Response.json({ id, result: challengeSlot });
+} });
+const readChallenges = () => challenges(request('/api/aura-challenges'));
+assert.equal((await challenges(request('/api/aura-challenges?slot=1'))).status, 400);
+assert.equal(challengeRpc.length, 0);
+const [challengeFirst, challengeSecond] = await Promise.all([readChallenges(), readChallenges()]);
+const listing = await challengeFirst.json();
+assert.deepEqual(listing, await challengeSecond.json());
+assert.deepEqual(listing, { format: liveChallengeFeed, network: 'solana:devnet', status: 'fresh',
+  observedAt: new Date(challengeNow).toISOString(), finalizedSlot: challengeSlot, challenges: liveChallenges(challengeSlot) });
+assert.deepEqual(challengeRpc, [['api.devnet.solana.com', 'getGenesisHash'],
+  ['explorer-api.devnet.solana.com', 'getGenesisHash'], ['explorer-api.devnet.solana.com', 'getSlot']]);
+challengeSlot = null;
+challengeNow += 30_000;
+assert.deepEqual(await (await readChallenges()).json(), { ...listing, status: 'stale' });
+challengeNow += 271_000;
+const unavailableChallenges = await readChallenges();
+assert.equal(unavailableChallenges.status, 503);
+assert.deepEqual((await unavailableChallenges.json()).challenges, []);
 const rpcCalls = [];
 let primaryAvailable = true;
 const devnet = createMarketFeedRoutes({ fetchImpl: async (url, options) => {
