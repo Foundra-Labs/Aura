@@ -2,7 +2,7 @@ import * as sdk from '@solana/addresses';
 import { createAuraProofMarketCodec, hashAuraDocument, verifyAuraProgram } from '../aura-proof-market-codec.mjs';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-deployment.js';
 
-const genesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
+export const auraDevnetGenesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const config = { commitment: 'finalized', encoding: 'base64' };
 const codec = createAuraProofMarketCodec(sdk);
 const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -12,7 +12,7 @@ export function isAuraMarketAddress(value) {
 }
 
 export async function readAuraSettlement(market, rpc) {
-  if (await rpc('getGenesisHash', []) !== genesis) throw new Error('The Aura devnet proof is unavailable.');
+  if (await rpc('getGenesisHash', []) !== auraDevnetGenesis) throw new Error('The Aura devnet proof is unavailable.');
   const snapshot = await rpc('getAccountInfo', [market, config]);
   if (snapshot.value?.owner !== PROOF_MARKET_PROGRAM) return { status: 'not_found' };
   const getAccount = async key => (await rpc('getAccountInfo', [key, config])).value;

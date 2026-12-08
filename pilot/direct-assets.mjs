@@ -22,6 +22,8 @@ export const directAssets = [
   ['markets/terminal.js', 'aura-terminal.js', 'text/javascript'],
   ['markets/aura-rehearsal.js', 'aura-rehearsal.js', 'text/javascript'],
   ['markets/aura-market-catalog.js', 'aura-market-catalog.js', 'text/javascript'],
+  ['markets/aura-live-challenges.js', 'aura-live-challenges.js', 'text/javascript'],
+  ['markets/aura-live-challenges-ui.js', 'aura-live-challenges-ui.js', 'text/javascript'],
   ['markets/market-source-pin.js', 'market-source-pin.js', 'text/javascript'],
   ['markets/aura-moneyline.js', 'aura-moneyline.js', 'text/javascript'],
   ['markets/aura-stake-match.js', 'aura-stake-match.js', 'text/javascript'],

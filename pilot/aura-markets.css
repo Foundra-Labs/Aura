@@ -36,6 +36,16 @@
 .market-card p { margin: 0 0 7px; color: #3f3948; font-size: .83rem; line-height: 1.5; }
 .market-card .market-source { color: var(--muted); font-size: .73rem; margin-bottom: 12px; }
 .market-card .button { margin-top: auto; min-height: 36px; }
+.challenge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; }
+.live-challenge { gap: 4px; padding: 16px; }
+.live-challenge.shared-challenge { border-color: #9071cc; }
+.live-challenge .market-category { color: #4e2d82; }
+.live-challenge .controls { flex-wrap: wrap; margin-top: auto; }
+.live-challenge .controls .button { margin-top: 0; }
+#challenges { scroll-margin-top: 100px; }
+#challenge-status { margin-bottom: 10px; }
+#challenge-share-status:empty { margin: 0; }
+#challenge-share-link { width: 100%; }
 .x-draft { background: #f0ecfa; border-color: #e1d9f4; }
 .x-draft h2, .market-workspace h2 { margin: 0 0 5px; font-size: 1.22rem; letter-spacing: -.035em; font-weight: 800; }
 .x-draft > p { margin-bottom: 10px; }

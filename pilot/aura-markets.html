@@ -26,7 +26,7 @@
     <div class="bar-inner wrap">
       <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
       <nav aria-label="Main navigation">
-        <a href="#feeds" aria-current="page">Markets</a><a href="#terminal">Practice</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
+        <a href="#challenges" aria-current="page">Markets</a><a href="#terminal">Practice</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
       </nav>
       <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span><button class="button quiet" id="wallet-button" type="button">Connect wallet</button></div>
     </div>
@@ -38,7 +38,7 @@
         <h1 id="page-title">Take the other side.</h1>
         <p class="masthead-tagline">Peer-to-peer predictions on Solana</p>
         <p>Two named wallets take opposite sides and agree on the terms and evidence before funding a wager.</p>
-        <div class="masthead-actions"><a class="button primary" href="#catalog">Draft a test wager <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="#terminal">Try paper trading</a></div>
+        <div class="masthead-actions"><a class="button primary" href="#challenges">Explore live challenges <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="#terminal">Try paper trading</a></div>
       </div>
       <p class="masthead-network"><span aria-hidden="true"></span> Solana devnet · Test SOL only</p>
     </section>
@@ -53,6 +53,17 @@
         </div>
       </div>
       <p id="aura-link-feedback" role="status" hidden></p>
+    </section>
+
+    <section class="site-section" id="challenges" aria-labelledby="challenge-title">
+      <div class="section-head feed-heading">
+        <div><h2 id="challenge-title">Live devnet challenges</h2><p>Pick a prediction and challenge a friend. Wagers use test SOL and two named wallets.</p></div>
+        <button type="button" class="button quiet" id="challenge-refresh">Refresh slot</button>
+      </div>
+      <p class="feed-status" id="challenge-status" role="status">Checking the finalized Solana devnet slot…</p>
+      <div class="challenge-grid" id="challenge-grid"></div>
+      <p id="challenge-share-status" role="status"></p>
+      <input id="challenge-share-link" aria-label="Shareable challenge link" readonly hidden>
     </section>
 
     <section class="market-feeds site-section" id="feeds" aria-labelledby="feed-title">
@@ -84,7 +95,7 @@
       <noscript><p>Enable JavaScript to replay the captured records.</p></noscript>
     </section>
       <article class="panel editor" id="create" hidden>
-        <div class="section-head"><h2>Wager ticket</h2><a class="button quiet" href="#feeds">Back to markets</a></div>
+        <div class="section-head"><h2>Wager ticket</h2><a class="button quiet" href="#challenges">Back to markets</a></div>
         <p class="muted" id="draft-source"></p>
         <form id="market-form" class="wager-form">
           <div class="wager-fields">
@@ -125,11 +136,14 @@
           <p class="muted">Invite-only · Two wallets</p>
           <div class="field"><label for="market-opponent">Invitee wallet</label><input id="market-opponent" maxlength="44" spellcheck="false" autocomplete="off" placeholder="Solana address"></div>
           <details class="sources" open><summary>Deadlines and publishers</summary>
+            <p class="muted" id="challenge-deadlines" hidden></p>
+            <div id="relative-deadlines">
             <div class="form-grid">
               <div class="field"><label for="market-accept">Set the on-chain acceptance deadline</label><select id="market-accept" aria-describedby="invite-lifetime"><option value="750">About 5 minutes</option><option value="2250" selected>About 15 minutes</option><option value="9000">About 1 hour</option></select></div>
               <div class="field"><label for="market-observe">Observation after acceptance window</label><select id="market-observe"><option value="2250">About 15 minutes</option><option value="9000" selected>About 1 hour</option><option value="216000">About 1 day</option><option value="1512000">About 1 week</option><option value="6480000">About 30 days</option><option value="19440000">About 90 days</option></select></div>
             </div>
             <div class="field"><label for="market-report">Report after observation</label><select id="market-report"><option value="2250">About 15 minutes</option><option value="9000" selected>About 1 hour</option><option value="216000">About 1 day</option><option value="1512000">About 1 week</option></select></div>
+            </div>
             <div id="market-publishers"></div>
             <p class="muted">Both wallets choose the same three publishers. Two matching reports decide the payout.</p>
             <p class="muted" id="invite-lifetime">Each signed invite also has a short Solana transaction lifetime. If it expires, sign a fresh link for the same market before the acceptance deadline.</p>

@@ -19,6 +19,8 @@ npm run pilot:direct
 
 Open [the local markets desk](http://localhost:3000/markets/). `npm run build:aura-static` builds the website assets in `build/direct-site/`. The Node server and the edge worker each supply the live API routes.
 
+**Live devnet challenges** rotate on 9,000-slot boundaries using a sampled finalized devnet slot. Each card commits to a transaction threshold and a 64-slot observation window. A public challenge link contains only the challenge ID. A separate signed invite names the two wallets, stakes, and three publishers and keeps the card's exact deadlines. The first finalized block in the window supplies the evidence. Two matching reports decide the payout, and a no-quorum close returns both stakes. The draft buttons pause when the slot sample is stale. [Challenge feed specification](pilot/aura-agent-guide.json)
+
 Venue adapters are paused by default. Operators can set `AURA_ENABLED_VENUES` to a comma-separated list of `polymarket` and `kalshi` for uses covered by their data permissions. The Solana verifier, paper terminal, and custom drafts work without venue access.
 
 **Official release examples** in the market desk replay the archived BLS December 2024 CPI release and the New York Fed’s SOFR record for January 2, 2025. Each example checks a pinned capture and validates the exact published field. The UI links to the original publisher and lets readers download the checked capture. Run `npm run test:official-sources` to repeat both checks offline. These examples are read-only. Future funded market rules need live capture, complete coverage and a committed edition policy. [BLS CPI release](https://www.bls.gov/news.release/archives/cpi_01152025.htm) · [New York Fed SOFR](https://www.newyorkfed.org/markets/reference-rates/sofr)

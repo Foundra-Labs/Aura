@@ -1,5 +1,6 @@
 import { AURA_PROOF_MARKET_SIZE, createAuraProofMarketCodec, hashAuraDocument, verifyAuraProgram } from './aura-proof-market-codec.mjs';
 import { readBlockTerms } from './aura-market-catalog.js';
+import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
 import { readWagerPricing } from './aura-moneyline.js';
 import { createDevnetRequest, DEVNET_GENESIS } from '../direct/direct-chain.js';
 import { amount, hex, requireSignature, requireValue, same, toBase64 } from '../direct/direct-wire.js';
@@ -196,9 +197,16 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       configured();
       readWagerPricing(input.termsDocument, input.yesStake, input.noStake);
       const slot = await clock();
-      const acceptBy = slot + BigInt(input.acceptSlots);
-      const cutoff = acceptBy + BigInt(input.observeSlots);
-      const reportBy = cutoff + BigInt(input.reportSlots);
+      const challenge = readLiveChallenge(input.challengeId);
+      if (input.challengeId !== undefined) {
+        requireValue(challenge && liveChallenges(Number(slot)).some(item => item.id === challenge.id),
+          'This challenge is closed or unavailable. Choose a live challenge.');
+        requireValue(readBlockTerms(input.termsDocument)?.minimumTransactions === challenge.minimumTransactions,
+          'The challenge terms changed. Choose the live challenge again.');
+      }
+      const acceptBy = challenge ? BigInt(challenge.acceptBy) : slot + BigInt(input.acceptSlots);
+      const cutoff = challenge ? BigInt(challenge.cutoff) : acceptBy + BigInt(input.observeSlots);
+      const reportBy = challenge ? BigInt(challenge.reportBy) : cutoff + BigInt(input.reportSlots);
       const market = await codec.prepare({ ...input, program, acceptBy, cutoff, reportBy });
       return { format, program, market: market.market, termsDocument: input.termsDocument,
         yesWallet: market.yesWallet, noWallet: market.noWallet, publishers: market.publishers,
