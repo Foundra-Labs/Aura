@@ -38,6 +38,7 @@ jobs:
           npm run check:aura-oracle
           npm run build:aura-block-oracle
           npm run test:aura-block-oracle
+          npm run test:aura-block-publisher
           npm run build:aura-match
           npm run build:aura-order-fill
           npm run test:aura-match
