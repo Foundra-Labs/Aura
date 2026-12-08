@@ -56,6 +56,7 @@ export const directAssets = [
   ['methodology/agent-guide.json', 'aura-agent-guide.json', 'application/json'],
   ['oracle/index.html', 'oracle/index.html', 'text/html'],
   ['oracle/style.css', 'oracle/style.css', 'text/css'],
+  ['oracle/rehearsal-proof.json', 'oracle/rehearsal-proof.json', 'application/json'],
   ['style.css', 'style.css', 'text/css'],
   ['brand.svg', '../web/foundra-horizontal-gradient.svg', 'image/svg+xml'],
   ['favicon.ico', '../web/favicon.ico', 'image/x-icon'],
@@ -83,6 +84,10 @@ const oraclePageHeaders = {
 export const directAssetHeaders = {
   '/oracle/': oraclePageHeaders,
   '/oracle/index.html': oraclePageHeaders,
+  '/oracle/rehearsal-proof.json': {
+    'Cache-Control': 'no-store, no-transform',
+    'Content-Disposition': 'attachment; filename="rehearsal-proof.json"',
+  },
   '/markets/sources/bls-cpi-2024-12.html.gz': captureHeaders,
   '/markets/sources/nyfed-sofr-2025-01-02.json': captureHeaders,
 };

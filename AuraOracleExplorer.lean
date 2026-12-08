@@ -12,6 +12,7 @@ def sha256 (bytes : ByteArray) : String :=
     [digits[byte.toNat / 16]!, digits[byte.toNat % 16]!])
 
 private def artifactSha256 := "167d9a506281d7295e6964779bcfef333e7cc37efb8c5e3f96bde3ad84de862b"
+private def rehearsalProofSha256 := "5e14d3d515ad91734466b418d7fe5dc72c7df46649ff0e12ad4f2255643505b4"
 private def programSha256 := "99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996"
 private def releaseUrl := "https://github.com/Foundra-Labs/Aura/tree/v0.1.0"
 private def releaseFiles := "https://github.com/Foundra-Labs/Aura/blob/v0.1.0"
@@ -65,6 +66,28 @@ structure Entry where
   reports : Array String
   closing : String
   deriving Inhabited
+
+private structure RehearsalTransaction where
+  signature : String
+  slot : Nat
+
+private structure RehearsalReport where
+  publisher : String
+  transaction : RehearsalTransaction
+
+private structure Rehearsal where
+  market : String
+  funding : RehearsalTransaction
+  reports : Array RehearsalReport
+  closing : RehearsalTransaction
+  block : Nat
+  count : Nat
+  threshold : Nat
+  yesStake : Nat
+  noStake : Nat
+  yesPayout : Nat
+  noPayout : Nat
+  evidenceSha256 : String
 
 private def require (ok : Bool) (message : String) : Except String Unit :=
   unless ok do throw message
@@ -165,6 +188,82 @@ def parseEntry (bytes : ByteArray) : Except String Entry := do
     evidenceSha256 := evidenceSha256
   }
 
+private def positiveUInt (json : Json) (key : String) : Except String Nat := do
+  let value ← json.getObjValAs? Nat key
+  require (0 < value && value < 2^64) s!"Expected a positive u64 for {key}."
+  return value
+
+private def parseRehearsalTransaction (json : Json) : Except String RehearsalTransaction := do
+  let signature ← json.getObjValAs? String "signature"
+  require (base58 signature 64 88) "Invalid rehearsal transaction signature."
+  return { signature, slot := ← positiveUInt json "slot" }
+
+private def parseRehearsal (bytes : ByteArray) : Except String Rehearsal := do
+  require (bytes.size ≤ 16_384) "The rehearsal proof exceeds the size limit."
+  require (sha256 bytes == rehearsalProofSha256) "This file does not match the pinned rehearsal proof."
+  let some text := String.fromUTF8? bytes | throw "Invalid UTF-8 rehearsal proof."
+  let record ← Json.parse text
+  let format ← record.getObjValAs? String "format"
+  let market ← record.getObjValAs? String "market"
+  let program ← record.getObjValAs? String "program"
+  let account ← record.getObjVal? "account"
+  let owner ← account.getObjValAs? String "owner"
+  let accountData ← account.getObjValAs? (Array String) "data"
+  let executable ← account.getObjValAs? Bool "executable"
+  let terms ← record.getObjValAs? String "terms"
+  let evidence ← record.getObjValAs? String "evidence"
+  require (format == "foundra-aura/audit/v1" && base58 market 32 44 &&
+    program == "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d" && owner == program &&
+    !executable && accountData.size == 2 && accountData[0]! != "" && accountData[1]! == "base64" &&
+    terms != "" && evidence != "") "Unexpected rehearsal audit proof."
+  let finalizedSlot ← positiveUInt record "finalizedSlot"
+  let rehearsal ← record.getObjVal? "rehearsal"
+  let custody ← rehearsal.getObjValAs? String "custody"
+  let network ← rehearsal.getObjValAs? String "network"
+  let outcome ← rehearsal.getObjValAs? String "outcome"
+  let evidenceSha256 ← rehearsal.getObjValAs? String "evidenceSha256"
+  require (custody == "foundra-operated" && network == "solana:devnet" && outcome == "yes" &&
+    hexHash evidenceSha256) "Unexpected rehearsal custody, network, outcome, or evidence commitment."
+  let funding ← parseRehearsalTransaction (← rehearsal.getObjVal? "funding")
+  let closing ← parseRehearsalTransaction (← rehearsal.getObjVal? "closing")
+  let reports ← (← rehearsal.getObjValAs? (Array Json) "reports").mapM fun report => do
+    let publisher ← report.getObjValAs? String "publisher"
+    require (base58 publisher 32 44) "Invalid rehearsal publisher address."
+    return { publisher, transaction := ← parseRehearsalTransaction report : RehearsalReport }
+  let publishers := reports.toList.map (·.publisher)
+  let signatures := funding.signature :: closing.signature :: reports.toList.map (·.transaction.signature)
+  require (reports.size == 3 && publishers.eraseDups.length == 3 && signatures.eraseDups.length == 5)
+    "Expected three distinct publishers and five distinct transaction signatures."
+  let source ← rehearsal.getObjVal? "source"
+  let block ← positiveUInt source "blockSlot"
+  let count ← positiveUInt source "transactionCount"
+  let threshold ← positiveUInt source "minimumTransactions"
+  require (funding.slot < block && closing.slot ≤ finalizedSlot && count ≥ threshold &&
+    reports.all (fun report => block ≤ report.transaction.slot && report.transaction.slot < closing.slot))
+    "Invalid rehearsal slots or count."
+  let stakes ← rehearsal.getObjVal? "stakeLamports"
+  let payouts ← rehearsal.getObjVal? "payoutLamports"
+  let yesStake ← getUInt stakes "yes"
+  let noStake ← getUInt stakes "no"
+  let yesPayout ← getUInt payouts "yes"
+  let noPayout ← getUInt payouts "no"
+  require (yesStake > 0 && noStake > 0 && yesPayout == yesStake + noStake && noPayout == 0)
+    "The rehearsal payout disagrees with the stakes or recorded outcome."
+  return {
+    market := market
+    funding := funding
+    reports := reports
+    closing := closing
+    block := block
+    count := count
+    threshold := threshold
+    yesStake := yesStake
+    noStake := noStake
+    yesPayout := yesPayout
+    noPayout := noPayout
+    evidenceSha256 := evidenceSha256
+  }
+
 def escape (value : String) : String :=
   String.join (value.toList.map fun c => match c with
     | '&' => "&amp;" | '<' => "&lt;" | '>' => "&gt;" | '"' => "&quot;" | '\'' => "&#39;"
@@ -198,6 +297,25 @@ private def deploymentDetails (entry : Entry) : String :=
 {hashFact "Verified evaluator ELF SHA-256" receipt.elfSha256}</dl>
 <p class='links'>{chainLink "address" receipt.program "Evaluator program"}{chainLink "address" receipt.programData "ProgramData account"}{chainLink "address" receipt.authority "Upgrade authority"}{chainLink "tx" receipt.signature "Deployment transaction"}</p>
 <p>Unsigned devnet simulation at slot {receipt.simulationSlot} returned Yes and used {receipt.simulationUnits} compute units. It used the archived inputs above, including block {entry.block}, {entry.count} transactions, and threshold {entry.threshold}. Lean also evaluates the recorded rule during this site build.</p>"
+
+private def rehearsalDetails (entry : Rehearsal) : String :=
+  let reports := String.join (entry.reports.toList.zipIdx.map fun (report, index) =>
+    let number := index + 1
+    s!"<li>{chainLink "tx" report.transaction.signature s!"Report {number}"} at slot {report.transaction.slot} ·
+{chainLink "address" report.publisher s!"Publisher {number} account"}<code>{escape report.publisher}</code></li>")
+  s!"<section class='box' id='publisher-rehearsal' aria-labelledby='publisher-rehearsal-title'>
+<h2 id='publisher-rehearsal-title'>Foundra-operated publisher rehearsal</h2>
+<p>Three publisher keys operated by Foundra Labs reported Yes with the same evidence for this separate Solana devnet wager. The market required two matching reports.</p>
+<div class='grid'><dl>
+{fact "Observed source" s!"Block {entry.block} · {entry.count} transactions · minimum {entry.threshold}"}
+{fact "Test stakes" s!"{comma entry.yesStake} lamports on Yes · {comma entry.noStake} on No"}
+{fact "Finalized payouts" s!"{comma entry.yesPayout} lamports to Yes · {comma entry.noPayout} to No"}
+{hashFact "Evidence SHA-256" entry.evidenceSha256}{hashFact "Proof JSON SHA-256" rehearsalProofSha256}</dl>
+<ul class='trail'>
+<li>{chainLink "tx" entry.funding.signature "Funding"} at slot {entry.funding.slot}</li>{reports}
+<li>{chainLink "tx" entry.closing.signature "Settlement"} at slot {entry.closing.slot}</li></ul></div>
+<p class='links'>{chainLink "address" entry.market "Market account"}{chainLink "block" (toString entry.block) "Source block"}
+<a href='/oracle/rehearsal-proof.json' download>Download rehearsal proof JSON</a></p></section>"
 
 private def css := r#"
 :root {
@@ -388,7 +506,7 @@ footer {
 }
 "#
 
-def render (entry : Entry) (site : Bool := false) : String :=
+def render (entry : Entry) (site : Bool := false) (rehearsal : Option Rehearsal := none) : String :=
   let txn := fun (label signature : String) =>
     s!"<li>{chainLink "tx" signature label}<code>{escape signature}</code></li>"
   let reports := String.join (entry.reports.toList.zipIdx.map fun (signature, index) => txn s!"Publisher report {index + 1}" signature)
@@ -423,6 +541,7 @@ def render (entry : Entry) (site : Bool := false) : String :=
 {hashFact "Feed identifier" entry.feed}{hashFact "Evidence SHA-256" entry.evidenceSha256}{hashFact "Terms SHA-256" entry.termsSha256}
 {hashFact "Proof artifact SHA-256" artifactSha256}{hashFact "Pinned settlement program SHA-256" programSha256}</dl></section></div>
 <section class='box' id='evaluator-status'><h2>Lean oracle evaluator</h2>{deploymentDetails entry}</section>
+{(rehearsal.map rehearsalDetails).getD ""}
 <section class='box'><h2>Independently check the record</h2><p>The published Aura verifier checks the historical account, two publisher report transactions, closing transaction, and balance changes against pinned devnet RPC observations. This page displays that result and recomputes document commitments in Lean.</p>
 <p>After installing dependencies in the tagged source, run <code>npm run verify:aura-market-example -- --replay</code> to use its pinned offline RPC fixture.</p>
 <p class='links'><a href='{proofUrl}'>Exact Aura artifact</a><a href='{replayUrl}'>Replay verifier</a><a href='https://markets.foundraaura.com/api/aura-feed?market={escape entry.market}'>Aura settlement feed</a></p></section>
@@ -444,8 +563,13 @@ private def loadEntry (path : System.FilePath) : IO AuraExplorer.Entry := do
   | .ok entry => pure entry
   | .error reason => throw (IO.userError reason)
 
-private def siteFiles (entry : AuraExplorer.Entry) (dir : System.FilePath) : List (System.FilePath × String) :=
-  [(dir / "index.html", AuraExplorer.render entry true ++ "\n"), (dir / "style.css", AuraExplorer.css)]
+private def siteFiles (entry : AuraExplorer.Entry) (dir : System.FilePath) : IO (List (System.FilePath × String)) := do
+  let bytes ← IO.FS.withFile (dir / "rehearsal-proof.json") .read fun handle => handle.read 16_385
+  let rehearsal ← match AuraExplorer.parseRehearsal bytes with
+    | .ok rehearsal => pure rehearsal
+    | .error reason => throw (IO.userError reason)
+  return [(dir / "index.html", AuraExplorer.render entry true (some rehearsal) ++ "\n"),
+    (dir / "style.css", AuraExplorer.css)]
 
 def main (args : List String) : IO Unit := do
   unless AuraExplorer.selfTest do throw (IO.userError "SHA-256 or escaping self-test failed.")
@@ -460,12 +584,11 @@ def main (args : List String) : IO Unit := do
     IO.println "The certified evaluator ELF matches the verified devnet deployment receipt."
   | [input] => IO.println (AuraExplorer.render (← loadEntry input))
   | ["--site", input, output] =>
-    let files := siteFiles (← loadEntry input) output
-    IO.FS.createDirAll output
+    let files ← siteFiles (← loadEntry input) output
     for (path, contents) in files do IO.FS.writeFile path contents
   | ["--check-site", input, output] =>
-    for (path, contents) in siteFiles (← loadEntry input) output do
+    for (path, contents) in ← siteFiles (← loadEntry input) output do
       unless (← IO.FS.readBinFile path) == contents.toUTF8 do
         throw (IO.userError s!"Generated explorer asset differs: {path}. Run npm run build:aura-oracle.")
-    IO.println "The Lean-generated explorer HTML and CSS match."
+    IO.println "The Lean-generated explorer HTML and CSS and the pinned rehearsal proof match."
   | _ => throw (IO.userError "Use: lake env lean --run AuraOracleExplorer.lean [--site|--check-site|--check-evaluator-elf] INPUT [DIRECTORY]")
