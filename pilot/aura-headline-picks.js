@@ -1,4 +1,5 @@
-import { cpiPickRule, replayCpiPick } from './aura-cpi-pick.mjs';
+import { cpiPickArchiveLimit, cpiPickRule, replayCpiPick } from './aura-cpi-pick.mjs';
+import { fedPickArchiveLimit, fedPickRule, replayFedPick } from './aura-fed-pick.mjs';
 
 const headlines = [
   {
@@ -14,16 +15,18 @@ const headlines = [
     rule: 'Yes if the Heisman Trophy Trust names Ohio State wide receiver Jeremiah Smith as its 2026 winner. No if the trust names another winner.',
   },
   {
-    id: 'fed-cut-december-2026', category: 'Markets', question: 'Will the Fed cut rates at its December meeting?',
-    closesAt: '2026-12-09T18:45:00Z', source: 'Federal Reserve',
+    id: fedPickRule.id, category: 'Markets', question: 'Will the Fed’s rate ceiling fall below 4%?',
+    closesAt: fedPickRule.closesAt, source: 'Federal Reserve',
     sourceUrl: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
-    rule: 'Yes if the upper end of the target range in the official December 8–9 FOMC statement is below 4.00%. No if it is 4.00% or higher. Use the statement for this meeting only.',
+    rule: 'Use the December 9 FOMC statement. Yes if the upper end of the federal funds target range is below 4.00%. No at 4.00% or higher. The capture window ends at 21:30 UTC on release day.',
+    replay: { label: 'Fed', publisher: 'Federal Reserve', rule: fedPickRule, archiveLimit: fedPickArchiveLimit, verify: replayFedPick },
   },
   {
     id: cpiPickRule.id, category: 'Markets', question: 'Will U.S. inflation come in at 3% or higher?',
     closesAt: cpiPickRule.closesAt, source: 'Bureau of Labor Statistics',
     sourceUrl: 'https://www.bls.gov/schedule/news_release/cpi.htm',
     rule: 'Use the dated December 10 BLS archive for November 2026 CPI. Yes at 3.0% or higher in Table 1, CPI-U, U.S. city average, all items, unadjusted 12-month change. No below 3.0%. The capture window ends at 16:00 UTC on release day.',
+    replay: { label: 'CPI', publisher: 'BLS', rule: cpiPickRule, archiveLimit: cpiPickArchiveLimit, verify: replayCpiPick },
   },
 ];
 
@@ -84,8 +87,8 @@ function pickLink(headline, side) {
   return link;
 }
 
-function cpiReplayForm() {
-  const form = element('form', '', 'headline-cpi-replay');
+function evidenceReplayForm({ label, publisher, rule, archiveLimit, verify }) {
+  const form = element('form', '', 'headline-evidence-replay');
   const html = element('input');
   html.type = 'file';
   html.accept = '.html,.htm,text/html';
@@ -94,11 +97,11 @@ function cpiReplayForm() {
   manifest.type = 'file';
   manifest.accept = '.json,application/json';
   manifest.required = true;
-  const htmlLabel = element('label', 'Saved BLS release HTML');
+  const htmlLabel = element('label', `Saved ${publisher} release HTML`);
   const manifestLabel = element('label', 'Capture manifest JSON');
   htmlLabel.append(html);
   manifestLabel.append(manifest);
-  const submit = element('button', 'Replay CPI outcome', 'button quiet');
+  const submit = element('button', `Replay ${label} outcome`, 'button quiet');
   submit.type = 'submit';
   const result = element('p');
   result.setAttribute('role', 'status');
@@ -106,14 +109,14 @@ function cpiReplayForm() {
   form.addEventListener('change', () => { result.textContent = ''; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (Date.now() < Date.parse(cpiPickRule.scheduledAt)) {
-      result.textContent = 'Replay opens after the scheduled BLS release.';
+    if (Date.now() < Date.parse(rule.scheduledAt)) {
+      result.textContent = `Replay opens after the scheduled ${publisher} release.`;
       return;
     }
     const archive = html.files?.[0];
     const ruleManifest = manifest.files?.[0];
     if (!archive || !ruleManifest) return;
-    if (archive.size > 4 * 1024 * 1024 || ruleManifest.size > 8 * 1024) {
+    if (archive.size > archiveLimit || ruleManifest.size > 8 * 1024) {
       result.textContent = 'Choose the original release HTML and its small capture manifest.';
       return;
     }
@@ -122,12 +125,12 @@ function cpiReplayForm() {
     manifest.disabled = true;
     result.textContent = '';
     try {
-      const verified = await replayCpiPick(new Uint8Array(await archive.arrayBuffer()), JSON.parse(await ruleManifest.text()));
+      const verified = await verify(new Uint8Array(await archive.arrayBuffer()), JSON.parse(await ruleManifest.text()));
       if (Date.parse(verified.observedAt) > Date.now()) throw new Error('The capture time is in the future.');
-      result.textContent = verified.outcome === 'unresolved' ? 'Unresolved. The captured release has no usable headline reading.' :
+      result.textContent = verified.outcome === 'unresolved' ? 'Unresolved. The captured release has no usable result for this rule.' :
         `Replay result: ${sideLabels[verified.outcome]} at ${verified.displayValue}. The supplied capture matches its digest and the pick rule.`;
     } catch {
-      result.textContent = 'The supplied capture could not be verified against the CPI pick rule.';
+      result.textContent = `The supplied capture could not be verified against the ${label} pick rule.`;
     } finally {
       submit.disabled = false;
       html.disabled = false;
@@ -205,7 +208,7 @@ function pickCard(headline) {
   link.rel = 'noopener noreferrer';
   resolution.append(element('summary', 'What decides it?'),
     element('p', `${rule} If the source publishes no clear result, the pick stays unresolved.`), link);
-  if (id === cpiPickRule.id) resolution.append(cpiReplayForm());
+  if (headline.replay) resolution.append(evidenceReplayForm(headline.replay));
   card.append(element('p', category, 'headline-category'), heading);
   if (shared) card.append(shared);
   card.append(deadline, options, actions, resolution);

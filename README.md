@@ -19,7 +19,7 @@ npm run pilot:direct
 
 Open [the local markets desk](http://localhost:3000/markets/). `npm run build:aura-static` builds the website assets in `build/direct-site/`. The Node server and the edge worker each supply the live API routes.
 
-**Headline picks** are free browser practice. Pick a side, share the link, and check the outcome against the linked official source and published rule. Create your own challenge by supplying a question, decision rule, source URL, and closing time. The challenge and selected side travel in the link. Picks are stored in the browser and carry no funds or signed or time-stamped record. The board checks deadlines using the device clock. The CPI pick can replay a saved capture, and the other picks link to their official result sources.
+**Headline picks** are free browser practice. Pick a side, share the link, and check the outcome against the linked official source and published rule. Create your own challenge by supplying a question, decision rule, source URL, and closing time. The challenge and selected side travel in the link. Picks are stored in the browser and carry no funds or signed or time-stamped record. The board checks deadlines using the device clock. The Fed and CPI picks can replay saved captures. The other cards link to their official result sources.
 
 **Wallet test tools** expose rotating devnet challenges on 9,000-slot boundaries using a sampled finalized devnet slot. Each card commits to a transaction threshold and a 64-slot observation window. A public challenge link contains only the challenge ID. A separate signed invite names the two wallets, stakes, and three publishers and keeps the card's exact deadlines. The first finalized block in the window supplies the evidence. Two matching reports decide the payout, and a no-quorum close returns both stakes. The draft buttons pause when the slot sample is stale. [Challenge feed specification](pilot/aura-agent-guide.json)
 
@@ -39,6 +39,17 @@ npm run capture:cpi-pick -- --replay /tmp/aura-november-cpi-pick
 ```
 
 The resulting `source.html` and `manifest.json` can be replayed at the CPI card under **What decides it?**. Replay checks the supplied byte digest, release identity and exact Table 1 cell. A suppressed reading stays unresolved. The manifest's observation time comes from the collector clock. Independent timestamp evidence is required to establish the publication vintage. [BLS release schedule](https://www.bls.gov/schedule/news_release/cpi.htm)
+
+### Capture and replay the December 2026 Fed pick
+
+The practice pick closes at 18:45 UTC on December 9, 2026. The capture window runs from 19:00 through 21:30 UTC. The exact December 9 FOMC statement resolves Yes when the upper target bound is below 4.00%, and No when the bound is 4.00% or higher.
+
+```sh
+npm run capture:fed-pick -- /tmp/aura-december-fed-pick
+npm run capture:fed-pick -- --replay /tmp/aura-december-fed-pick
+```
+
+The Fed card can replay `source.html` and `manifest.json` under **What decides it?**. Replay checks the statement date, scheduled release time, canonical archive URL, original digest and exact target range. An unusable statement leaves the pick unresolved. The manifest records the collector's observation time. [FOMC calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm)
 
 ### Capture an official edition
 

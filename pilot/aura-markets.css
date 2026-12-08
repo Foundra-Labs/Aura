@@ -53,9 +53,9 @@
 .headline-rules { border-top: 1px solid var(--line); padding-top: 8px; font-size: .8rem; }
 .headline-rules summary, #test-tools > summary { cursor: pointer; font-weight: 750; }
 .headline-rules p { margin-block: 8px; }
-.headline-cpi-replay { display: grid; gap: 8px; margin-top: 10px; }
-.headline-cpi-replay input[type=file] { width: 100%; margin-top: 4px; font-size: .73rem; }
-.headline-cpi-replay [role=status]:empty { display: none; }
+.headline-evidence-replay { display: grid; gap: 8px; margin-top: 10px; }
+.headline-evidence-replay input[type=file] { width: 100%; margin-top: 4px; font-size: .73rem; }
+.headline-evidence-replay [role=status]:empty { display: none; }
 #pick-share-status:not(:empty) { margin-top: 10px; }
 #pick-share-link { width: 100%; }
 #pick-creator { margin-top: 12px; padding: 14px 18px; }
