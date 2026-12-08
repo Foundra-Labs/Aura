@@ -8,6 +8,16 @@ import { draftFromPost, marketTerms, parseXPostId, previewBlockQuestion, readBlo
 import { runSettlementStep } from './aura-settlement-step.mjs';
 import { wagerPricing } from './aura-moneyline.js';
 
+const builtOracle = readFileSync(new URL('../build/direct-site/oracle/index.html', import.meta.url), 'utf8');
+const builtOracleStyle = readFileSync(new URL('../build/direct-site/oracle/style.css', import.meta.url), 'utf8');
+assert.match(builtOracle, /Verified historical record/);
+assert.match(builtOracle, /id='evaluator-status'/);
+assert.match(builtOracle, /Devnet evaluator deployment pending/);
+assert.match(builtOracle, /href='\/oracle\/style\.css'/);
+assert.doesNotMatch(builtOracle, /<script\b|<style\b/i);
+assert.equal(builtOracleStyle, readFileSync(new URL('./oracle/style.css', import.meta.url), 'utf8'));
+assert.match(readFileSync(new URL('../build/direct-site/markets/index.html', import.meta.url), 'utf8'), /href="\/oracle\/"/);
+
 globalThis.solanaWeb3 = sdk;
 const { createMarketChain, documentChecks, shareMarketInvite, readMarketInvite } =
   await import('../build/direct-site/markets/aura-market-chain.js');

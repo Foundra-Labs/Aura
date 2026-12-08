@@ -35,6 +35,9 @@ jobs:
           npm run check:aura-binary
           npm run test:aura-proof-market
           npm run test:aura-market-desk
+          npm run check:aura-oracle
+          npm run build:aura-block-oracle
+          npm run test:aura-block-oracle
           npm run build:aura-match
           npm run build:aura-order-fill
           npm run test:aura-match

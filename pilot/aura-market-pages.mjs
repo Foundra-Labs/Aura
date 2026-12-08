@@ -23,6 +23,7 @@ async function archiveVerifiedSettlement() {
 
 async function checkPagesSite() {
   const origin = `https://${target}`;
+  const expectedOracleStyle = await readFile(new URL('./oracle/style.css', import.meta.url), 'utf8');
   const request = async path => {
     const response = await fetch(origin + path, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
     if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}.`);
@@ -30,13 +31,16 @@ async function checkPagesSite() {
   };
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
-      const [page, venues, aura, guide, board] = await Promise.all([
+      const [page, venues, aura, guide, board, oracleResponse, oracleStyle] = await Promise.all([
         request('/markets/').then(response => response.text()),
         request('/api/market-feeds').then(response => response.json()),
         request('/api/aura-feed').then(response => response.json()),
         request('/methodology/agent-guide.json').then(response => response.json()),
         request('/api/aura-wagers').then(response => response.json()),
+        request('/oracle/'),
+        request('/oracle/style.css').then(response => response.text()),
       ]);
+      const oracle = await oracleResponse.text();
       if (!page.includes('id="wagers-title"') || !page.includes('id="feed-title"') || guide.format !== 'foundra-aura/agent-guide/v1' ||
           guide.network !== 'solana:devnet' || venues.format !== 'foundra-aura/market-feeds/v1' ||
           !['polymarket', 'kalshi'].every(source => venues.providers?.some(provider => provider.source === source &&
@@ -44,7 +48,11 @@ async function checkPagesSite() {
           aura.format !== 'foundra-aura/verified-market-feed/v1' || aura.network !== 'solana:devnet' ||
           !['fresh', 'archived'].includes(aura.status) || !aura.markets?.length ||
           board.format !== 'foundra-aura/wager-board/v1' || board.network !== 'solana:devnet' ||
-          board.status !== 'fresh' || !Array.isArray(board.wagers)) {
+          board.status !== 'fresh' || !Array.isArray(board.wagers) || guide.oracleExplorer !== '/oracle/' ||
+          !page.includes('href="/oracle/"') || !oracle.includes('Verified historical record') ||
+          !oracle.includes("id='evaluator-status'") || !oracle.includes("href='/oracle/style.css'") ||
+          !oracleResponse.headers.get('Content-Security-Policy')?.includes("script-src 'none'") ||
+          oracleStyle !== expectedOracleStyle) {
         throw new Error('The desk, venue feeds, or verified devnet export did not pass verification.');
       }
       console.log(`Verified the Aura terminal and feed endpoints at ${origin}/markets/.`);

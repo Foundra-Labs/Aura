@@ -41,7 +41,7 @@ createServer(async (request, response) => {
       response.writeHead(405, { ...directHeaders, Allow: 'GET' }).end();
       return;
     }
-    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets') {
+    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle') {
       response.writeHead(302, { ...directHeaders, Location: path === '/' ? '/markets/' : path + '/' }).end();
       return;
     }

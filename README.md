@@ -6,6 +6,8 @@ Aura is a peer-to-peer predictions app on Solana devnet. Two peers take opposite
 
 Read the [methodology](https://markets.foundraaura.com/methodology/) for the Solana program, Lean guarantees, venue evidence rules, and agent APIs. The [machine-readable agent guide](https://markets.foundraaura.com/methodology/agent-guide.json) lists the read endpoints, network, program identity, and keeper commands.
 
+The [Oracle Explorer](https://markets.foundraaura.com/oracle/) shows a recorded Solana devnet settlement, its original rule, the source block, and two matching publisher reports. The site build uses Lean to re-evaluate the rule and check the pinned artifact. [Oracle evaluator and build instructions](AURA-BLOCK-ORACLE.md)
+
 ## Run the desk
 
 Use Node.js 24 or later. Install dependencies and run the local server.

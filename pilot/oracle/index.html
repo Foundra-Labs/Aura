@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang='en'>
+<head><meta charset="utf-8"><meta name='viewport' content='width=device-width, initial-scale=1'>
+<meta name='color-scheme' content='light'><title>Aura Oracle Explorer · Solana devnet</title><link rel='stylesheet' href='/oracle/style.css'></head>
+<body><header><div class='wrap'><strong>Aura Oracle Explorer</strong><a href='/markets/'>Aura Markets</a></div></header>
+<main class='wrap'>
+<section class='hero' aria-labelledby='title'><div class='straps'><span>Solana devnet</span><span>Verified historical record</span></div>
+<h1 id='title'>Will the first finalized Solana devnet block include a transaction?</h1><p>The Lean build checks the recorded Aura fixture and evaluates its rule against the recorded transaction count.</p></section>
+<section class='metrics' aria-label='Result summary'>
+<div class='metric'><strong>15</strong><span>Transactions in the observed block</span></div>
+<div class='metric'><strong>2 of 3</strong><span>Publisher reports agreed</span></div>
+<div class='metric'><strong>400,000</strong><span>Test lamports paid to Yes</span></div></section>
+<div class='grid'>
+<section class='box'><h2>Observation and original rule</h2><p>In the 64 slots from cutoff inclusive, read the first finalized block with a parent before cutoff. Count every first transaction signature. Yes means at least one transaction. If the observation cannot be proved or no two evidence reports agree, return both stakes.</p><dl>
+<div><dt>Primary source</dt><dd>Finalized Solana devnet block history</dd></div><div><dt>Observation window</dt><dd>Slots 530292566–530292629</dd></div>
+<div><dt>Required transaction count</dt><dd>1</dd></div><div><dt>Observed block slot</dt><dd>530292566</dd></div><div><dt>Parent slot</dt><dd>530292565</dd></div>
+<div><dt>Observed blockhash</dt><dd><code>AV5wsSYQBH9hacZjNFVHicUkcSjbvh5BWwi2K7SGiDwM</code></dd></div><div><dt>Observation ID</dt><dd><code>9e274d2e2f0e3bb988a1711493188688843b0841659f03d5cc70b4d84c979c3a</code></dd></div></dl>
+<p class='links'><a href='https://explorer.solana.com/block/530292566?cluster=devnet'>Open source block on Solana Explorer</a></p></section>
+<section class='box'><h2>Finalized settlement</h2><dl>
+<div><dt>Network</dt><dd>Solana devnet (solana:devnet)</dd></div><div><dt>Recorded outcome</dt><dd>Yes</dd></div>
+<div><dt>Finalized settlement slot</dt><dd>530292756</dd></div>
+<div><dt>Yes wallet payout</dt><dd>400,000 test lamports</dd></div><div><dt>No wallet payout</dt><dd>0 test lamports</dd></div>
+<div><dt>Market account</dt><dd><code>5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj</code></dd></div><div><dt>Aura program</dt><dd><code>8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d</code></dd></div></dl>
+<p class='links'><a href='https://explorer.solana.com/address/5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj?cluster=devnet'>Market account</a><a href='https://explorer.solana.com/address/8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d?cluster=devnet'>Program account</a></p></section></div>
+<div class='grid'><section class='box trail'><h2>Transaction trail</h2><ul><li><a href='https://explorer.solana.com/tx/5YMHN23Xj98jQAU65YHGFWR3W2Ay9CjcztcU6f184hR3SJCJL4Vfx29voLCpC4qkiiGNZDRrKkWWyCiAKF9h5e6C?cluster=devnet'>Funding</a><code>5YMHN23Xj98jQAU65YHGFWR3W2Ay9CjcztcU6f184hR3SJCJL4Vfx29voLCpC4qkiiGNZDRrKkWWyCiAKF9h5e6C</code></li><li><a href='https://explorer.solana.com/tx/4rK8Lbun4yNQYGnWW8zrEK7iRFdCnhCuoBN7rKma3c31GFFkKo7hQPqHHwLK8pKFHfh8zXvUqG1ShfSz1xjQcS89?cluster=devnet'>Publisher report 1</a><code>4rK8Lbun4yNQYGnWW8zrEK7iRFdCnhCuoBN7rKma3c31GFFkKo7hQPqHHwLK8pKFHfh8zXvUqG1ShfSz1xjQcS89</code></li><li><a href='https://explorer.solana.com/tx/5SPeQdrwQpSeuwn5ru8D11C3wCSAwXMpSCkAG8kE7Q3VmxXeHsp117P2FcEro2v5rmrpqmhRtFcuUJfHydbTin2y?cluster=devnet'>Publisher report 2</a><code>5SPeQdrwQpSeuwn5ru8D11C3wCSAwXMpSCkAG8kE7Q3VmxXeHsp117P2FcEro2v5rmrpqmhRtFcuUJfHydbTin2y</code></li><li><a href='https://explorer.solana.com/tx/4YKCKLcogSpWcKiHmxvA3XMahWiazhuxyemPiqNdC56uYfRpJ23u8VhdnSdN123UgfqkwZYJHzVDtko6CWRRAVBe?cluster=devnet'>Settlement</a><code>4YKCKLcogSpWcKiHmxvA3XMahWiazhuxyemPiqNdC56uYfRpJ23u8VhdnSdN123UgfqkwZYJHzVDtko6CWRRAVBe</code></li></ul></section>
+<section class='box'><h2>Evidence commitments</h2><dl>
+<div><dt>Feed identifier</dt><dd><code>solana-devnet:first-finalized-block-transaction-count:v1</code></dd></div><div><dt>Evidence SHA-256</dt><dd><code>8297436497065e86416141000cfa414ad5f577c183a50918a0f3e5cd3ae0e07c</code></dd></div><div><dt>Terms SHA-256</dt><dd><code>47f7c33b65c24b1869a88dbec8ad5db1efd830ab463255a997964cb0f31b746b</code></dd></div>
+<div><dt>Proof artifact SHA-256</dt><dd><code>167d9a506281d7295e6964779bcfef333e7cc37efb8c5e3f96bde3ad84de862b</code></dd></div><div><dt>Pinned program SHA-256</dt><dd><code>99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996</code></dd></div></dl></section></div>
+<section class='box' id='evaluator-status'><h2>Lean oracle evaluator</h2><p><strong>Devnet evaluator deployment pending</strong></p><p>Lean runs the rule during the site build. The linked on-chain program and transactions identify the historical Aura market settlement.</p></section>
+<section class='box'><h2>Independently check the record</h2><p>The published Aura verifier checks the historical account, two publisher report transactions, closing transaction, and balance changes against pinned devnet RPC observations. This page displays that result and recomputes document commitments in Lean.</p>
+<p>After installing dependencies in the tagged source, run <code>npm run verify:aura-market-example -- --replay</code> to use its pinned offline RPC fixture.</p>
+<p class='links'><a href='https://github.com/Foundra-Labs/Aura/blob/v0.1.0/pilot/aura-market-example.json'>Exact Aura artifact</a><a href='https://github.com/Foundra-Labs/Aura/blob/v0.1.0/verify-aura-market-example.mjs'>Replay verifier</a><a href='https://markets.foundraaura.com/api/aura-feed?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj'>Aura settlement feed</a></p></section>
+</main><footer class='wrap'><span>Foundra Labs LLC · Aura devnet proof · v0.1.0</span><a href='https://github.com/Foundra-Labs/Aura/blob/v0.1.0/LICENSE'>Aura source license</a></footer></body></html>
