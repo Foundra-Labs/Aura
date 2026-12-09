@@ -16,7 +16,7 @@ const lower = 'In support of its goals, the Committee decided to lower the targe
 const increase = 'In support of its goals, the Committee decided to raise the target range for the federal funds rate to 4 to 4-1/4 percent.';
 
 // This reproduces the relevant parts of the historical Fed template and uses synthetic December text.
-function statement(decision = maintain) {
+function statement(decision = maintain, date = 'December 9, 2026') {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -28,7 +28,7 @@ function statement(decision = maintain) {
   <body>
     <div id="article">
       <div class="heading col-xs-12 col-sm-8 col-md-8">
-        <p class="article__time">December 9, 2026</p>
+        <p class="article__time">${date}</p>
         <h3 class="title">Federal Reserve issues FOMC statement</h3>
         <p class="releaseTime">For release at 2:00 p.m. EST
         <ul><li>Share</li></ul>
@@ -84,9 +84,23 @@ test('replays an official-style Committee range in exact integer basis points wi
   }
 });
 
+test('accepts exactly the padded and unpadded date of the pinned edition', async () => {
+  for (const spelling of ['December 9, 2026', 'December 09, 2026']) {
+    const bytes = Buffer.from(statement(lower, spelling));
+    const manifest = await createFedPickManifest(bytes, observedAt);
+    assert.equal(manifest.observation.sha256, sha256(bytes));
+    assert.equal((await replayFedPick(bytes, manifest)).outcome, 'yes');
+  }
+  for (const wrong of ['December 08, 2026', 'December 009, 2026', 'December 09, 2025', 'November 09, 2026']) {
+    await assert.rejects(createFedPickManifest(Buffer.from(statement(lower, wrong)), observedAt), /release date/);
+  }
+});
+
 test('requires the exact Fed statement archive, date, time, headline and complete structure', async () => {
   const original = statement();
   for (const [from, to, error] of [
+    ['www.federalreserve.gov', 'fed.example.invalid', /publisher URL/],
+    ['<p class="article__time">', '<p class="other">', /statement date/],
     ['monetary20261209a.htm', 'monetary20261209a1.htm', /publisher URL/],
     ['monetary20261209a.htm', 'monetary20261208a.htm', /publisher URL/],
     ['Federal Reserve issues FOMC statement</title>', 'Minutes of the Federal Open Market Committee</title>', /statement title/],
