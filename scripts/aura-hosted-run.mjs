@@ -8,13 +8,14 @@ import { AURA_PROOF_MARKET_SIZE } from '../aura-proof-market-client.mjs';
 import { createAuraProofMarketCodec } from '../aura-proof-market-codec.mjs';
 import { PROOF_MARKET_PROGRAM } from '../pilot/aura-market-deployment.js';
 import { verifyDeployment, verifyPilot } from './aura-hosted-audit.mjs';
+import { claimFoundraFaucet, readFoundraFaucet } from './aura-hosted-foundra-faucet.mjs';
 
 const devnet = 'https://api.devnet.solana.com';
-const quickstartFaucet = 'https://solana.com/api/devnet-airdrop';
 const hostedOrigin = 'https://markets.foundraaura.com';
 const hostedPath = '/markets/';
 const manifestFormat = 'foundra-aura/devnet-pilot-audit/v1';
-const faucetLamports = 20_000_000n;
+const faucetLamports = 50_000_000n;
+const pilotLamports = 20_000_000n;
 const traderBudget = 4_000_000n;
 const publisherBudget = 1_000_000n;
 const maxRentLamports = 2_850_000n;
@@ -128,8 +129,69 @@ async function createEvidence(directory) {
   return { event, save, addMarket, manifest };
 }
 
+async function assertFreshWallet(wallet) {
+  const [{ value: before }, history] = await Promise.all([
+    rpc.getBalance(wallet, { commitment: 'finalized' }).send(timeout()),
+    rpc.getSignaturesForAddress(wallet, { commitment: 'finalized', limit: 1 }).send(timeout()),
+  ]);
+  assert.ok(before === 0n && history.length === 0, 'The funding recipient must be an unused devnet wallet.');
+}
+
+async function verifyCredit({ signature, slot, sender, recipient, amount }) {
+  const [credit, { value: balance }] = await Promise.all([
+    observe(async () => {
+      const transaction = await rpc.getTransaction(signature, {
+        commitment: 'finalized', maxSupportedTransactionVersion: 0, encoding: 'json',
+      }).send(timeout());
+      assert.ok(transaction, 'The finalized devnet funding transaction is still unavailable.');
+      return transaction;
+    }),
+    observe(() => rpc.getBalance(recipient, { commitment: 'finalized', minContextSlot: slot }).send(timeout())),
+  ]);
+  const keys = credit.transaction.message.accountKeys;
+  const recipientIndex = keys.indexOf(recipient);
+  assert.ok(credit.slot === slot && credit.transaction.signatures[0] === signature && credit.meta?.err === null &&
+    keys[0] === sender && recipientIndex > 0 &&
+    credit.meta.preBalances[recipientIndex] === 0n && credit.meta.postBalances[recipientIndex] === amount &&
+    credit.meta.preBalances[0] - credit.meta.postBalances[0] === amount + credit.meta.fee,
+    'The finalized devnet transaction does not match the expected sender, credit, and fee.');
+  assert.equal(balance, amount, 'The ephemeral recipient did not receive the exact test balance.');
+  return credit.meta.fee;
+}
+
+async function transfer(source, destinations, label, evidence) {
+  const { value: lifetime } = await observe(() => rpc.getLatestBlockhash({ commitment: 'confirmed' }).send(timeout()));
+  const message = sdk.pipe(
+    sdk.createTransactionMessage({ version: 0 }),
+    value => sdk.setTransactionMessageFeePayerSigner(source, value),
+    value => sdk.setTransactionMessageLifetimeUsingBlockhash(lifetime, value),
+    value => sdk.appendTransactionMessageInstructions(destinations.map(({ wallet, amount }) => getTransferSolInstruction({
+      source, destination: wallet, amount,
+    })), value),
+  );
+  const compiled = sdk.compileTransaction(message);
+  const encodedMessage = sdk.getBase64Decoder().decode(compiled.messageBytes);
+  const { value: fee } = await rpc.getFeeForMessage(encodedMessage, { commitment: 'confirmed' }).send(timeout());
+  assert.ok(fee !== null && fee <= maxFeeLamports, 'Transfer fee exceeds the devnet fee cap.');
+  const transaction = await sdk.signTransactionMessageWithSigners(message);
+  const signature = sdk.getSignatureFromTransaction(transaction);
+  await evidence.event(`${label}-signed`, { signature, sender: source.address, feeLamports: fee, destinations,
+    expiresAtBlockHeight: lifetime.lastValidBlockHeight });
+  try {
+    const returned = await rpc.sendTransaction(sdk.getBase64EncodedWireTransaction(transaction), {
+      encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 2n,
+    }).send(timeout());
+    assert.equal(returned, signature, 'The RPC returned a different transfer signature.');
+  } catch (error) {
+    await evidence.event(`${label}-response-unknown`, { signature, ...failure(error) });
+  }
+  return { signature, fee, slot: await finalized(signature, lifetime.lastValidBlockHeight) };
+}
+
 async function provision(wallets, evidence) {
   const relayer = wallets.relayer;
+  const donor = await sdk.generateKeyPairSigner();
+  assert.ok(roles.every(role => wallets[role].address !== donor.address));
   const [rent, walletFloor] = await Promise.all([BigInt(AURA_PROOF_MARKET_SIZE), 0n].map(size => observe(
     () => rpc.getMinimumBalanceForRentExemption(size, { commitment: 'finalized' }).send(timeout()),
   )));
@@ -140,89 +202,36 @@ async function provision(wallets, evidence) {
     amount: role.startsWith('p') ? publisherBudget : traderBudget,
   }));
   const total = destinations.reduce((sum, destination) => sum + destination.amount, 0n);
-  assert.ok(publisherBudget >= walletFloor + 2n * maxFeeLamports && total + walletFloor + 4n * maxFeeLamports <= faucetLamports,
-    'Faucet cap does not cover rent-exempt wallets and fees.');
+  assert.ok(publisherBudget >= walletFloor + 2n * maxFeeLamports && total + walletFloor + 4n * maxFeeLamports <= pilotLamports &&
+    pilotLamports + walletFloor + maxFeeLamports <= faucetLamports, 'The funding cap does not cover rent-exempt wallets and fees.');
 
-  const faucetHead = await fetch(quickstartFaucet, {
-    method: 'HEAD', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(12_000),
-  });
-  const retryAfter = faucetHead.headers.get('retry-after');
-  const retryAfterSeconds = /^\d+$/u.test(retryAfter ?? '') ? Number(retryAfter) :
-    Math.max(0, Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000));
-  await evidence.event('faucet-host-preflight', { url: quickstartFaucet, httpStatus: faucetHead.status,
-    ...(Number.isSafeInteger(retryAfterSeconds) ? { retryAfterSeconds } : {}),
-    ...(faucetHead.headers.get('x-vercel-mitigated') === 'challenge' ? { browserVerificationRequired: true } : {}),
-  });
-  assert.ok([200, 204, 405].includes(faucetHead.status), 'The official faucet failed its read-only host preflight.');
-  const [{ value: before }, history] = await Promise.all([
-    rpc.getBalance(relayer.address, { commitment: 'finalized' }).send(timeout()),
-    rpc.getSignaturesForAddress(relayer.address, { commitment: 'finalized', limit: 1 }).send(timeout()),
-  ]);
-  assert.ok(before === 0n && history.length === 0, 'The test faucet recipient must be a fresh devnet wallet.');
-  await evidence.event('faucet-request', { url: quickstartFaucet, relayer: relayer.address, amountLamports: faucetLamports, quotedRentLamports: rent,
-    walletRentExemptionLamports: walletFloor });
-  // A single explicit request. A disconnection with no returned id is reported as unknown, never retried.
-  const response = await fetch(quickstartFaucet, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: relayer.address }),
-    redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(50_000),
-  });
-  await evidence.event('faucet-http-response', { httpStatus: response.status });
-  assert.ok(response.ok && response.headers.get('content-type')?.split(';')[0].trim() === 'application/json',
-    'The official faucet did not return a successful JSON response.');
-  const result = await response.json();
-  assert.equal(typeof result?.signature, 'string', 'The official faucet response is missing a signature.');
-  const faucetSignature = sdk.signature(result.signature);
-  await evidence.event('faucet-signature', { signature: faucetSignature });
-  const fundingSlot = await finalized(faucetSignature);
-  const [credit, { value: faucetBalance }] = await Promise.all([
-    observe(async () => {
-      const transaction = await rpc.getTransaction(faucetSignature, {
-        commitment: 'finalized', maxSupportedTransactionVersion: 0, encoding: 'json',
-      }).send(timeout());
-      assert.ok(transaction, 'The finalized devnet faucet transaction is still unavailable.');
-      return transaction;
-    }),
-    observe(() => rpc.getBalance(relayer.address, { commitment: 'finalized', minContextSlot: fundingSlot }).send(timeout())),
-  ]);
-  const recipientIndex = credit.transaction.message.accountKeys.indexOf(relayer.address);
-  assert.ok(recipientIndex >= 0 && credit.slot === fundingSlot && credit.transaction.signatures[0] === faucetSignature &&
-    credit.meta?.err === null &&
-    credit.meta.preBalances[recipientIndex] === 0n && credit.meta.postBalances[recipientIndex] === faucetLamports,
-    'The finalized devnet transaction does not match the expected synthetic funding.');
-  assert.equal(faucetBalance, faucetLamports, 'The ephemeral relayer did not receive the exact faucet balance.');
-  await evidence.event('faucet-finalized', { signature: faucetSignature, slot: fundingSlot, amountLamports: faucetBalance });
+  const treasury = await readFoundraFaucet(evidence);
+  const { value: treasuryBalance } = await observe(() => rpc.getBalance(treasury, { commitment: 'finalized' }).send(timeout()));
+  assert.ok(treasuryBalance >= faucetLamports + maxFeeLamports, 'The verified devnet treasury does not cover the advertised grant.');
+  await Promise.all([assertFreshWallet(donor.address), assertFreshWallet(relayer.address)]);
+  await evidence.event('pilot-funding-wait', { relayer: relayer.address, donor: donor.address, treasury,
+    amountLamports: pilotLamports, quotedRentLamports: rent, walletRentExemptionLamports: walletFloor });
 
-  const { value: lifetime } = await observe(() => rpc.getLatestBlockhash({ commitment: 'confirmed' }).send(timeout()));
-  const message = sdk.pipe(
-    sdk.createTransactionMessage({ version: 0 }),
-    value => sdk.setTransactionMessageFeePayerSigner(relayer, value),
-    value => sdk.setTransactionMessageLifetimeUsingBlockhash(lifetime, value),
-    value => sdk.appendTransactionMessageInstructions(destinations.map(({ wallet, amount }) => getTransferSolInstruction({
-      source: relayer, destination: wallet, amount,
-    })), value),
-  );
-  const compiled = sdk.compileTransaction(message);
-  const encodedMessage = sdk.getBase64Decoder().decode(compiled.messageBytes);
-  const { value: fee } = await rpc.getFeeForMessage(encodedMessage, { commitment: 'confirmed' }).send(timeout());
-  assert.ok(fee !== null && fee <= maxFeeLamports, 'Transfer fee exceeds the devnet fee cap.');
-  const transaction = await sdk.signTransactionMessageWithSigners(message);
-  const signature = sdk.getSignatureFromTransaction(transaction);
-  await evidence.event('distribution-signed', { signature, feeLamports: fee, destinations, expiresAtBlockHeight: lifetime.lastValidBlockHeight });
-  try {
-    const returned = await rpc.sendTransaction(sdk.getBase64EncodedWireTransaction(transaction), {
-      encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 2n,
-    }).send(timeout());
-    assert.equal(returned, signature, 'The RPC returned a different transfer signature.');
-  } catch (error) {
-    await evidence.event('distribution-response-unknown', { signature, ...failure(error) });
-  }
-  const distributionSlot = await finalized(signature, lifetime.lastValidBlockHeight);
+  const faucetSignature = await claimFoundraFaucet(evidence, donor.address);
+  await evidence.event('faucet-signature', { signature: faucetSignature, recipient: donor.address });
+  const faucetSlot = await finalized(faucetSignature);
+  const faucetFee = await verifyCredit({ signature: faucetSignature, slot: faucetSlot, sender: treasury,
+    recipient: donor.address, amount: faucetLamports });
+  await evidence.event('faucet-finalized', { signature: faucetSignature, slot: faucetSlot, sender: treasury,
+    recipient: donor.address, amountLamports: faucetLamports, networkFeeLamports: faucetFee });
+
+  const credit = await transfer(donor, [{ wallet: relayer.address, amount: pilotLamports }], 'pilot-credit', evidence);
+  assert.equal(await verifyCredit({ ...credit, sender: donor.address, recipient: relayer.address, amount: pilotLamports }), credit.fee);
+  await evidence.event('pilot-credit-finalized', { signature: credit.signature, slot: credit.slot, sender: donor.address,
+    recipient: relayer.address, amountLamports: pilotLamports, networkFeeLamports: credit.fee });
+
+  const { signature, fee, slot } = await transfer(relayer, destinations, 'distribution', evidence);
   const balances = await observe(() => rpc.getMultipleAccounts(roles.map(role => wallets[role].address), {
-    commitment: 'finalized', encoding: 'base64', minContextSlot: distributionSlot,
+    commitment: 'finalized', encoding: 'base64', minContextSlot: slot,
   }).send(timeout()));
   for (const [index, destination] of destinations.entries()) assert.equal(balances.value[index]?.lamports, destination.amount);
-  assert.equal(balances.value.at(-1)?.lamports, faucetLamports - total - fee);
-  await evidence.event('distribution-finalized', { signature, slot: distributionSlot });
+  assert.equal(balances.value.at(-1)?.lamports, pilotLamports - total - fee);
+  await evidence.event('distribution-finalized', { signature, slot, networkFeeLamports: fee });
 }
 
 function createSubmissionTracker(evidence) {
@@ -329,8 +338,12 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
     opening: { signature: opening.signature, feePayer: yesWallet }, closing: { signature: closing.signature, feePayer } };
   // Retain inputs for independent verification even if reopening the hosted desk fails.
   await evidence.addMarket(entry);
-  const snapshot = await sessions[no].verify({ market, terms, evidence: source?.evidence, reopen: true });
-  assert.equal(snapshot.record.status, publish ? `paid-${expect}` : 'refunded-no-quorum');
+  const snapshot = await observe(async () => {
+    const result = await sessions[no].verify({ market, terms, evidence: source?.evidence, reopen: true });
+    assert.ok(BigInt(result.finalizedSlot) >= closing.slot, 'The hosted proof observation predates the finalized close.');
+    assert.equal(result.record.status, publish ? `paid-${expect}` : 'refunded-no-quorum');
+    return result;
+  });
   assert.equal(snapshot.record.reports.length, reports.length);
   assert.equal(snapshot.checks.terms, 'matched');
   assert.equal(snapshot.checks.evidence, publish ? 'matched' : 'no-quorum');
@@ -348,7 +361,7 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
 async function run(directory) {
   assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Use the approved one-off GitHub Actions workflow.');
   assert.equal(process.env.AURA_HOSTED_PILOT, 'devnet-synthetic', 'Explicit synthetic devnet opt-in is required.');
-  assert.equal(process.env.AURA_PILOT_FUNDING, 'solana-official-quickstart', 'Explicit opt-in for the official faucet is required.');
+  assert.equal(process.env.AURA_PILOT_FUNDING, 'foundra-devnet-faucet', 'Explicit opt-in for the Foundra devnet faucet is required.');
   const evidence = await createEvidence(directory);
   let browser;
   const sessions = {};
