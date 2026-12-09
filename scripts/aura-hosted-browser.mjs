@@ -24,6 +24,13 @@ const timeout = () => ({ abortSignal: AbortSignal.timeout(12_000) });
 const hash = data => createHash('sha256').update(data).digest('hex');
 const bytesEqual = (left, right) => Buffer.from(left).equals(Buffer.from(right));
 
+export class InviteBlockhashTooOld extends Error {
+  constructor() {
+    super('The exact invitation blockhash has insufficient lifetime for submission.');
+    this.name = 'InviteBlockhashTooOld';
+  }
+}
+
 function amount(value) {
   assert.ok((typeof value === 'string' && /^(0|[1-9][0-9]{0,19})$/.test(value)) ||
     typeof value === 'bigint', 'Expected an exact decimal lamport or slot amount.');
@@ -365,6 +372,10 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     await deployment(rpc);
     if (expected.action === 'approve') onOfferStage?.('recent-blockhash');
     const recent = await rpc.isBlockhashValid(message.lifetimeToken, { commitment: 'confirmed' }).send(timeout());
+    if (expected.expiresAtBlockHeight !== undefined && !recent.value) {
+      expected.blockhashTooOld = true;
+      throw new InviteBlockhashTooOld();
+    }
     assert.equal(recent.value, true, 'The transaction blockhash is no longer valid.');
     if (expected.validBefore !== undefined) {
       const slot = await rpc.getSlot({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
@@ -373,6 +384,8 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     const latest = await rpc.getLatestBlockhash({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
     assert.ok(latest.context.slot >= recent.context.slot, 'The blockhash expiration estimate is behind the validated RPC context.');
     const expiresAtBlockHeight = expected.expiresAtBlockHeight ?? latest.value.lastValidBlockHeight;
+    const retireAfterBlockHeight = latest.value.lastValidBlockHeight > expiresAtBlockHeight
+      ? latest.value.lastValidBlockHeight : expiresAtBlockHeight;
     if (expected.action === 'approve') onOfferStage?.('independent-fee-and-rent');
     const feeQuote = await rpc.getFeeForMessage(Buffer.from(tx.messageBytes).toString('base64'), { commitment: 'confirmed' }).send(timeout());
     assert.ok(feeQuote.value !== null, 'Devnet could not quote the exact transaction fee.');
@@ -387,7 +400,10 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     assert.ok(spent + debit <= caps.limits.debit, 'This role would exceed its cumulative debit cap.');
     if (expected.expiresAtBlockHeight !== undefined) {
       const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
-      assert.ok(height + 16n <= expiresAtBlockHeight, 'The exact invitation blockhash has insufficient lifetime for submission.');
+      if (height + 16n > expiresAtBlockHeight) {
+        expected.blockhashTooOld = true;
+        throw new InviteBlockhashTooOld();
+      }
     }
     spent += debit;
 
@@ -398,7 +414,8 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     const signed = { ...tx, signatures: { ...tx.signatures, [wallet]: updates[wallet] } };
     const signedWire = sdk.getBase64EncodedWireTransaction(signed);
     const signature = sdk.getSignatureFromTransaction(signed);
-    await onSigned?.({ action: expected.action, market: expected.market, signature, wallet, feeLamports: fee, expiresAtBlockHeight });
+    await onSigned?.({ action: expected.action, market: expected.market, signature, wallet, feeLamports: fee,
+      blockhash: message.lifetimeToken, expiresAtBlockHeight, retireAfterBlockHeight });
     expected.signature = signature;
     expected.latestVerifiedSlot = latest.context.slot;
     expected.signedWire = signedWire;
@@ -413,6 +430,9 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       assert.ok(expected.signedWire && Boolean(expected.sent) === expected.maySend, 'The hosted action did not use its exact authorized submission mode.');
       if (expected.maySend) assert.equal(result, expected.signature, 'The hosted action returned a different transaction ID.');
       return result;
+    } catch (error) {
+      if (expected.blockhashTooOld && !expected.signedWire) throw new InviteBlockhashTooOld();
+      throw error;
     } finally {
       pending = undefined;
     }
@@ -512,11 +532,25 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       const { fee, rent } = quoteAmounts(approval.quote, caps, market.market);
       const slot = await rpc.getSlot({ commitment: 'confirmed' }).send(timeout());
       assert.ok(slot < market.acceptBy && market.reportBy <= slot + 30_128n, 'The invite is outside the approved funding and deadline scope.');
-      await reviewInviteOnDesk(page, link, { ...market, termsDocument: invite.termsDocument });
-      const signature = await authorize({ action: 'fund', market: market.market, payer: market.yesWallet,
+      const expiresAtBlockHeight = amount(approval.quote.lastValidBlockHeight);
+      const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: slot }).send(timeout());
+      if (height + 40n > expiresAtBlockHeight) throw new InviteBlockhashTooOld();
+      const expected = { action: 'fund', market: market.market, payer: market.yesWallet,
         instruction: codec.fund(market, rent), debit: market.noStake, quotedFee: fee, rent, validBefore: market.acceptBy,
-        expiresAtBlockHeight: amount(approval.quote.lastValidBlockHeight), approval: approval.transaction, maySend: true }, () => invoke('fund', { link }));
-      return { market: market.market, signature, terms: invite.termsDocument };
+        expiresAtBlockHeight, approval: approval.transaction, maySend: true };
+      try {
+        await reviewInviteOnDesk(page, link, { ...market, termsDocument: invite.termsDocument });
+        const signature = await authorize(expected, () => invoke('fund', { link }));
+        return { market: market.market, signature, terms: invite.termsDocument };
+      } catch (error) {
+        if (!expected.used) {
+          const validity = await rpc.isBlockhashValid(sdk.blockhash(approval.quote.blockhash), {
+            commitment: 'confirmed', minContextSlot: slot,
+          }).send(timeout()).catch(() => null);
+          if (validity?.value === false) throw new InviteBlockhashTooOld();
+        }
+        throw error;
+      }
     },
 
     observe,
