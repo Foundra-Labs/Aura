@@ -146,7 +146,13 @@ async function provision(wallets, evidence) {
   const faucetHead = await fetch(quickstartFaucet, {
     method: 'HEAD', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(12_000),
   });
-  await evidence.event('faucet-host-preflight', { url: quickstartFaucet, httpStatus: faucetHead.status });
+  const retryAfter = faucetHead.headers.get('retry-after');
+  const retryAfterSeconds = /^\d+$/u.test(retryAfter ?? '') ? Number(retryAfter) :
+    Math.max(0, Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000));
+  await evidence.event('faucet-host-preflight', { url: quickstartFaucet, httpStatus: faucetHead.status,
+    ...(Number.isSafeInteger(retryAfterSeconds) ? { retryAfterSeconds } : {}),
+    ...(faucetHead.headers.get('x-vercel-mitigated') === 'challenge' ? { browserVerificationRequired: true } : {}),
+  });
   assert.ok([200, 204, 405].includes(faucetHead.status), 'The official faucet failed its read-only host preflight.');
   const [{ value: before }, history] = await Promise.all([
     rpc.getBalance(relayer.address, { commitment: 'finalized' }).send(timeout()),
