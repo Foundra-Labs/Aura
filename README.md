@@ -2,18 +2,22 @@
 
 **Take the other side.**
 
-Aura is a peer-to-peer predictions app on Solana devnet. Two peers take opposite sides of a question. They agree on the terms and the evidence that will decide the outcome before either funds the wager. The beta uses test SOL and two named wallets. The live verifier reads finalized Solana records, and a separate paper terminal lets people rehearse orders and settlement. [Open Aura devnet](https://markets.foundraaura.com/markets/) · [Read the verified devnet settlement](https://markets.foundraaura.com/api/aura-feed?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj)
+Aura is a peer-to-peer prediction app on **Solana devnet. Test SOL only.** Two named wallets agree to the exact terms, evidence rule, stakes and publisher roster before they fund a test wager.
 
-Read the [methodology](https://markets.foundraaura.com/methodology/) for the Solana program, Lean guarantees, venue evidence rules, and agent APIs. The [machine-readable agent guide](https://markets.foundraaura.com/methodology/agent-guide.json) lists the read endpoints, network, program identity, and keeper commands.
+[Open Aura devnet](https://markets.foundraaura.com/markets/) · [Verify the recorded settlement](https://markets.foundraaura.com/markets/?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj#verify) · [Settlement feed JSON](https://markets.foundraaura.com/api/aura-feed?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj)
 
-The [Oracle Explorer](https://markets.foundraaura.com/oracle/) shows a recorded Solana devnet settlement, its original rule, the source block, and two matching publisher reports. The site build uses Lean to re-evaluate the rule and check the pinned artifact. [Oracle evaluator and build instructions](AURA-BLOCK-ORACLE.md)
+- **No wallet needed:** browse the public board, try free headline picks or paper trading, and read finalized Aura records. Use **Verify a settlement** with an exact market address. If you have the original terms and evidence files, the verifier can compare their hashes with the on-chain commitments. The [Oracle Explorer](https://markets.foundraaura.com/oracle/) replays the published example against its source block and two matching reports.
+- **Wallet required:** signing and funding an invite-only devnet wager, submitting a report as a named publisher, or closing a funded test market. Both peers sign the same funding transaction. Two matching publisher reports over the same evidence can settle a result; if no quorum forms by the reporting deadline, closing returns both stakes. Network fees and account rent are separate. Do not share private invite links: the exact terms are readable by anyone with the link.
+- **Scope:** no mainnet funds, open public matching, or pooled/multiparty wagers. Finalized records prove what was committed and paid or refunded; publisher agreement alone does not prove external event truth. Browser and wallet compatibility vary.
+
+See the [methodology](https://markets.foundraaura.com/methodology/), [machine-readable agent guide](https://markets.foundraaura.com/methodology/agent-guide.json), and [Oracle build instructions](AURA-BLOCK-ORACLE.md).
 
 ## Run the desk
 
 Use Node.js 24 or later. Install dependencies and run the local server.
 
 ```sh
-git clone https://github.com/Foundra-Labs/Aura.git
+git clone https://github.com/Foundra-Labs/Aura.git aura
 cd aura
 npm ci
 npm run pilot:direct
@@ -21,11 +25,11 @@ npm run pilot:direct
 
 Open [the local markets desk](http://localhost:3000/markets/). `npm run build:aura-static` builds the website assets in `build/direct-site/`. The Node server and the edge worker each supply the live API routes.
 
-The [public wager board](https://markets.foundraaura.com/markets/#wagers) reads finalized Aura devnet accounts. An operator can set `AURA_PUBLIC_WAGERS` to a comma-separated list of up to 20 funded market addresses approved for public listing by both parties. Unlisted accounts are excluded. The board reports account state, slots, and test lamport amounts and keeps invite links and party identities off the feed. The existing settlement feed supplies the published verification example independently of the board.
+The [public wager board](https://markets.foundraaura.com/markets/#wagers) lists only finalized devnet accounts approved by both parties and included by the operator in `AURA_PUBLIC_WAGERS` (up to 20). It does not list invite links or party identities; the published verification example is independent of that list.
 
-**Headline picks** are free browser practice. Pick a side, share the link, and check the outcome against the linked official source and published rule. Create your own challenge by supplying a question, decision rule, source URL, and closing time. The challenge and selected side travel in the link. Picks are stored in the browser and carry no funds or signed or time-stamped record. The board checks deadlines using the device clock. The Fed and CPI picks can replay saved captures. The other cards link to their official result sources.
+**Headline picks** are free browser practice, not on-chain records. Picks and custom challenges carry no funds; the link carries the challenge terms and selected side. The browser stores picks and checks deadlines on its own clock.
 
-**Wallet test tools** expose rotating devnet challenges on 9,000-slot boundaries using a sampled finalized devnet slot. Each card commits to a transaction threshold and a 64-slot observation window. A public challenge link contains only the challenge ID. A separate signed invite names the two wallets, stakes, and three publishers and keeps the card's exact deadlines. The first finalized block in the window supplies the evidence. Two matching reports decide the payout, and a no-quorum close returns both stakes. The draft buttons pause when the slot sample is stale. [Challenge feed specification](pilot/aura-agent-guide.json)
+**Wallet test tools** offer rotating devnet challenges with a 64-slot observation window. The first finalized block in that window supplies the evidence. Drafting pauses when the slot sample is stale. A public challenge link carries a challenge ID, not a signed invite. [Challenge feed specification](pilot/aura-agent-guide.json)
 
 Venue adapters are paused by default. Operators can set `AURA_ENABLED_VENUES` to a comma-separated list of `polymarket` and `kalshi` for uses covered by their data permissions. The Solana verifier, paper terminal, and custom drafts work without venue access.
 
