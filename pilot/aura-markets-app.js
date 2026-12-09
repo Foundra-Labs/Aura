@@ -350,7 +350,7 @@ function reviewFields(market, quote) {
   const pairs = [...readableTerms(market.termsDocument), ...pricingFields(market.termsDocument, market.yesStake, market.noStake),
     ['Market', market.market], ['Terms SHA-256', hex(market.termsHash)], ['Yes wallet', market.yesWallet],
     ['No wallet', market.noWallet], ['Yes stake', solText(market.yesStake)], ['No stake', solText(market.noStake)],
-    ['Winner payout', solText(market.yesStake + market.noStake)],
+    ...(market.payout ? [] : [['Potential winner payout', solText(market.yesStake + market.noStake)]]),
     ['Accept by slot', String(market.acceptBy)], ['Observation cutoff slot', String(market.cutoff)],
     ['Report by slot', String(market.reportBy)], ['Publishers', market.publishers.join(' · ')]];
   if (quote) pairs.push(['Yes wallet funding debit', solText(market.yesStake + BigInt(quote.rent) + BigInt(quote.fee))],
@@ -669,7 +669,7 @@ async function checkProofFiles() {
   el('fetch-market-evidence').textContent = block ? 'Read finalized block evidence' : 'Fetch the committed result';
   el('save-market-evidence').hidden = checks.terms !== 'matched' || sourceEvidence?.market !== snapshot.market;
   el('proof-status').textContent = checks.complete ?
-    'The payout calculation and document hashes match the finalized market account.' :
+    'The settlement amounts and document hashes match the finalized market account.' :
     `Terms: ${checks.terms}. Evidence: ${checks.evidence}.`;
   if (checks.complete) {
     proofFiles = { terms, evidence: checks.evidence === 'matched' ? evidence : undefined };
@@ -684,8 +684,10 @@ async function showRecord(snapshot) {
   const record = snapshot.record;
   el('audit-market-summary').hidden = false;
   el('audit-result').textContent = record.status.replaceAll('-', ' ');
+  const settlementLabel = record.status.startsWith('refunded-') ? 'refund' : 'payout';
   details(el('audit-market-data'), [...reviewFields(record), ['Finalized RPC slot', String(snapshot.finalizedSlot)],
-    ...(record.payout ? [['Yes payout', solText(record.payout.yesAmount)], ['No payout', solText(record.payout.noAmount)]] : []),
+    ...(record.payout ? [[`Yes ${settlementLabel}`, solText(record.payout.yesAmount)],
+      [`No ${settlementLabel}`, solText(record.payout.noAmount)]] : []),
     ...record.reports.map(report => [report.publisher, `${report.outcome} at slot ${report.slot} · ${hex(report.evidenceHash)}`]),
     ...(record.quorum ? [['Matched evidence SHA-256', hex(record.quorum.evidenceHash)]] : []),
   ]);
