@@ -73,7 +73,8 @@ try {
           await session.createOffer({ invitee: no, publishers, yesStake: '30000', noStake: '70000',
             minimumTransactions: 1, acceptSlots: 375, observeSlots: 60, reportSlots: 720 });
         } catch (error) {
-          console.log(JSON.stringify({ event: 'read-only-offer-probe', sourceRun, yes, stage, reachedSigner, ...summarize(error) }));
+          const outcome = reachedSigner ? { cause: 'signer-deliberately-disabled' } : summarize(error);
+          console.log(JSON.stringify({ event: 'read-only-offer-probe', sourceRun, yes, stage, reachedSigner, ...outcome }));
           throw error;
         }
       });

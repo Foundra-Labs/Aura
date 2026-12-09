@@ -16,28 +16,29 @@ let cooldownEnds = 0;
 
 export function noteDevnetRateLimit(retryAfter) {
   const value = typeof retryAfter === 'string' ? retryAfter.trim() : '';
-  const delay = /^\d+$/.test(value) ? Number(value) * 1_000 : Date.parse(value) - Date.now();
+  let delay = NaN;
+  if (/^\d+$/.test(value)) delay = Number(value) * 1_000;
+  else if (/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(value)) delay = Date.parse(value) - Date.now();
   const cooldown = Number.isFinite(delay) ? Math.max(delay, 0) : defaultCooldownMs;
   cooldownEnds = Math.max(cooldownEnds, performance.now() + cooldown);
 }
 
-async function waitForStart(signal) {
+async function runWhenReady(work, signal) {
   while (true) {
     signal?.throwIfAborted();
-    const remaining = Math.max(earliestStart, cooldownEnds) - performance.now();
-    if (remaining <= 0) return;
+    const now = performance.now();
+    const remaining = Math.max(earliestStart, cooldownEnds) - now;
+    if (remaining <= 0) {
+      earliestStart = now + minStartIntervalMs;
+      return work();
+    }
     await sleep(Math.min(Math.ceil(remaining), maxTimerDelayMs), undefined, { signal });
   }
 }
 
 export async function withPacedDevnetRequest(work, signal) {
   signal?.throwIfAborted();
-  const queued = tail.then(async () => {
-    await waitForStart(signal);
-    signal?.throwIfAborted();
-    earliestStart = performance.now() + minStartIntervalMs;
-    return work();
-  });
+  const queued = tail.then(() => runWhenReady(work, signal));
   // Give each caller its own result while holding the queue until its work settles.
   tail = queued.then(() => {}, () => {});
   if (!signal) return queued;
