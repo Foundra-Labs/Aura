@@ -237,6 +237,7 @@ async function provision(wallets, evidence) {
 function createSubmissionTracker(evidence) {
   const signed = new Map();
   const key = (action, market, wallet) => [action, market, wallet].join(':');
+  let openingQueue = Promise.resolve();
   let relayerQueue = Promise.resolve();
 
   async function onSigned({ action, market, signature, wallet, feeLamports, expiresAtBlockHeight }) {
@@ -274,7 +275,13 @@ function createSubmissionTracker(evidence) {
     return current;
   }
 
-  return { onSigned, submit, close };
+  function open(work) {
+    const current = openingQueue.then(work);
+    openingQueue = current.catch(() => {});
+    return current;
+  }
+
+  return { onSigned, submit, open, close };
 }
 
 async function runRound(definition, sessions, wallets, submission, evidence) {
@@ -283,15 +290,19 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
   const noWallet = wallets[no].address;
   const feePayer = wallets.relayer.address;
   const publishers = [wallets.p1.address, wallets.p2.address, wallets.p3.address];
-  await evidence.event('round-start', { name, yesWallet, noWallet, yesStake, noStake, minimumTransactions, rematchOf });
-  const offer = await sessions[yes].createOffer({
-    invitee: noWallet, publishers, yesStake, noStake, minimumTransactions, ...pilotDeadlines,
+  const { offer, opening } = await submission.open(async () => {
+    await evidence.event('round-start', { name, yesWallet, noWallet, yesStake, noStake, minimumTransactions, rematchOf });
+    const offer = await sessions[yes].createOffer({
+      invitee: noWallet, publishers, yesStake, noStake, minimumTransactions, ...pilotDeadlines,
+    });
+    assert.ok(!rematchOf || rematchOf !== offer.market, 'Rematch did not create a fresh market.');
+    await evidence.event('round-offer', { name, market: offer.market, terms: offer.terms, acceptBy: offer.acceptBy,
+      cutoff: offer.cutoff, reportBy: offer.reportBy, yesWallet, noWallet, yesStake, noStake, publishers,
+      fundingRentLamports: offer.rent, fundingFeeLamports: offer.fee, rematchOf });
+    const opening = await submission.submit('fund', offer.market, noWallet, () => sessions[no].accept(offer.invite));
+    return { offer, opening };
   });
   const { market, terms } = offer;
-  assert.ok(!rematchOf || rematchOf !== market, 'Rematch did not create a fresh market.');
-  await evidence.event('round-offer', { name, market, terms, acceptBy: offer.acceptBy, cutoff: offer.cutoff, reportBy: offer.reportBy,
-    yesWallet, noWallet, yesStake, noStake, publishers, fundingRentLamports: offer.rent, fundingFeeLamports: offer.fee, rematchOf });
-  const opening = await submission.submit('fund', market, noWallet, () => sessions[no].accept(offer.invite));
   if (opening.response) {
     assert.equal(opening.response.market, market);
     assert.equal(opening.response.terms, terms);
@@ -386,6 +397,7 @@ async function run(directory) {
       const maxRoleDebitLamports = kind === 'trader' ? traderBudget : kind === 'publisher' ? publisherBudget : 3n * maxFeeLamports;
       sessions[role] = await openHostedSession({ browser, signer: wallets[role], kind, rpc, onSigned: submission.onSigned,
         onOfferStage: stage => offerStages.set(role, stage),
+        onSendStatus: details => evidence.event('hosted-send-result', details),
         policy: { traders: [addresses.a1, addresses.a2, addresses.b1, addresses.b2], publishers: [addresses.p1, addresses.p2, addresses.p3],
           relayer: addresses.relayer, maxStakeLamports: 100_000n, maxRentLamports, maxFeeLamports, maxRoleDebitLamports } });
     }
@@ -393,7 +405,7 @@ async function run(directory) {
     step = 'devnet-wallet-funding';
     await provision(wallets, evidence);
     step = 'initial-rounds';
-    // Independent pairs fund in parallel, then share one serialized closing wallet.
+    // Fund each pair in sequence to preserve the invite's blockhash, then settle concurrently.
     const [payout, refund] = await Promise.allSettled([
       runRound({ name: 'pair-a-payout', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: true },
         sessions, wallets, submission, evidence),

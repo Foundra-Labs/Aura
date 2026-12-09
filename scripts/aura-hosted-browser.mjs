@@ -110,7 +110,7 @@ async function sourceEvidence(rpc, record, terms) {
   return { document, verdict, evidenceSha256: hash(document), slot, count };
 }
 
-async function deliverWithoutRedirect(route, pace = false) {
+async function deliverWithoutRedirect(route, pace = false, receive) {
   try {
     const forward = async () => {
       const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: 18_000 });
@@ -118,6 +118,7 @@ async function deliverWithoutRedirect(route, pace = false) {
       return response;
     };
     const response = pace ? await withPacedDevnetRequest(forward) : await forward();
+    await receive?.(response);
     if (response.status() >= 300 && response.status() < 400) return route.abort();
     return route.fulfill({ response });
   } catch {
@@ -125,7 +126,7 @@ async function deliverWithoutRedirect(route, pace = false) {
   }
 }
 
-function allowRoute(route, page, pending) {
+async function allowRoute(route, page, pending, onSendStatus) {
   const req = route.request();
   const url = new URL(req.url());
   if (url.origin === origin && ['GET', 'HEAD'].includes(req.method())) return deliverWithoutRedirect(route);
@@ -136,18 +137,41 @@ function allowRoute(route, page, pending) {
   try { body = req.postDataJSON(); } catch { return route.abort(); }
   if (body?.jsonrpc !== '2.0' || !Array.isArray(body.params)) return route.abort();
   if (readMethods.has(body.method)) return deliverWithoutRedirect(route, true);
-  if (body.method !== 'sendTransaction' || !pending?.maySend || !pending.signedWire || pending.sent ||
-    body.params.length !== 2 || body.params[0] !== pending.signedWire) return route.abort();
+  if (body.method !== 'sendTransaction' || !pending?.maySend || !pending.signedWire || pending.sent) return route.abort();
+  const report = details => onSendStatus?.({ action: pending.action, market: pending.market, signature: pending.signature, ...details });
+  const reject = async reason => {
+    await report({ status: 'blocked-by-policy', reason });
+    return route.abort();
+  };
+  if (body.params.length !== 2 || body.params[0] !== pending.signedWire) return reject('wire');
   const config = body.params[1];
   if (!config || config.encoding !== 'base64' || config.skipPreflight !== false ||
     config.preflightCommitment !== 'confirmed' || config.maxRetries !== 2 ||
-    req.frame() !== page.mainFrame() || page.url() !== desk) return route.abort();
+    req.frame() !== page.mainFrame() || page.url() !== desk) return reject('scope');
   const minSlot = config.minContextSlot;
   if (minSlot === undefined ? Object.keys(config).length !== 4 :
     Object.keys(config).length !== 5 || !Number.isSafeInteger(minSlot) || minSlot < 0 ||
-    BigInt(minSlot) > pending.latestVerifiedSlot + 64n) return route.abort();
+    BigInt(minSlot) > pending.latestVerifiedSlot + 64n) return reject('context');
   pending.sent = true;
-  return deliverWithoutRedirect(route, true);
+  await report({ status: 'forwarding' });
+  return deliverWithoutRedirect(route, true, async response => {
+    const httpStatus = response.status();
+    const details = { status: 'rpc-response', httpStatus };
+    if (httpStatus === 200) {
+      const payload = await response.json().catch(() => null);
+      const code = payload?.error?.code;
+      const error = payload?.error?.data?.err;
+      const instruction = error?.InstructionError;
+      if (Number.isSafeInteger(code)) details.rpcCode = code;
+      if (['AccountNotFound', 'BlockhashNotFound', 'InsufficientFundsForFee', 'AlreadyProcessed'].includes(error)) details.preflightError = error;
+      if (Array.isArray(instruction) && Number.isSafeInteger(instruction[0])) {
+        details.instructionIndex = instruction[0];
+        if (Number.isSafeInteger(instruction[1]?.Custom)) details.customInstructionError = instruction[1].Custom;
+      }
+      details.returnedExpectedSignature = payload?.result === pending.signature;
+    }
+    await report(details);
+  });
 }
 
 async function browserContext(browser) {
@@ -290,7 +314,7 @@ function compile(instruction, payer, blockhash) {
     message => sdk.appendTransactionMessageInstructions([instruction], message)));
 }
 
-export async function openHostedSession({ browser, signer, kind, policy, rpc = createPacedDevnetRpc(), onSigned, onOfferStage }) {
+export async function openHostedSession({ browser, signer, kind, policy, rpc = createPacedDevnetRpc(), onSigned, onOfferStage, onSendStatus }) {
   const caps = budget(policy);
   const wallet = sdk.address(signer.address);
   assert.ok((kind === 'trader' && caps.traders.includes(wallet)) ||
@@ -348,7 +372,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     }
     const latest = await rpc.getLatestBlockhash({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
     assert.ok(latest.context.slot >= recent.context.slot, 'The blockhash expiration estimate is behind the validated RPC context.');
-    const expiresAtBlockHeight = latest.value.lastValidBlockHeight;
+    const expiresAtBlockHeight = expected.expiresAtBlockHeight ?? latest.value.lastValidBlockHeight;
     if (expected.action === 'approve') onOfferStage?.('independent-fee-and-rent');
     const feeQuote = await rpc.getFeeForMessage(Buffer.from(tx.messageBytes).toString('base64'), { commitment: 'confirmed' }).send(timeout());
     assert.ok(feeQuote.value !== null, 'Devnet could not quote the exact transaction fee.');
@@ -361,6 +385,10 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     }
     const debit = expected.debit + (expected.payer === wallet ? fee : 0n);
     assert.ok(spent + debit <= caps.limits.debit, 'This role would exceed its cumulative debit cap.');
+    if (expected.expiresAtBlockHeight !== undefined) {
+      const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
+      assert.ok(height + 16n <= expiresAtBlockHeight, 'The exact invitation blockhash has insufficient lifetime for submission.');
+    }
     spent += debit;
 
     if (expected.action === 'approve') onOfferStage?.('signer-ready');
@@ -393,7 +421,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
   try {
     await context.exposeBinding('auraHostedRoleSign', sign);
     page = await context.newPage();
-    await context.route('**/*', route => allowRoute(route, page, pending));
+    await context.route('**/*', route => allowRoute(route, page, pending, onSendStatus));
     ({ hosted, runtime } = await navigate(page));
   } catch (error) {
     await context.close();
@@ -487,7 +515,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       await reviewInviteOnDesk(page, link, { ...market, termsDocument: invite.termsDocument });
       const signature = await authorize({ action: 'fund', market: market.market, payer: market.yesWallet,
         instruction: codec.fund(market, rent), debit: market.noStake, quotedFee: fee, rent, validBefore: market.acceptBy,
-        approval: approval.transaction, maySend: true }, () => invoke('fund', { link }));
+        expiresAtBlockHeight: amount(approval.quote.lastValidBlockHeight), approval: approval.transaction, maySend: true }, () => invoke('fund', { link }));
       return { market: market.market, signature, terms: invite.termsDocument };
     },
 
