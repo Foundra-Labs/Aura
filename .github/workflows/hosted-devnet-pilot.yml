@@ -35,18 +35,20 @@ jobs:
           echo "AURA_PILOT_OUTPUT=$AURA_PILOT_OUTPUT" >> "$GITHUB_ENV"
           mkdir -p "$AURA_PILOT_OUTPUT"
           node scripts/aura-hosted-preflight.mjs | tee "$AURA_PILOT_OUTPUT/preflight.json"
+          jq -e '.deskMatchesSource and .appMatchesSource' "$AURA_PILOT_OUTPUT/preflight.json" > /dev/null
       - name: Reconcile the failed faucet response read-only
         if: github.event.head_commit.message == 'Reconcile the Aura devnet faucet response read-only'
         run: node scripts/aura-hosted-faucet-readback.mjs | tee "$AURA_PILOT_OUTPUT/faucet-readback.json"
       - name: Prepare Chromium for the approved live run
-        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved hosted Aura devnet pilot'
+        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved Aura devnet pilot with the official faucet'
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
           npx --no-install playwright install --with-deps chromium
       - name: Run payout, timeout refund and rematch on devnet
-        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved hosted Aura devnet pilot'
+        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved Aura devnet pilot with the official faucet'
         env:
           AURA_HOSTED_PILOT: devnet-synthetic
+          AURA_PILOT_FUNDING: solana-official-quickstart
         run: node scripts/aura-hosted-run.mjs
       - name: Save public transaction evidence
         if: ${{ !cancelled() }}
