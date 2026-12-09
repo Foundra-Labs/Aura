@@ -31,7 +31,14 @@ const codec = createAuraProofMarketCodec(sdk);
 function failure(error) {
   // Do not log Playwright errors, invite URLs, browser state, or signed wire transactions.
   const type = ['AbortError', 'AssertionError', 'SolanaError', 'TimeoutError', 'TypeError'].includes(error?.name) ? error.name : 'Error';
-  return { type, ...(Number.isSafeInteger(error?.context?.__code) ? { rpcCode: error.context.__code } : {}) };
+  const rpcCode = error?.context?.__code;
+  const httpStatus = error?.context?.statusCode;
+  return {
+    type,
+    ...(Number.isSafeInteger(rpcCode) ? { rpcCode } : {}),
+    ...(rpcCode === sdk.SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR && Number.isInteger(httpStatus) &&
+      httpStatus >= 300 && httpStatus <= 599 ? { httpStatus } : {}),
+  };
 }
 
 function hostedLocation(hosted) {

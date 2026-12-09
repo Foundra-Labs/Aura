@@ -35,6 +35,9 @@ jobs:
           echo "AURA_PILOT_OUTPUT=$AURA_PILOT_OUTPUT" >> "$GITHUB_ENV"
           mkdir -p "$AURA_PILOT_OUTPUT"
           node scripts/aura-hosted-preflight.mjs | tee "$AURA_PILOT_OUTPUT/preflight.json"
+      - name: Reconcile the failed faucet response read-only
+        if: github.event.head_commit.message == 'Reconcile the Aura devnet faucet response read-only'
+        run: node scripts/aura-hosted-faucet-readback.mjs | tee "$AURA_PILOT_OUTPUT/faucet-readback.json"
       - name: Prepare Chromium for the approved live run
         if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved hosted Aura devnet pilot'
         run: |
@@ -52,6 +55,7 @@ jobs:
           name: aura-hosted-pilot-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/aura-pilot-evidence/preflight.json
+            ${{ runner.temp }}/aura-pilot-evidence/faucet-readback.json
             ${{ runner.temp }}/aura-pilot-evidence/progress.json
             ${{ runner.temp }}/aura-pilot-evidence/manifest.json
             ${{ runner.temp }}/aura-pilot-evidence/verified.json
