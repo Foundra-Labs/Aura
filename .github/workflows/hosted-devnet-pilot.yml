@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288fc4ee0bc36ff210f4bb07eb6d762d # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
@@ -34,10 +34,7 @@ jobs:
           AURA_PILOT_OUTPUT="$RUNNER_TEMP/aura-pilot-evidence"
           echo "AURA_PILOT_OUTPUT=$AURA_PILOT_OUTPUT" >> "$GITHUB_ENV"
           mkdir -p "$AURA_PILOT_OUTPUT"
-          hosted_status=$(curl --proto '=https' --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' 'https://markets.foundraaura.com/markets/')
-          echo "Hosted Aura GET $hosted_status"
-          test "$hosted_status" = 200
-          node scripts/aura-hosted-audit.mjs --deployment-only | tee "$AURA_PILOT_OUTPUT/preflight.json"
+          node scripts/aura-hosted-preflight.mjs | tee "$AURA_PILOT_OUTPUT/preflight.json"
       - name: Prepare Chromium for the approved live run
         if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved hosted Aura devnet pilot'
         run: |
