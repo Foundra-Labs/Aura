@@ -4,6 +4,7 @@ import * as sdk from '@solana/kit';
 import { AURA_PROOF_MARKET_SIZE, createAuraProofMarketCodec, verifyAuraProgram } from '../aura-proof-market-codec.mjs';
 import { marketTerms, readBlockTerms, templates } from '../pilot/aura-market-catalog.js';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from '../pilot/aura-market-deployment.js';
+import { createPacedDevnetRpc, noteDevnetRateLimit, withPacedDevnetRequest } from './aura-hosted-devnet-rpc.mjs';
 
 const origin = 'https://markets.foundraaura.com';
 const desk = origin + '/markets/';
@@ -109,9 +110,14 @@ async function sourceEvidence(rpc, record, terms) {
   return { document, verdict, evidenceSha256: hash(document), slot, count };
 }
 
-async function deliverWithoutRedirect(route) {
+async function deliverWithoutRedirect(route, pace = false) {
   try {
-    const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: 18_000 });
+    const forward = async () => {
+      const response = await route.fetch({ maxRedirects: 0, maxRetries: 0, timeout: 18_000 });
+      if (pace && response.status() === 429) noteDevnetRateLimit(response.headers()['retry-after']);
+      return response;
+    };
+    const response = pace ? await withPacedDevnetRequest(forward) : await forward();
     if (response.status() >= 300 && response.status() < 400) return route.abort();
     return route.fulfill({ response });
   } catch {
@@ -124,12 +130,12 @@ function allowRoute(route, page, pending) {
   const url = new URL(req.url());
   if (url.origin === origin && ['GET', 'HEAD'].includes(req.method())) return deliverWithoutRedirect(route);
   if (url.href !== devnet) return route.abort();
-  if (req.method() === 'OPTIONS') return deliverWithoutRedirect(route);
+  if (req.method() === 'OPTIONS') return deliverWithoutRedirect(route, true);
   if (req.method() !== 'POST') return route.abort();
   let body;
   try { body = req.postDataJSON(); } catch { return route.abort(); }
   if (body?.jsonrpc !== '2.0' || !Array.isArray(body.params)) return route.abort();
-  if (readMethods.has(body.method)) return deliverWithoutRedirect(route);
+  if (readMethods.has(body.method)) return deliverWithoutRedirect(route, true);
   if (body.method !== 'sendTransaction' || !pending?.maySend || !pending.signedWire || pending.sent ||
     body.params.length !== 2 || body.params[0] !== pending.signedWire) return route.abort();
   const config = body.params[1];
@@ -141,7 +147,7 @@ function allowRoute(route, page, pending) {
     Object.keys(config).length !== 5 || !Number.isSafeInteger(minSlot) || minSlot < 0 ||
     BigInt(minSlot) > pending.latestVerifiedSlot + 64n) return route.abort();
   pending.sent = true;
-  return deliverWithoutRedirect(route);
+  return deliverWithoutRedirect(route, true);
 }
 
 async function browserContext(browser) {
@@ -233,7 +239,7 @@ async function browserNetwork(runtime) {
   return network.finalizedSlot;
 }
 
-export async function preflightHosted({ browser, rpc = sdk.createSolanaRpc(devnet) }) {
+export async function preflightHosted({ browser, rpc = createPacedDevnetRpc() }) {
   const deployed = await deployment(rpc);
   const context = await browserContext(browser);
   try {
@@ -284,7 +290,7 @@ function compile(instruction, payer, blockhash) {
     message => sdk.appendTransactionMessageInstructions([instruction], message)));
 }
 
-export async function openHostedSession({ browser, signer, kind, policy, rpc = sdk.createSolanaRpc(devnet), onSigned, onOfferStage }) {
+export async function openHostedSession({ browser, signer, kind, policy, rpc = createPacedDevnetRpc(), onSigned, onOfferStage }) {
   const caps = budget(policy);
   const wallet = sdk.address(signer.address);
   assert.ok((kind === 'trader' && caps.traders.includes(wallet)) ||
@@ -333,6 +339,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
 
     if (expected.action === 'approve') onOfferStage?.('deployment-check');
     await deployment(rpc);
+    if (expected.action === 'approve') onOfferStage?.('recent-blockhash');
     const recent = await rpc.isBlockhashValid(message.lifetimeToken, { commitment: 'confirmed' }).send(timeout());
     assert.equal(recent.value, true, 'The transaction blockhash is no longer valid.');
     if (expected.validBefore !== undefined) {
@@ -342,6 +349,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
     const latest = await rpc.getLatestBlockhash({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
     assert.ok(latest.context.slot >= recent.context.slot, 'The blockhash expiration estimate is behind the validated RPC context.');
     const expiresAtBlockHeight = latest.value.lastValidBlockHeight;
+    if (expected.action === 'approve') onOfferStage?.('independent-fee-and-rent');
     const feeQuote = await rpc.getFeeForMessage(Buffer.from(tx.messageBytes).toString('base64'), { commitment: 'confirmed' }).send(timeout());
     assert.ok(feeQuote.value !== null, 'Devnet could not quote the exact transaction fee.');
     const fee = amount(feeQuote.value);

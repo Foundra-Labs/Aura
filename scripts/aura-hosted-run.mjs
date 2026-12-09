@@ -9,8 +9,8 @@ import { createAuraProofMarketCodec } from '../aura-proof-market-codec.mjs';
 import { PROOF_MARKET_PROGRAM } from '../pilot/aura-market-deployment.js';
 import { verifyDeployment, verifyPilot } from './aura-hosted-audit.mjs';
 import { claimFoundraFaucet, readFoundraFaucet } from './aura-hosted-foundra-faucet.mjs';
+import { createPacedDevnetRpc } from './aura-hosted-devnet-rpc.mjs';
 
-const devnet = 'https://api.devnet.solana.com';
 const hostedOrigin = 'https://markets.foundraaura.com';
 const hostedPath = '/markets/';
 const manifestFormat = 'foundra-aura/devnet-pilot-audit/v1';
@@ -21,13 +21,13 @@ const publisherBudget = 1_000_000n;
 const maxRentLamports = 2_850_000n;
 const maxFeeLamports = 20_000n;
 // Use explicit devnet deadlines with time for the full 64-slot window and two finalized reports.
-const pilotDeadlines = { acceptSlots: 225, observeSlots: 60, reportSlots: 720 };
+const pilotDeadlines = { acceptSlots: 375, observeSlots: 60, reportSlots: 720 };
 const deadline = Date.now() + 30 * 60_000;
 const roles = ['a1', 'a2', 'b1', 'b2', 'p1', 'p2', 'p3', 'relayer'];
 
 const stringify = value => JSON.stringify(value, (_, field) => typeof field === 'bigint' ? String(field) : field, 2) + '\n';
 const timeout = () => ({ abortSignal: AbortSignal.timeout(15_000) });
-const rpc = sdk.createSolanaRpc(devnet);
+const rpc = createPacedDevnetRpc();
 const codec = createAuraProofMarketCodec(sdk);
 
 function failure(error) {
@@ -365,6 +365,7 @@ async function run(directory) {
   const evidence = await createEvidence(directory);
   let browser;
   const sessions = {};
+  const offerStages = new Map();
   let step = 'preflight';
   try {
     await evidence.event('preflight-start');
@@ -384,6 +385,7 @@ async function run(directory) {
       const kind = role === 'relayer' ? 'relayer' : role.startsWith('p') ? 'publisher' : 'trader';
       const maxRoleDebitLamports = kind === 'trader' ? traderBudget : kind === 'publisher' ? publisherBudget : 3n * maxFeeLamports;
       sessions[role] = await openHostedSession({ browser, signer: wallets[role], kind, rpc, onSigned: submission.onSigned,
+        onOfferStage: stage => offerStages.set(role, stage),
         policy: { traders: [addresses.a1, addresses.a2, addresses.b1, addresses.b2], publishers: [addresses.p1, addresses.p2, addresses.p3],
           relayer: addresses.relayer, maxStakeLamports: 100_000n, maxRentLamports, maxFeeLamports, maxRoleDebitLamports } });
     }
@@ -398,6 +400,11 @@ async function run(directory) {
       runRound({ name: 'pair-b-timeout-refund', yes: 'b1', no: 'b2', yesStake: '30000', noStake: '70000', publish: false },
         sessions, wallets, submission, evidence),
     ]);
+    for (const [name, role, result] of [['pair-a-payout', 'a1', payout], ['pair-b-timeout-refund', 'b1', refund]]) {
+      if (result.status === 'rejected') {
+        await evidence.event('round-incomplete', { name, offerStage: offerStages.get(role), ...failure(result.reason) });
+      }
+    }
     assert.ok(payout.status === 'fulfilled' && refund.status === 'fulfilled', 'The initial rounds did not both complete.');
 
     step = 'rematch';

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { address, createSolanaRpc } from '@solana/kit';
+import { address } from '@solana/kit';
 import { chromium } from 'playwright';
 import { openHostedSession, preflightHosted } from './aura-hosted-browser.mjs';
+import { createPacedDevnetRpc } from './aura-hosted-devnet-rpc.mjs';
 
 const sourceRun = 48425717297;
 const distributionSlot = 531340964n;
-const rpc = createSolanaRpc('https://api.devnet.solana.com');
+const rpc = createPacedDevnetRpc();
 const pairs = [
   ['J1mD8vGcEah4kPC8DnpWkamTys3Hs4LToMQd47x4c4ir', 'VHqZq1pKobn8A9NFCCpixtzC4kPqAR231hrTD2H7AiL'],
   ['6Nj4cfuVVdZnMBm4q9mbfa27a3cuxKbNBJEHiAMmMhCc', '92ou1ecdSbEARED4UKFSBXUqfB9uRBHEvFgK6Lui57tR'],
@@ -70,7 +71,7 @@ try {
       await assert.rejects(async () => {
         try {
           await session.createOffer({ invitee: no, publishers, yesStake: '30000', noStake: '70000',
-            minimumTransactions: 1, acceptSlots: 225, observeSlots: 60, reportSlots: 720 });
+            minimumTransactions: 1, acceptSlots: 375, observeSlots: 60, reportSlots: 720 });
         } catch (error) {
           console.log(JSON.stringify({ event: 'read-only-offer-probe', sourceRun, yes, stage, reachedSigner, ...summarize(error) }));
           throw error;
