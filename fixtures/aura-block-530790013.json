@@ -1,0 +1,124 @@
+{
+  "format": "foundra-aura/devnet-rpc-fixture/v1",
+  "records": [
+    {
+      "method": "getGenesisHash",
+      "params": [],
+      "result": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+    },
+    {
+      "method": "getSlot",
+      "params": [
+        {
+          "commitment": "finalized"
+        }
+      ],
+      "result": 530932945
+    },
+    {
+      "method": "getBlocks",
+      "params": [
+        530790013,
+        530790076,
+        {
+          "commitment": "finalized",
+          "minContextSlot": 530790076
+        }
+      ],
+      "result": [
+        530790013,
+        530790014,
+        530790015,
+        530790016,
+        530790017,
+        530790018,
+        530790019,
+        530790020,
+        530790021,
+        530790022,
+        530790023,
+        530790024,
+        530790025,
+        530790026,
+        530790027,
+        530790028,
+        530790029,
+        530790030,
+        530790031,
+        530790032,
+        530790033,
+        530790034,
+        530790035,
+        530790036,
+        530790037,
+        530790038,
+        530790039,
+        530790040,
+        530790041,
+        530790042,
+        530790043,
+        530790044,
+        530790045,
+        530790046,
+        530790047,
+        530790048,
+        530790049,
+        530790050,
+        530790051,
+        530790052,
+        530790053,
+        530790054,
+        530790055,
+        530790056,
+        530790057,
+        530790058,
+        530790059,
+        530790060,
+        530790061,
+        530790062,
+        530790063,
+        530790068,
+        530790069,
+        530790070,
+        530790071,
+        530790072,
+        530790073,
+        530790074,
+        530790075,
+        530790076
+      ]
+    },
+    {
+      "method": "getBlock",
+      "params": [
+        530790013,
+        {
+          "commitment": "finalized",
+          "encoding": "json",
+          "transactionDetails": "signatures",
+          "rewards": false,
+          "maxSupportedTransactionVersion": 0
+        }
+      ],
+      "result": {
+        "parentSlot": 530790012,
+        "blockhash": "Byyq6sQiGJxuENC7jWDxigzuZnroNXSdJNC8s1CrS3EU",
+        "signatures": [
+          "2WxggTzbGbDimrECJ5dWVJuFZLu9MxS6AzykGppa912UjDXPhCFAdono44vzMNQWBTeSdaDcp1fR8MMGtfCvJfN",
+          "22QNoGjunjRG681gEdJ9kAgXe1XAqHA7ppHMjJTxNRa4DMJQ8RYN9e5rE4PW6Ym6Cm53zxouUDAyJNRUYdh2kA7e",
+          "D1J7KdGJz8FHB32mpeRsZUeE9t7ehHzrBURhXhJNsYRSnBy8U3hkYnR5BAbbT8xbqK6HGRcnApF58EEz6PwU2kK",
+          "5jQoarZS6pbejBM8WuiXFkeGPKRAmwHqtrnNzWvRXrosTAoHtCq9NS1Vgx5u4YGR1e2V73NLWMvJxoKUkXwHjneA",
+          "4zTqLEsAtjHGsEdjcHG9pqagLwPqkj8TrrkuNDxgfU2e7tAZzhsSbkzv6gqFHqUyoNNnmCunq921VU8gcz7TZPDS",
+          "44YSittkXTdqPsA5DJSevPkB5xb6rmqCK7i7CgEQPvgVGKiwXoFAxRqhrZVojbbHKQKBCFCGFo8q2PnGfycnzAve",
+          "2UckysHgeekDinmQxLGQiBq5pbfPYWo7zNG6aWUK2GvjTm44T36vSyHUCgsnWpRxY9Cohwey6utPyDxUcQsPwFtz",
+          "4boGU7Pxskn9dEa64vCPSFExbAzmKfLAWTwDyHJE4yKK7ACzcuNZSgHiQ2YLmCstY9wYFThFKzUBYWZFkgn7WrHu",
+          "2PTxTfTeReDMJKGtiPZSacXhVaJ4QLAtmSnP3FyQgWXg5k7PnU3dHAQd9dYLvh2zEroFyS3PP6Lis9EPjxW7bbfJ",
+          "8L6ztDq7sA3DJzzLmNWbBNerSLRJfcfqtrKnfAhnNTDz3WXqyQRgyBPTCGjHojytmMq9P3oYvLyaraQRPD1qEtY",
+          "4M1bXKuMrudbucR1a2CnYGY8nHuDoHBLWT1kBNaMzG1BJHJ9MFVa89mmJif39QrQU1CJekqxJtpUY5jWWUsEdRCv",
+          "22LApvPjxfypoHHotxG58QLT4LJCkDitp5ARZv5otoD6Y7MEfavBY5FEdFEy79CSxcm3z8RvYVLMbY64Pw32jqqD",
+          "sxKWSr15QKLqTYUDkQ4piKMXBXvxHWveMXY3fDks7VwTzRWu7EE1vT6zoJhv7oin8AKASujUsWDjH5FaF42EYpC"
+        ]
+      }
+    }
+  ]
+}
