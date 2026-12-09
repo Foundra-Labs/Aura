@@ -1,0 +1,58 @@
+name: Aura hosted devnet pilot
+
+on:
+  push:
+    branches: [pilot/hosted-devnet-synthetic]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aura-hosted-devnet-synthetic
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288fc4ee0bc36ff210f4bb07eb6d762d # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Test finalized transaction accounting
+        run: node --test scripts/aura-hosted-audit.test.mjs
+      - name: Check Aura and devnet before any funding
+        run: |
+          AURA_PILOT_OUTPUT="$RUNNER_TEMP/aura-pilot-evidence"
+          echo "AURA_PILOT_OUTPUT=$AURA_PILOT_OUTPUT" >> "$GITHUB_ENV"
+          mkdir -p "$AURA_PILOT_OUTPUT"
+          hosted_status=$(curl --proto '=https' --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' 'https://markets.foundraaura.com/markets/')
+          echo "Hosted Aura GET $hosted_status"
+          test "$hosted_status" = 200
+          node scripts/aura-hosted-audit.mjs --deployment-only | tee "$AURA_PILOT_OUTPUT/preflight.json"
+      - name: Prepare Chromium for the approved live run
+        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved hosted Aura devnet pilot'
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
+          npx --no-install playwright install --with-deps chromium
+      - name: Run payout, timeout refund and rematch on devnet
+        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved hosted Aura devnet pilot'
+        env:
+          AURA_HOSTED_PILOT: devnet-synthetic
+        run: node scripts/aura-hosted-run.mjs
+      - name: Save public transaction evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aura-hosted-pilot-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aura-pilot-evidence/
+          retention-days: 14
+          if-no-files-found: ignore
