@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import * as kit from '@solana/kit';
+import * as addresses from '@solana/addresses';
 import { verifyAuraProgram } from '../aura-proof-market-codec.mjs';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from '../pilot/aura-market-deployment.js';
 import { liveChallengeFeed } from '../pilot/aura-live-challenges.js';
+import { auraDevnetGenesis } from '../pilot/aura-published-feed.mjs';
 import { directHeaders, directPagePolicy } from '../pilot/direct-assets.mjs';
 
 const origin = 'https://markets.foundraaura.com';
 const rpcUrl = 'https://api.devnet.solana.com';
-const devnetGenesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const javascript = /^(?:text|application)\/javascript$/;
 const json = /^application\/json$/;
 
@@ -34,7 +34,7 @@ async function readResponse(fetchImpl, url, options, { label, limit, type }) {
 
   requireValue(response.body, `${label} returned no body.`);
   const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   const chunks = [];
   let bytes = 0;
   try {
@@ -110,18 +110,18 @@ export async function preflightHostedAura({ fetchImpl = globalThis.fetch } = {})
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
-    }, { label, limit: method === 'getAccountInfo' ? 4 * 1024 * 1024 : 16 * 1024, type: json });
+    }, { label, limit: method === 'getAccountInfo' ? 256 * 1024 : 16 * 1024, type: json });
     const payload = parseJson(text, label);
     requireValue(payload?.jsonrpc === '2.0' && payload.id === id && !Object.hasOwn(payload, 'error') &&
       Object.hasOwn(payload, 'result'), `${label} returned an unexpected RPC response.`);
     return payload.result;
   }
 
-  requireValue(await rpc('getGenesisHash', []) === devnetGenesis, 'Solana RPC genesis hash differs from Solana devnet.');
+  requireValue(await rpc('getGenesisHash', []) === auraDevnetGenesis, 'Solana RPC genesis hash differs from Solana devnet.');
   const finalizedSlot = await rpc('getSlot', [{ commitment: 'finalized' }]);
   requireValue(isSlot(finalizedSlot), 'Solana devnet returned an invalid finalized slot.');
   try {
-    await verifyAuraProgram(kit, program, async address => {
+    await verifyAuraProgram(addresses, program, async address => {
       const response = await rpc('getAccountInfo', [address, { commitment: 'finalized', encoding: 'base64', minContextSlot: finalizedSlot }]);
       requireValue(Number.isSafeInteger(response?.context?.slot) && response.context.slot >= finalizedSlot &&
         (response.value === null || (response.value?.data?.[1] === 'base64' && typeof response.value.data[0] === 'string')),

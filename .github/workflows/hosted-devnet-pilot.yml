@@ -18,7 +18,7 @@ defaults:
 jobs:
   pilot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 140
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -50,6 +50,11 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: aura-hosted-pilot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/aura-pilot-evidence/
+          path: |
+            ${{ runner.temp }}/aura-pilot-evidence/preflight.json
+            ${{ runner.temp }}/aura-pilot-evidence/progress.json
+            ${{ runner.temp }}/aura-pilot-evidence/manifest.json
+            ${{ runner.temp }}/aura-pilot-evidence/verified.json
+            ${{ runner.temp }}/aura-pilot-evidence/proof-*.json
           retention-days: 14
           if-no-files-found: ignore
