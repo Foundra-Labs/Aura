@@ -24,7 +24,8 @@ const captureFile = 'source.html';
 const timeKind = 'collector-clock-unattested';
 const vintage = 'statement-as-observed';
 const statementTitle = 'Federal Reserve issues FOMC statement';
-const publisherDate = 'December 9, 2026';
+// The pinned edition appears with an unpadded or zero-padded day.
+const publisherDate = /^December 0?9, 2026$/;
 const publisherNotice = `For release at ${fedPickRule.publisherReleaseTime}`;
 
 export function validateFedPickCaptureTime(observedAt) {
@@ -113,7 +114,7 @@ function readStatement(bytes) {
   const [, heading] = one(article.matchAll(/<h3\s+class="title"\s*>\s*([^<]*)<\/h3>/gi), 'statement heading');
   const [, date] = one(article.matchAll(/<p\s+class="article__time"\s*>\s*([^<]*)<\/p>/gi), 'statement date');
   const [, notice] = one(article.matchAll(/<p\s+class="releaseTime"\s*>([^<]*)/gi), 'statement release time');
-  if (text(heading) !== statementTitle || text(date) !== publisherDate || text(notice) !== publisherNotice) {
+  if (text(heading) !== statementTitle || !publisherDate.test(text(date)) || text(notice) !== publisherNotice) {
     throw new Error('The FOMC statement heading, release date, or release time differs from the pinned edition.');
   }
 
