@@ -40,10 +40,15 @@ jobs:
         if: github.event.head_commit.message == 'Reconcile the Aura devnet faucet response read-only'
         run: node scripts/aura-hosted-faucet-readback.mjs | tee "$AURA_PILOT_OUTPUT/faucet-readback.json"
       - name: Prepare Chromium for the approved live run
-        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding'
+        if: >-
+          github.event.head_commit.message == 'Diagnose hosted Aura offers without funding' ||
+          (github.run_attempt == '1' && github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding')
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
           npx --no-install playwright install --with-deps chromium
+      - name: Diagnose offers with no signing key or funding
+        if: github.event.head_commit.message == 'Diagnose hosted Aura offers without funding'
+        run: node scripts/aura-hosted-offer-probe.mjs | tee "$AURA_PILOT_OUTPUT/offer-probe.jsonl"
       - name: Run payout, timeout refund and rematch on devnet
         if: github.run_attempt == '1' && github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding'
         env:
@@ -58,6 +63,7 @@ jobs:
           path: |
             ${{ runner.temp }}/aura-pilot-evidence/preflight.json
             ${{ runner.temp }}/aura-pilot-evidence/faucet-readback.json
+            ${{ runner.temp }}/aura-pilot-evidence/offer-probe.jsonl
             ${{ runner.temp }}/aura-pilot-evidence/progress.json
             ${{ runner.temp }}/aura-pilot-evidence/manifest.json
             ${{ runner.temp }}/aura-pilot-evidence/verified.json

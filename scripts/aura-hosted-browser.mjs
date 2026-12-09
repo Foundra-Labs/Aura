@@ -284,7 +284,7 @@ function compile(instruction, payer, blockhash) {
     message => sdk.appendTransactionMessageInstructions([instruction], message)));
 }
 
-export async function openHostedSession({ browser, signer, kind, policy, rpc = sdk.createSolanaRpc(devnet), onSigned }) {
+export async function openHostedSession({ browser, signer, kind, policy, rpc = sdk.createSolanaRpc(devnet), onSigned, onOfferStage }) {
   const caps = budget(policy);
   const wallet = sdk.address(signer.address);
   assert.ok((kind === 'trader' && caps.traders.includes(wallet)) ||
@@ -311,6 +311,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
     const expected = pending;
     assert.ok(expected && !expected.used, 'No one-time signing intent matches this request.');
     expected.used = true;
+    if (expected.action === 'approve') onOfferStage?.('browser-binding');
 
     const tx = readWire(wire);
     const message = messageDecoder.decode(tx.messageBytes);
@@ -319,6 +320,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
     assert.ok(expected.instruction.programAddress === program &&
       bytesEqual(tx.messageBytes, compile(expected.instruction, expected.payer, message.lifetimeToken).messageBytes),
     'The transaction differs from the independently assembled Aura action.');
+    if (expected.action === 'approve') onOfferStage?.('canonical-message');
     if (expected.approval) {
       assert.equal(wire, expected.approval, 'The signed invitation message changed before funding.');
       const peerKey = await sdk.getPublicKeyFromAddress(expected.payer);
@@ -329,6 +331,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
     }
     assert.equal(tx.signatures[wallet], null, 'The selected wallet had already signed.');
 
+    if (expected.action === 'approve') onOfferStage?.('deployment-check');
     await deployment(rpc);
     const recent = await rpc.isBlockhashValid(message.lifetimeToken, { commitment: 'confirmed' }).send(timeout());
     assert.equal(recent.value, true, 'The transaction blockhash is no longer valid.');
@@ -352,6 +355,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
     assert.ok(spent + debit <= caps.limits.debit, 'This role would exceed its cumulative debit cap.');
     spent += debit;
 
+    if (expected.action === 'approve') onOfferStage?.('signer-ready');
     const [updates] = await signer.signTransactions([tx]);
     assert.ok(Object.keys(updates).length === 1 && updates[wallet] &&
       await sdk.verifySignature(publicKey, updates[wallet], tx.messageBytes), 'The ephemeral wallet did not produce exactly its own signature.');
@@ -425,6 +429,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
   return {
     async createOffer({ invitee, publishers, yesStake, noStake, minimumTransactions,
       acceptSlots = 750, observeSlots = 2250, reportSlots = 2250 }) {
+      onOfferStage?.('validate-scope');
       requireRole('trader');
       assert.ok(Number.isSafeInteger(minimumTransactions) && minimumTransactions >= 0 && minimumTransactions <= 9_999_999_999,
         'Invalid block transaction threshold.');
@@ -435,11 +440,13 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
       checkParticipants({ yesWallet: wallet, noWallet: invitee, publishers, yesStake, noStake }, caps);
       const before = await rpc.getSlot({ commitment: 'confirmed' }).send(timeout());
       const terms = marketTerms(templates[0], '', String(minimumTransactions));
+      onOfferStage?.('hosted-invite-and-quote');
       const { invite, quote } = await runtime.evaluate(async ({ chain, catalog }, input) => {
         const termsDocument = catalog.marketTerms(catalog.templates[0], '', String(input.minimumTransactions));
         const invite = await chain.makeInvite({ ...input, termsDocument });
         return { invite, quote: await chain.quote(await chain.review(invite)) };
       }, { yesWallet: wallet, noWallet: invitee, publishers, yesStake, noStake, minimumTransactions, acceptSlots, observeSlots, reportSlots });
+      onOfferStage?.('verify-invite-and-quote');
       assert.ok(invite.termsDocument === terms && invite.yesWallet === wallet && invite.noWallet === invitee &&
         amount(invite.yesStake) === yesStake && amount(invite.noStake) === noStake, 'Hosted offer changed the requested participants, stakes, or terms.');
       assert.deepEqual(invite.publishers, publishers, 'Hosted offer changed the publisher order.');
@@ -452,6 +459,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = s
       const { fee, rent } = quoteAmounts(quote, caps, market.market);
       const expected = { action: 'approve', market: market.market, instruction: codec.fund(market, rent), payer: wallet,
         debit: yesStake + rent, quotedFee: fee, rent, validBefore: market.acceptBy, maySend: false };
+      onOfferStage?.('hosted-approval');
       const link = await authorize(expected, () => invoke('approve', { invite, quote }));
       const decoded = confirmInvite(link);
       assert.deepEqual(decoded.invite, invite, 'The outgoing link changed the reviewed terms.');
