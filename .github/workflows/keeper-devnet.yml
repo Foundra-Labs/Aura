@@ -1,0 +1,44 @@
+name: Check standalone Aura keeper on devnet
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/keeper-devnet.yml'
+      - 'pilot/aura-settlement-*.mjs'
+      - 'pilot/aura-market-chain.js'
+      - 'pilot/aura-market-deployment.js'
+      - 'aura-proof-market-codec.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  finalized-refund:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm run build:aura-static
+      - name: Read an existing finalized no-quorum refund
+        env:
+          MARKET: 7xGcZmxbkKqWrwDWbo9ihb81TZcD2Ys4juLqNWGTr22h
+        run: |
+          node --use-env-proxy pilot/aura-settlement-keeper.mjs --market "$MARKET" > "$RUNNER_TEMP/keeper.json"
+          node --input-type=module - "$RUNNER_TEMP/keeper.json" <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          assert.equal(report.market, process.env.MARKET);
+          assert.equal(report.action, 'settled');
+          assert.equal(report.status, 'refunded-no-quorum');
+          assert.equal(report.reports, 0);
+          assert.ok(BigInt(report.finalizedSlot) >= BigInt(report.reportBy));
+          console.log(JSON.stringify(report));
+          JS

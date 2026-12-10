@@ -17,3 +17,16 @@ export async function runSettlementStep(chain, market, submit) {
   if (planned.action !== 'close-ready' || !submit) return planned;
   return { ...planned, action: 'submitted', signature: await submit(market) };
 }
+
+export async function quoteSettlementStep(chain, market, payer) {
+  const snapshot = await chain.exportRecord(market);
+  const plan = settlementStep(snapshot);
+  if (plan.action !== 'close-ready') return plan;
+
+  const held = snapshot.account.lamports;
+  if (!Number.isSafeInteger(held) || held < 0) throw new Error('Invalid finalized escrow balance.');
+  const retained = BigInt(held) - snapshot.record.yesStake - snapshot.record.noStake;
+  if (retained < 0n) throw new Error('Finalized escrow balance is below the recorded stakes.');
+  const costs = await chain.quoteCloseCosts(snapshot.record, payer);
+  return { ...plan, closeQuote: { ...costs, retainedAfterPayoutLamports: String(retained) } };
+}

@@ -4,6 +4,16 @@ Aura supports peer-to-peer predictions on Solana devnet. Two named wallets take 
 
 After the reporting window closes, any relayer can submit the closing transaction. Two reports must agree on both the verdict and the evidence digest. Yes or No pays both stakes to the matching wallet. A Void quorum returns both original stakes. If no two reports agree, both wallets also get their stakes back. There is no closing fee charged by the program. The separate Solana transaction fee is paid by the relayer.
 
+## Check a close without a wallet
+
+Build the desk with `npm ci` and `npm run build:aura-static`. From the same checkout, run:
+
+```sh
+npm run keeper:aura -- --market "$MARKET" --quote-fee-payer "$PAYER_PUBLIC_ADDRESS"
+```
+
+The keeper reads Solana devnet directly. For a market ready to close, the JSON shows each wallet’s expected payout, the quoted transaction fee and its payer, the public keys required to sign, the current rent-exempt minimum, and the balance expected to remain in escrow after payout. Any excess balance is included in the retained amount. Open the quote with public addresses only. The command signs and submits nothing. A quote describes the observed state. Successful receipt by both wallets requires an executed close.
+
 ## Terms both sides can review
 
 Publish the exact terms document and give each wallet the same bytes before signing. Include the question, source and observation window, snapshot or version used, which corrections count, the deadline, and what missing or disputed evidence means. For example, a Bitcoin movement market could reference an explicit wallet list and a required confirmation count fixed at funding. The author can issue a new offer with revised terms and a new market address.

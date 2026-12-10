@@ -5,7 +5,7 @@ import { FailedTransactionMetadata, LiteSVM } from 'litesvm';
 import worker from './aura-market-worker.mjs';
 import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
 import { draftFromPost, marketTerms, parseXPostId, previewBlockQuestion, readBlockTerms, templates } from './aura-market-catalog.js';
-import { runSettlementStep } from './aura-settlement-step.mjs';
+import { quoteSettlementStep, runSettlementStep } from './aura-settlement-step.mjs';
 import { wagerPricing } from './aura-moneyline.js';
 
 const builtOracle = readFileSync(new URL('../build/direct-site/oracle/index.html', import.meta.url), 'utf8');
@@ -86,7 +86,7 @@ async function request(method, params) {
     }
     case 'getAccountInfo': {
       const account = svm.getAccount(params[0]);
-      return { context, value: account.exists ? { owner: account.programAddress, executable: account.executable,
+      return { context, value: account.exists ? { owner: account.programAddress, executable: account.executable, lamports: Number(svm.getBalance(params[0])),
         data: [Buffer.from(account.data).toString('base64'), 'base64'] } : null };
     }
     case 'getMinimumBalanceForRentExemption': return Number(svm.minimumBalanceForRentExemption(BigInt(params[0])));
@@ -149,6 +149,14 @@ svm.warpToSlot(market.reportBy);
 const plan = await runSettlementStep(chain, invite.market);
 assert.equal(plan.action, 'close-ready');
 assert.deepEqual(plan.payoutLamports, { yes: '400000', no: '0' });
+const quoteStart = calls.length;
+const closePreview = await quoteSettlementStep(chain, invite.market, relayer.address);
+assert.deepEqual(closePreview.closeQuote, {
+  feePayer: relayer.address, requiredSigners: [relayer.address], networkFeeLamports: '5000',
+  rentExemptMinimumLamports: quote.rent, retainedAfterPayoutLamports: quote.rent,
+});
+assert.deepEqual(closePreview.payoutLamports, plan.payoutLamports);
+assert.ok(!calls.slice(quoteStart).includes('sendTransaction'));
 const submission = await runSettlementStep(chain, invite.market, key => chain.close(key, relayer.address, signerFor(relayer)));
 assert.equal(submission.action, 'submitted');
 assert.ok(sdk.isSignature(submission.signature));
