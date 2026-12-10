@@ -17,6 +17,7 @@ defaults:
 
 jobs:
   pilot:
+    if: github.event.head_commit.message != 'Replay the funded Aura expiry receipt read-only'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -90,3 +91,39 @@ jobs:
             ${{ runner.temp }}/aura-pilot-evidence/proof-*.json
           retention-days: 14
           if-no-files-found: ignore
+
+  funded-expiry-replay:
+    if: github.event.head_commit.message == 'Replay the funded Aura expiry receipt read-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Download and verify the exact existing evidence archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh api repos/Foundra-Labs/Aura/actions/artifacts/16361626242/zip > funded-expiry-source.zip
+          echo 'bf0fa709375e41db61a4397a7537a9ca6f587e4477b88773b5da16ff470dfd8e  funded-expiry-source.zip' | sha256sum -c -
+          unzip -q funded-expiry-source.zip -d funded-expiry-source
+      - name: Replay finalized expiry and settlement on devnet
+        run: |
+          node scripts/aura-funded-expiry-replay.mjs "$RUNNER_TEMP/funded-expiry-source" | tee "$RUNNER_TEMP/funded-expiry-replay.json"
+      - name: Preserve the source archive and replay result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aura-funded-expiry-read-only-replay
+          path: |
+            ${{ runner.temp }}/funded-expiry-source.zip
+            ${{ runner.temp }}/funded-expiry-replay.json
+          retention-days: 90
+          if-no-files-found: error
