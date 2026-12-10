@@ -29,6 +29,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Test finalized transaction accounting
         run: node --test scripts/aura-hosted-audit.test.mjs
+      - name: Test expiry and one-shot funding retry without signing
+        run: node --test scripts/aura-hosted-funding-retry.test.mjs
       - name: Check Aura and devnet before any funding
         run: |
           AURA_PILOT_OUTPUT="$RUNNER_TEMP/aura-pilot-evidence"
@@ -42,6 +44,9 @@ jobs:
       - name: Reconcile funding candidates and simulate fresh messages read-only
         if: github.event.head_commit.message == 'Reconcile Aura funding candidates without signing'
         run: node scripts/aura-hosted-funding-reconcile.mjs | tee "$AURA_PILOT_OUTPUT/funding-reconcile.json"
+      - name: Verify finalized expiry and retry against devnet without signing
+        if: github.event.head_commit.message == 'Verify Aura expiry retry without signing'
+        run: node scripts/aura-hosted-funding-retry-probe.mjs | tee "$AURA_PILOT_OUTPUT/funding-retry-proof.json"
       - name: Prepare Chromium for the approved live run
         if: >-
           github.event.head_commit.message == 'Diagnose hosted Aura offers without funding' ||
@@ -67,6 +72,7 @@ jobs:
             ${{ runner.temp }}/aura-pilot-evidence/preflight.json
             ${{ runner.temp }}/aura-pilot-evidence/faucet-readback.json
             ${{ runner.temp }}/aura-pilot-evidence/funding-reconcile.json
+            ${{ runner.temp }}/aura-pilot-evidence/funding-retry-proof.json
             ${{ runner.temp }}/aura-pilot-evidence/offer-probe.jsonl
             ${{ runner.temp }}/aura-pilot-evidence/progress.json
             ${{ runner.temp }}/aura-pilot-evidence/manifest.json

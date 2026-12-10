@@ -11,6 +11,7 @@ import { verifyDeployment, verifyPilot } from './aura-hosted-audit.mjs';
 import { claimFoundraFaucet, readFoundraFaucet } from './aura-hosted-foundra-faucet.mjs';
 import { createPacedDevnetRpc } from './aura-hosted-devnet-rpc.mjs';
 import { InviteBlockhashTooOld } from './aura-hosted-browser.mjs';
+import { waitForExpiredFunding, withExpiredFundingRetry } from './aura-hosted-funding-retry.mjs';
 
 const hostedOrigin = 'https://markets.foundraaura.com';
 const hostedPath = '/markets/';
@@ -32,11 +33,11 @@ const rpc = createPacedDevnetRpc();
 const codec = createAuraProofMarketCodec(sdk);
 
 class UnobservedExpiredTransaction extends Error {
-  constructor(signature, expiresAtBlockHeight, blockhash) {
+  constructor(signature, retireAfterBlockHeight, blockhash) {
     super('The blockhash expired without an observed transaction.');
     this.name = 'UnobservedExpiredTransaction';
     this.signature = signature;
-    this.expiresAtBlockHeight = expiresAtBlockHeight;
+    this.retireAfterBlockHeight = retireAfterBlockHeight;
     this.blockhash = blockhash;
   }
 }
@@ -109,24 +110,6 @@ async function finalized(signature, expiresAt, blockhash) {
     await delay(4_000);
   }
   throw new Error('Could not establish transaction finality. Keep the recorded signature for read-only reconciliation.');
-}
-
-async function confirmExpiredFundingDidNotLand(market, { signature, expiresAtBlockHeight, blockhash }) {
-  const anchor = await observe(() => rpc.getEpochInfo({ commitment: 'finalized' }).send(timeout()));
-  assert.ok(anchor.blockHeight > expiresAtBlockHeight, 'The original funding blockhash has not finalized past expiry.');
-  const [transaction, account, statuses, validity] = await Promise.all([
-    observe(() => rpc.getTransaction(signature, { commitment: 'finalized', encoding: 'json', maxSupportedTransactionVersion: 0 }).send(timeout())),
-    observe(() => rpc.getAccountInfo(sdk.address(market), { commitment: 'finalized', encoding: 'base64',
-      minContextSlot: anchor.absoluteSlot }).send(timeout())),
-    observe(() => rpc.getSignatureStatuses([signature], { searchTransactionHistory: true }).send(timeout())),
-    observe(() => rpc.isBlockhashValid(sdk.blockhash(blockhash), {
-      commitment: 'finalized', minContextSlot: anchor.absoluteSlot,
-    }).send(timeout())),
-  ]);
-  assert.ok(transaction === null && account.value === null && statuses.value[0] === null && statuses.context.slot >= anchor.absoluteSlot &&
-    validity.value === false,
-    'The original funding outcome is unresolved. Do not create a replacement.');
-  return anchor.absoluteSlot;
 }
 
 async function createEvidence(directory) {
@@ -277,7 +260,7 @@ function createSubmissionTracker(evidence) {
     const actorAction = key(action, market, wallet);
     assert.ok(!signed.has(actorAction), 'A hosted transaction has already been signed for this actor and market action.');
     const candidate = { signature: sdk.signature(signature), blockhash: sdk.blockhash(blockhash),
-      retireAfterBlockHeight: BigInt(retireAfterBlockHeight) };
+      expiresAtBlockHeight: BigInt(expiresAtBlockHeight), retireAfterBlockHeight: BigInt(retireAfterBlockHeight) };
     signed.set(actorAction, candidate);
     await evidence.event('hosted-signed', { action, market, wallet, signature, feeLamports, blockhash, expiresAtBlockHeight, retireAfterBlockHeight });
   }
@@ -311,7 +294,20 @@ function createSubmissionTracker(evidence) {
     return current;
   }
 
-  return { onSigned, submit, open, close };
+  function getExpiredCandidate(error, market, yesWallet, noWallet) {
+    const approval = signed.get(key('approve', market, yesWallet));
+    const funding = signed.get(key('fund', market, noWallet));
+    if (error instanceof InviteBlockhashTooOld && !funding && approval && approval.blockhash === error.blockhash) {
+      return { market, ...approval, expiresAtBlockHeight: error.expiresAtBlockHeight };
+    }
+    if (error instanceof UnobservedExpiredTransaction && funding && approval?.signature === funding.signature &&
+      approval.blockhash === funding.blockhash && error.signature === funding.signature && error.blockhash === funding.blockhash &&
+      error.retireAfterBlockHeight === funding.retireAfterBlockHeight) {
+      return { market, ...funding };
+    }
+  }
+
+  return { onSigned, submit, open, close, getExpiredCandidate };
 }
 
 async function runRound(definition, sessions, wallets, submission, evidence) {
@@ -321,26 +317,37 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
   const feePayer = wallets.relayer.address;
   const publishers = [wallets.p1.address, wallets.p2.address, wallets.p3.address];
   const { offer, opening } = await submission.open(async () => {
-    for (const attempt of [1, 2]) {
-      await evidence.event('round-start', { name, attempt, yesWallet, noWallet, yesStake, noStake, minimumTransactions, rematchOf });
-      const offer = await sessions[yes].createOffer({
-        invitee: noWallet, publishers, yesStake, noStake, minimumTransactions, ...pilotDeadlines,
-      });
-      assert.ok(!rematchOf || rematchOf !== offer.market, 'Rematch did not create a fresh market.');
-      await evidence.event('round-offer', { name, attempt, market: offer.market, terms: offer.terms, acceptBy: offer.acceptBy,
-        cutoff: offer.cutoff, reportBy: offer.reportBy, yesWallet, noWallet, yesStake, noStake, publishers,
-        fundingRentLamports: offer.rent, fundingFeeLamports: offer.fee, rematchOf });
-      try {
+    let currentOffer;
+    let retiredMarket;
+    return withExpiredFundingRetry({
+      async attempt(attempt) {
+        assert.ok(Date.now() < deadline, 'The pilot budget has elapsed.');
+        await evidence.event('round-start', { name, attempt, yesWallet, noWallet, yesStake, noStake, minimumTransactions, rematchOf });
+        const offer = await sessions[yes].createOffer({
+          invitee: noWallet, publishers, yesStake, noStake, minimumTransactions, ...pilotDeadlines,
+        });
+        currentOffer = offer;
+        assert.ok(offer.market !== rematchOf && offer.market !== retiredMarket, 'The offer must use a fresh market.');
+        await evidence.event('round-offer', { name, attempt, market: offer.market, terms: offer.terms, acceptBy: offer.acceptBy,
+          cutoff: offer.cutoff, reportBy: offer.reportBy, yesWallet, noWallet, yesStake, noStake, publishers,
+          fundingRentLamports: offer.rent, fundingFeeLamports: offer.fee, rematchOf });
         const opening = await submission.submit('fund', offer.market, noWallet, () => sessions[no].accept(offer.invite));
         return { offer, opening };
-      } catch (error) {
-        if (attempt === 2 || !(error instanceof InviteBlockhashTooOld || error instanceof UnobservedExpiredTransaction)) throw error;
-        const finalizedSlot = error instanceof UnobservedExpiredTransaction ? await confirmExpiredFundingDidNotLand(offer.market, error) : undefined;
-        await evidence.event('replace-expired-offer-once', { name, market: offer.market, finalizedSlot,
-          signature: error.signature, ...failure(error) });
-      }
-    }
-    throw new Error('The bounded offer attempts ended without a result.');
+      },
+      getExpiredCandidate: error => currentOffer && submission.getExpiredCandidate(error, currentOffer.market, yesWallet, noWallet),
+      async waitForExpiredFunding(candidate) {
+        try {
+          return await waitForExpiredFunding(rpc, candidate, { deadline: Math.min(deadline, Date.now() + 150_000) });
+        } catch (error) {
+          await evidence.event('funding-retry-pending', { name, ...candidate, ...failure(error) });
+          throw error;
+        }
+      },
+      async onReplacement(candidate, finalizedSlot) {
+        retiredMarket = candidate.market;
+        await evidence.event('replace-expired-offer-once', { name, ...candidate, finalizedSlot });
+      },
+    });
   });
   const { market, terms } = offer;
   if (opening.response) {

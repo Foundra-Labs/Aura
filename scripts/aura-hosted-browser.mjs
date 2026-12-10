@@ -25,9 +25,11 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 const bytesEqual = (left, right) => Buffer.from(left).equals(Buffer.from(right));
 
 export class InviteBlockhashTooOld extends Error {
-  constructor() {
+  constructor({ blockhash, expiresAtBlockHeight }) {
     super('The exact invitation blockhash has insufficient lifetime for submission.');
     this.name = 'InviteBlockhashTooOld';
+    this.blockhash = blockhash;
+    this.expiresAtBlockHeight = expiresAtBlockHeight;
   }
 }
 
@@ -321,6 +323,22 @@ function compile(instruction, payer, blockhash) {
     message => sdk.appendTransactionMessageInstructions([instruction], message)));
 }
 
+async function verifyFundingApproval(approval, market, instruction) {
+  const transaction = readWire(approval.transaction);
+  const message = messageDecoder.decode(transaction.messageBytes);
+  const blockhash = sdk.blockhash(message.lifetimeToken);
+  assert.equal(blockhash, approval.quote.blockhash, 'The quoted blockhash differs from the signed invitation.');
+  assert.ok(bytesEqual(transaction.messageBytes, compile(instruction, market.yesWallet, blockhash).messageBytes),
+    'The signed invitation differs from the exact funding instruction.');
+  assert.equal(transaction.signatures[market.noWallet], null, 'The No wallet has already signed this invitation.');
+  const yesKey = await sdk.getPublicKeyFromAddress(market.yesWallet);
+  assert.ok(transaction.signatures[market.yesWallet] &&
+    await sdk.verifySignature(yesKey, transaction.signatures[market.yesWallet], transaction.messageBytes),
+  'The Yes wallet approval is missing or invalid.');
+  // The signed message commits to the blockhash. The height is supplied by the quote.
+  return { blockhash, expiresAtBlockHeight: amount(approval.quote.lastValidBlockHeight) };
+}
+
 export async function openHostedSession({ browser, signer, kind, policy, rpc = createPacedDevnetRpc(), onSigned, onOfferStage, onSendStatus }) {
   const caps = budget(policy);
   const wallet = sdk.address(signer.address);
@@ -360,9 +378,6 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     if (expected.action === 'approve') onOfferStage?.('canonical-message');
     if (expected.approval) {
       assert.equal(wire, expected.approval, 'The signed invitation message changed before funding.');
-      const peerKey = await sdk.getPublicKeyFromAddress(expected.payer);
-      assert.ok(tx.signatures[expected.payer] && await sdk.verifySignature(peerKey, tx.signatures[expected.payer], tx.messageBytes),
-        'The Yes wallet approval is missing or invalid.');
     } else {
       assert.ok(Object.values(tx.signatures).every(signature => signature === null), 'Unexpected prior wallet signature.');
     }
@@ -372,9 +387,9 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     await deployment(rpc);
     if (expected.action === 'approve') onOfferStage?.('recent-blockhash');
     const recent = await rpc.isBlockhashValid(message.lifetimeToken, { commitment: 'confirmed' }).send(timeout());
-    if (expected.expiresAtBlockHeight !== undefined && !recent.value) {
-      expected.blockhashTooOld = true;
-      throw new InviteBlockhashTooOld();
+    if (expected.inviteLifetime && recent.value === false) {
+      expected.expiredInvite = new InviteBlockhashTooOld(expected.inviteLifetime);
+      throw expected.expiredInvite;
     }
     assert.equal(recent.value, true, 'The transaction blockhash is no longer valid.');
     if (expected.validBefore !== undefined) {
@@ -383,7 +398,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     }
     const latest = await rpc.getLatestBlockhash({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
     assert.ok(latest.context.slot >= recent.context.slot, 'The blockhash expiration estimate is behind the validated RPC context.');
-    const expiresAtBlockHeight = expected.expiresAtBlockHeight ?? latest.value.lastValidBlockHeight;
+    const expiresAtBlockHeight = expected.inviteLifetime?.expiresAtBlockHeight ?? latest.value.lastValidBlockHeight;
     const retireAfterBlockHeight = latest.value.lastValidBlockHeight > expiresAtBlockHeight
       ? latest.value.lastValidBlockHeight : expiresAtBlockHeight;
     if (expected.action === 'approve') onOfferStage?.('independent-fee-and-rent');
@@ -398,11 +413,11 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     }
     const debit = expected.debit + (expected.payer === wallet ? fee : 0n);
     assert.ok(spent + debit <= caps.limits.debit, 'This role would exceed its cumulative debit cap.');
-    if (expected.expiresAtBlockHeight !== undefined) {
+    if (expected.inviteLifetime) {
       const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
       if (height + 16n > expiresAtBlockHeight) {
-        expected.blockhashTooOld = true;
-        throw new InviteBlockhashTooOld();
+        expected.expiredInvite = new InviteBlockhashTooOld(expected.inviteLifetime);
+        throw expected.expiredInvite;
       }
     }
     spent += debit;
@@ -431,7 +446,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       if (expected.maySend) assert.equal(result, expected.signature, 'The hosted action returned a different transaction ID.');
       return result;
     } catch (error) {
-      if (expected.blockhashTooOld && !expected.signedWire) throw new InviteBlockhashTooOld();
+      if (expected.expiredInvite && !expected.signedWire) throw expected.expiredInvite;
       throw error;
     } finally {
       pending = undefined;
@@ -530,24 +545,25 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       const market = await marketFromInvite(invite, caps);
       assert.equal(market.noWallet, wallet, 'Only the named No wallet may accept this invite.');
       const { fee, rent } = quoteAmounts(approval.quote, caps, market.market);
+      const instruction = codec.fund(market, rent);
+      const inviteLifetime = await verifyFundingApproval(approval, market, instruction);
       const slot = await rpc.getSlot({ commitment: 'confirmed' }).send(timeout());
       assert.ok(slot < market.acceptBy && market.reportBy <= slot + 30_128n, 'The invite is outside the approved funding and deadline scope.');
-      const expiresAtBlockHeight = amount(approval.quote.lastValidBlockHeight);
       const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: slot }).send(timeout());
-      if (height + 40n > expiresAtBlockHeight) throw new InviteBlockhashTooOld();
+      if (height + 40n > inviteLifetime.expiresAtBlockHeight) throw new InviteBlockhashTooOld(inviteLifetime);
       const expected = { action: 'fund', market: market.market, payer: market.yesWallet,
-        instruction: codec.fund(market, rent), debit: market.noStake, quotedFee: fee, rent, validBefore: market.acceptBy,
-        expiresAtBlockHeight, approval: approval.transaction, maySend: true };
+        instruction, debit: market.noStake, quotedFee: fee, rent, validBefore: market.acceptBy,
+        inviteLifetime, approval: approval.transaction, maySend: true };
       try {
         await reviewInviteOnDesk(page, link, { ...market, termsDocument: invite.termsDocument });
         const signature = await authorize(expected, () => invoke('fund', { link }));
         return { market: market.market, signature, terms: invite.termsDocument };
       } catch (error) {
         if (!expected.used) {
-          const validity = await rpc.isBlockhashValid(sdk.blockhash(approval.quote.blockhash), {
+          const validity = await rpc.isBlockhashValid(inviteLifetime.blockhash, {
             commitment: 'confirmed', minContextSlot: slot,
           }).send(timeout()).catch(() => null);
-          if (validity?.value === false) throw new InviteBlockhashTooOld();
+          if (validity?.value === false) throw new InviteBlockhashTooOld(inviteLifetime);
         }
         throw error;
       }
