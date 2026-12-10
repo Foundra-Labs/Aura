@@ -123,6 +123,12 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     return id;
   }
 
+  async function closeTransaction(record, payer) {
+    requireValue(record.program === program && record.status === 'funded' && await clock() >= record.reportBy,
+      'Close is available after reporting ends.');
+    return compile(codec.close(record), payer, await recentBlockhash());
+  }
+
   async function read(market) {
     await checkProgram();
     const key = sdk.address(market);
@@ -243,8 +249,17 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     },
     async close(market, payer, sign) {
       const record = await read(market);
-      requireValue(record.status === 'funded' && await clock() >= record.reportBy, 'Close is available after reporting ends.');
-      return send(await sign(compile(codec.close(record), payer, await recentBlockhash()), payer));
+      return send(await sign(await closeTransaction(record, payer), payer));
+    },
+    async quoteCloseCosts(record, payer) {
+      const transaction = await closeTransaction(record, payer);
+      const [fee, minimumRent] = await Promise.all([feeQuote(transaction), rentQuote()]);
+      return {
+        feePayer: payer,
+        requiredSigners: Object.keys(transaction.signatures),
+        networkFeeLamports: String(fee),
+        rentExemptMinimumLamports: String(minimumRent),
+      };
     },
     async exportRecord(market, { allowMissing = false } = {}) {
       await checkProgram();

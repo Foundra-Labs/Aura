@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import * as sdk from '@solana/kit';
 import { PROOF_MARKET_PROGRAM, PROOF_MARKET_BINARY_SHA256 } from './aura-market-deployment.js';
-import { runSettlementStep } from './aura-settlement-step.mjs';
+import { quoteSettlementStep, runSettlementStep } from './aura-settlement-step.mjs';
 
 async function submitter(values, chain, request) {
   if (!values.submit) return undefined;
@@ -28,9 +28,13 @@ async function submitter(values, chain, request) {
 try {
   const { values } = parseArgs({ options: {
     market: { type: 'string' }, watch: { type: 'boolean' }, submit: { type: 'boolean' },
-    keypair: { type: 'string' }, 'max-fee-lamports': { type: 'string' },
+    'quote-fee-payer': { type: 'string' }, keypair: { type: 'string' }, 'max-fee-lamports': { type: 'string' },
   } });
   if (!values.market || !sdk.isAddress(values.market)) throw new Error('Provide one v3 devnet market address with --market.');
+  const quotePayer = values['quote-fee-payer'];
+  if (quotePayer !== undefined && (!sdk.isAddress(quotePayer) || values.submit)) {
+    throw new Error('Use --quote-fee-payer with a public devnet address in read-only mode.');
+  }
   if (!values.submit && (values.keypair || values['max-fee-lamports'])) {
     throw new Error('A relayer keypair and fee cap are used only with explicit --submit.');
   }
@@ -42,7 +46,9 @@ try {
   const chain = createMarketChain(PROOF_MARKET_PROGRAM, request, PROOF_MARKET_BINARY_SHA256);
   const submit = await submitter(values, chain, request);
   for (;;) {
-    const step = await runSettlementStep(chain, values.market, submit);
+    const step = quotePayer === undefined
+      ? await runSettlementStep(chain, values.market, submit)
+      : await quoteSettlementStep(chain, values.market, quotePayer);
     console.log(JSON.stringify(step));
     if (!values.watch || step.action !== 'wait') break;
     await delay(15_000);
