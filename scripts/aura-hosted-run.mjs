@@ -62,13 +62,13 @@ function hostedLocation(hosted) {
   return { origin: hostedOrigin, pathname: hostedPath };
 }
 
-async function observe(read, until = Date.now() + 45_000) {
+async function observe(read, until = Date.now() + 45_000, { now = Date.now, sleep = delay } = {}) {
   while (true) {
     try {
       return await read();
     } catch (error) {
-      if (Date.now() + 2_000 >= until) throw error;
-      await delay(2_000);
+      if (now() + 2_000 >= until) throw error;
+      await sleep(2_000);
     }
   }
 }
@@ -102,23 +102,21 @@ async function holdInviteForExpiryTest({ blockhash, expiresAtBlockHeight, accept
   throw new Error('The original invite did not reach its near-expiry window within the test budget.');
 }
 
-async function finalized(signature, expiresAt, blockhash) {
-  const until = Date.now() + 150_000;
+async function finalized(signature, expiresAt, blockhash, { readRpc = rpc, now = Date.now, sleep = delay } = {}) {
+  const until = now() + 150_000;
   const id = sdk.signature(signature);
-  while (Date.now() < until) {
-    const { value: [status] } = await observe(
-      () => rpc.getSignatureStatuses([id], { searchTransactionHistory: true }).send(timeout()), until,
-    );
+  const readStatus = () => readRpc.getSignatureStatuses([id], { searchTransactionHistory: true }).send(timeout());
+  const read = request => observe(request, until, { now, sleep });
+  while (now() < until) {
+    const { value: [status] } = await read(readStatus);
     if (status?.confirmationStatus === 'finalized') {
       assert.equal(status.err, null, 'The finalized transaction failed.');
       return status.slot;
     }
     if (!status && expiresAt !== undefined) {
-      const height = await observe(() => rpc.getBlockHeight({ commitment: 'finalized' }).send(timeout()), until);
+      const height = await read(() => readRpc.getBlockHeight({ commitment: 'finalized' }).send(timeout()));
       if (height > expiresAt) {
-        const { value: [lastStatus] } = await observe(
-          () => rpc.getSignatureStatuses([id], { searchTransactionHistory: true }).send(timeout()), until,
-        );
+        const { value: [lastStatus] } = await read(readStatus);
         if (lastStatus?.confirmationStatus === 'finalized') {
           assert.equal(lastStatus.err, null, 'The finalized transaction failed.');
           return lastStatus.slot;
@@ -126,7 +124,7 @@ async function finalized(signature, expiresAt, blockhash) {
         if (!lastStatus) throw new UnobservedExpiredTransaction(id, expiresAt, blockhash);
       }
     }
-    await delay(4_000);
+    await sleep(4_000);
   }
   throw new Error('Could not establish transaction finality. Keep the recorded signature for read-only reconciliation.');
 }
@@ -269,7 +267,7 @@ async function provision(wallets, evidence, expiredInviteTest) {
   await evidence.event('distribution-finalized', { signature, slot, networkFeeLamports: fee });
 }
 
-function createSubmissionTracker(evidence) {
+export function createSubmissionTracker(evidence, finality) {
   const signed = new Map();
   const key = (action, market, wallet) => [action, market, wallet].join(':');
   let openingQueue = Promise.resolve();
@@ -299,7 +297,7 @@ function createSubmissionTracker(evidence) {
     const candidate = signed.get(key(action, market, wallet));
     if (!candidate) throw resultError ?? new Error('The hosted action produced no scoped signature.');
     if (response?.signature !== undefined) assert.equal(response.signature, candidate.signature, 'Hosted response signature did not match the signed transaction.');
-    const slot = await finalized(candidate.signature, candidate.retireAfterBlockHeight, candidate.blockhash);
+    const slot = await finalized(candidate.signature, candidate.retireAfterBlockHeight, candidate.blockhash, finality);
     await evidence.event('hosted-finalized', { action, market, wallet, signature: candidate.signature, slot });
     return { response, signature: candidate.signature, slot };
   }

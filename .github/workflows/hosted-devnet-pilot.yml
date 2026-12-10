@@ -16,10 +16,10 @@ defaults:
     shell: bash
 
 jobs:
-  pilot:
+  offline-tests:
     if: github.event.head_commit.message != 'Replay the funded Aura expiry receipt read-only'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -32,6 +32,24 @@ jobs:
         run: node --test scripts/aura-hosted-audit.test.mjs
       - name: Test expiry and one-shot funding retry without signing
         run: node --test scripts/aura-hosted-funding-retry.test.mjs
+      - name: Test recovery after a lost funding acknowledgement
+        run: node --test scripts/aura-hosted-response-loss.test.mjs
+
+  pilot:
+    needs: offline-tests
+    if: >-
+      github.event.head_commit.message != 'Replay the funded Aura expiry receipt read-only' &&
+      github.event.head_commit.message != 'Test Aura funding acknowledgement loss offline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
       - name: Check Aura and devnet before any funding
         run: |
           AURA_PILOT_OUTPUT="$RUNNER_TEMP/aura-pilot-evidence"
