@@ -156,7 +156,7 @@ async function createEvidence(directory) {
     return save('manifest.json', manifest);
   }
 
-  return { event, save, addMarket, manifest };
+  return { event, save, addMarket, manifest, progress };
 }
 
 async function assertFreshWallet(wallet) {
@@ -181,7 +181,7 @@ async function verifyCredit({ signature, slot, sender, recipient, amount }) {
   const keys = credit.transaction.message.accountKeys;
   const recipientIndex = keys.indexOf(recipient);
   assert.ok(credit.slot === slot && credit.transaction.signatures[0] === signature && credit.meta?.err === null &&
-    keys[0] === sender && recipientIndex > 0 &&
+    (sender === undefined || keys[0] === sender) && recipientIndex > 0 &&
     credit.meta.preBalances[recipientIndex] === 0n && credit.meta.postBalances[recipientIndex] === amount &&
     credit.meta.preBalances[0] - credit.meta.postBalances[0] === amount + credit.meta.fee,
     'The finalized devnet transaction does not match the expected sender, credit, and fee.');
@@ -218,11 +218,9 @@ async function transfer(source, destinations, label, evidence) {
   return { signature, fee, slot: await finalized(signature, lifetime.lastValidBlockHeight) };
 }
 
-async function provision(wallets, evidence, expiredInviteTest) {
+async function provision(wallets, evidence, { expiredInviteTest, acknowledgementTest }) {
   const roles = Object.keys(wallets);
   const relayer = wallets.relayer;
-  const donor = await sdk.generateKeyPairSigner();
-  assert.ok(roles.every(role => wallets[role].address !== donor.address));
   const [rent, walletFloor] = await Promise.all([BigInt(AURA_PROOF_MARKET_SIZE), 0n].map(size => observe(
     () => rpc.getMinimumBalanceForRentExemption(size, { commitment: 'finalized' }).send(timeout()),
   )));
@@ -230,7 +228,7 @@ async function provision(wallets, evidence, expiredInviteTest) {
     'The quoted rent exceeds the pilot budget.');
   if (expiredInviteTest) assert.ok(2n * (rent + 30_000n + maxFeeLamports) <= traderBudget,
     'The Yes wallet budget cannot cover both approval reservations at the quoted rent.');
-  const destinations = roles.filter(role => role !== 'relayer').map(role => ({
+  const destinations = roles.filter(role => role !== 'relayer' && !(acknowledgementTest && role.startsWith('p'))).map(role => ({
     wallet: wallets[role].address,
     amount: role.startsWith('p') ? publisherBudget : traderBudget,
   }));
@@ -238,28 +236,41 @@ async function provision(wallets, evidence, expiredInviteTest) {
   assert.ok(publisherBudget >= walletFloor + 2n * maxFeeLamports && total + walletFloor + 4n * maxFeeLamports <= pilotLamports &&
     pilotLamports + walletFloor + maxFeeLamports <= faucetLamports, 'The funding cap does not cover rent-exempt wallets and fees.');
 
-  const treasury = await readFoundraFaucet(evidence);
-  const { value: treasuryBalance } = await observe(() => rpc.getBalance(treasury, { commitment: 'finalized' }).send(timeout()));
-  assert.ok(treasuryBalance >= faucetLamports + maxFeeLamports, 'The verified devnet treasury does not cover the advertised grant.');
-  await Promise.all([assertFreshWallet(donor.address), assertFreshWallet(relayer.address)]);
-  await evidence.event('pilot-funding-wait', { relayer: relayer.address, donor: donor.address, treasury,
-    amountLamports: pilotLamports, quotedRentLamports: rent, walletRentExemptionLamports: walletFloor });
+  await assertFreshWallet(relayer.address);
+  if (acknowledgementTest) {
+    await evidence.event('official-devnet-airdrop-requested', { recipient: relayer.address, amountLamports: pilotLamports });
+    const signature = await rpc.requestAirdrop(relayer.address, pilotLamports, { commitment: 'confirmed' }).send(timeout());
+    await evidence.event('official-devnet-airdrop-signature', { signature, recipient: relayer.address });
+    const slot = await finalized(signature);
+    const fee = await verifyCredit({ signature, slot, recipient: relayer.address, amount: pilotLamports });
+    await evidence.event('pilot-credit-finalized', { signature, slot, recipient: relayer.address,
+      amountLamports: pilotLamports, networkFeeLamports: fee });
+  } else {
+    const donor = await sdk.generateKeyPairSigner();
+    assert.ok(roles.every(role => wallets[role].address !== donor.address));
+    const treasury = await readFoundraFaucet(evidence);
+    const { value: treasuryBalance } = await observe(() => rpc.getBalance(treasury, { commitment: 'finalized' }).send(timeout()));
+    assert.ok(treasuryBalance >= faucetLamports + maxFeeLamports, 'The verified devnet treasury does not cover the advertised grant.');
+    await assertFreshWallet(donor.address);
+    await evidence.event('pilot-funding-wait', { relayer: relayer.address, donor: donor.address, treasury,
+      amountLamports: pilotLamports, quotedRentLamports: rent, walletRentExemptionLamports: walletFloor });
 
-  const faucetSignature = await claimFoundraFaucet(evidence, donor.address);
-  await evidence.event('faucet-signature', { signature: faucetSignature, recipient: donor.address });
-  const faucetSlot = await finalized(faucetSignature);
-  const faucetFee = await verifyCredit({ signature: faucetSignature, slot: faucetSlot, sender: treasury,
-    recipient: donor.address, amount: faucetLamports });
-  await evidence.event('faucet-finalized', { signature: faucetSignature, slot: faucetSlot, sender: treasury,
-    recipient: donor.address, amountLamports: faucetLamports, networkFeeLamports: faucetFee });
+    const faucetSignature = await claimFoundraFaucet(evidence, donor.address);
+    await evidence.event('faucet-signature', { signature: faucetSignature, recipient: donor.address });
+    const faucetSlot = await finalized(faucetSignature);
+    const faucetFee = await verifyCredit({ signature: faucetSignature, slot: faucetSlot, sender: treasury,
+      recipient: donor.address, amount: faucetLamports });
+    await evidence.event('faucet-finalized', { signature: faucetSignature, slot: faucetSlot, sender: treasury,
+      recipient: donor.address, amountLamports: faucetLamports, networkFeeLamports: faucetFee });
 
-  const credit = await transfer(donor, [{ wallet: relayer.address, amount: pilotLamports }], 'pilot-credit', evidence);
-  assert.equal(await verifyCredit({ ...credit, sender: donor.address, recipient: relayer.address, amount: pilotLamports }), credit.fee);
-  await evidence.event('pilot-credit-finalized', { signature: credit.signature, slot: credit.slot, sender: donor.address,
-    recipient: relayer.address, amountLamports: pilotLamports, networkFeeLamports: credit.fee });
+    const credit = await transfer(donor, [{ wallet: relayer.address, amount: pilotLamports }], 'pilot-credit', evidence);
+    assert.equal(await verifyCredit({ ...credit, sender: donor.address, recipient: relayer.address, amount: pilotLamports }), credit.fee);
+    await evidence.event('pilot-credit-finalized', { signature: credit.signature, slot: credit.slot, sender: donor.address,
+      recipient: relayer.address, amountLamports: pilotLamports, networkFeeLamports: credit.fee });
+  }
 
   const { signature, fee, slot } = await transfer(relayer, destinations, 'distribution', evidence);
-  const balances = await observe(() => rpc.getMultipleAccounts(roles.map(role => wallets[role].address), {
+  const balances = await observe(() => rpc.getMultipleAccounts([...destinations.map(({ wallet }) => wallet), relayer.address], {
     commitment: 'finalized', encoding: 'base64', minContextSlot: slot,
   }).send(timeout()));
   for (const [index, destination] of destinations.entries()) assert.equal(balances.value[index]?.lamports, destination.amount);
@@ -331,7 +342,8 @@ export function createSubmissionTracker(evidence, finality) {
 }
 
 async function runRound(definition, sessions, wallets, submission, evidence) {
-  const { name, yes, no, yesStake, noStake, publish, rematchOf, minimumTransactions = 1, expireOriginalInvite = false } = definition;
+  const { name, yes, no, yesStake, noStake, publish, rematchOf, minimumTransactions = 1,
+    expireOriginalInvite = false, dropFundingAcknowledgement = false } = definition;
   const yesWallet = wallets[yes].address;
   const noWallet = wallets[no].address;
   const feePayer = wallets.relayer.address;
@@ -345,10 +357,12 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
     let finalizedBefore;
     return withExpiredFundingRetry({
       async attempt(attempt) {
+        if (dropFundingAcknowledgement) assert.equal(attempt, 1, 'The acknowledgement test permits one offer.');
         assert.ok(Date.now() < deadline, 'The pilot budget has elapsed.');
         await evidence.event('round-start', { name, attempt, yesWallet, noWallet, yesStake, noStake, minimumTransactions, rematchOf });
         const offer = await sessions[yes].createOffer({
           invitee: noWallet, publishers, yesStake, noStake, minimumTransactions, ...pilotDeadlines,
+          ...(dropFundingAcknowledgement ? { reportSlots: 120 } : {}),
         });
         currentOffer = offer;
         assert.ok(offer.market !== rematchOf && offer.market !== retiredMarket, 'The offer must use a fresh market.');
@@ -364,11 +378,12 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
             expiresAtBlockHeight: offer.expiresAtBlockHeight, confirmedHeight: nearExpiry.blockHeight,
             confirmedSlot: nearExpiry.absoluteSlot });
         }
-        const opening = await submission.submit('fund', offer.market, noWallet, () => sessions[no].accept(offer.invite, { requireExpiryDecline }));
+        const opening = await submission.submit('fund', offer.market, noWallet,
+          () => sessions[no].accept(offer.invite, { requireExpiryDecline, dropFundingAcknowledgement }));
         return { offer, opening };
       },
       getExpiredCandidate(error) {
-        if (!currentOffer) return;
+        if (!currentOffer || dropFundingAcknowledgement) return;
         if (expireOriginalInvite) {
           if (!(error instanceof InviteBlockhashTooOld) || error.blockhash !== currentOffer.blockhash ||
             error.expiresAtBlockHeight !== currentOffer.expiresAtBlockHeight || !nearExpiry ||
@@ -482,13 +497,53 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
   return entry;
 }
 
-async function run(directory, expiredInviteTest) {
+function verifyFundingAcknowledgementLoss(progress, verified) {
+  const events = progress.events;
+  const select = (step, action) => events.filter(event => event.step === step && (action === undefined || event.action === action));
+  assert.equal(select('round-start').length, 1);
+  assert.equal(select('round-offer').length, 1);
+  assert.equal(select('replace-expired-offer-once').length, 0);
+  assert.equal(verified.markets.length, 1);
+  const [market] = verified.markets;
+  const [offer] = select('round-offer');
+  const [signed] = select('hosted-signed', 'fund');
+  const [responseLost] = select('hosted-response-unknown', 'fund');
+  const [finalizedFunding] = select('hosted-finalized', 'fund');
+  for (const step of ['hosted-signed', 'hosted-response-unknown', 'hosted-finalized']) assert.equal(select(step, 'fund').length, 1);
+  assert.equal(offer.attempt, 1);
+  for (const event of [offer, signed, responseLost, finalizedFunding]) assert.equal(event.market, market.market);
+  assert.equal(responseLost.wallet, signed.wallet);
+  assert.equal(signed.wallet, market.wallets.no);
+  assert.equal(signed.signature, market.opening.signature);
+  assert.equal(finalizedFunding.signature, market.opening.signature);
+  assert.equal(finalizedFunding.slot, market.opening.slot);
+
+  const route = select('hosted-send-result', 'fund');
+  assert.deepEqual(route.map(event => event.status), ['forwarding', 'rpc-response', 'acknowledgement-dropped']);
+  assert.ok(route.every(event => event.market === market.market && event.signature === market.opening.signature));
+  assert.equal(route[1].httpStatus, 200);
+  assert.equal(route[1].returnedExpectedSignature, true);
+  assert.ok(events.indexOf(route[1]) < events.indexOf(responseLost) && events.indexOf(responseLost) < events.indexOf(finalizedFunding));
+
+  assert.equal(market.status, 'refunded-no-quorum');
+  assert.deepEqual([market.accountingLamports.paidYes, market.accountingLamports.paidNo, market.accountingLamports.platformFee],
+    [market.stakes.yes, market.stakes.no, 0n]);
+  return { status: 'verified', market: market.market, upstreamFundingRequests: 1,
+    replacementOffers: 0, originalSignature: market.opening.signature, finalizedOpeningSlot: market.opening.slot,
+    closingSignature: market.closing.signature, finalizedClosingSlot: market.closing.slot,
+    networkFeeLamports: market.opening.networkFeeLamports + market.closing.networkFeeLamports,
+    ...market.accountingLamports };
+}
+
+async function run(directory, mode) {
+  const expiredInviteTest = mode === 'devnet-expired-invite';
+  const acknowledgementTest = mode === 'devnet-lost-funding-ack';
   assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Use the approved one-off GitHub Actions workflow.');
-  assert.equal(process.env.AURA_HOSTED_PILOT, expiredInviteTest ? 'devnet-expired-invite' : 'devnet-synthetic',
-    'The selected pilot requires its explicit devnet opt-in.');
-  assert.equal(process.env.AURA_PILOT_FUNDING, 'foundra-devnet-faucet', 'Explicit opt-in for the Foundra devnet faucet is required.');
+  assert.equal(process.env.AURA_HOSTED_PILOT, mode, 'The selected pilot requires its explicit devnet opt-in.');
+  assert.equal(process.env.AURA_PILOT_FUNDING, acknowledgementTest ? 'solana-devnet-airdrop' : 'foundra-devnet-faucet',
+    'Explicit opt-in for the selected devnet funding source is required.');
   const evidence = await createEvidence(directory);
-  const pilotRoles = expiredInviteTest ? roles.filter(role => role !== 'b1' && role !== 'b2') : roles;
+  const pilotRoles = expiredInviteTest || acknowledgementTest ? roles.filter(role => role !== 'b1' && role !== 'b2') : roles;
   let browser;
   const sessions = {};
   const offerStages = new Map();
@@ -508,7 +563,7 @@ async function run(directory, expiredInviteTest) {
     const traders = pilotRoles.filter(role => /^[ab][12]$/u.test(role)).map(role => addresses[role]);
     const submission = createSubmissionTracker(evidence);
     await evidence.event('ephemeral-wallets-created', { addresses });
-    for (const role of pilotRoles.filter(role => role !== 'p3')) {
+    for (const role of pilotRoles.filter(role => role !== 'p3' && !(acknowledgementTest && role.startsWith('p')))) {
       const kind = role === 'relayer' ? 'relayer' : role.startsWith('p') ? 'publisher' : 'trader';
       const maxRoleDebitLamports = kind === 'trader' ? traderBudget : kind === 'publisher' ? publisherBudget : 3n * maxFeeLamports;
       sessions[role] = await openHostedSession({ browser, signer: wallets[role], kind, rpc, onSigned: submission.onSigned,
@@ -519,11 +574,15 @@ async function run(directory, expiredInviteTest) {
     }
 
     step = 'devnet-wallet-funding';
-    await provision(wallets, evidence, expiredInviteTest);
+    await provision(wallets, evidence, { expiredInviteTest, acknowledgementTest });
     if (expiredInviteTest) {
       step = 'expired-invite-replacement';
       await runRound({ name: 'expired-invite-replacement', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: true,
         expireOriginalInvite: true }, sessions, wallets, submission, evidence);
+    } else if (acknowledgementTest) {
+      step = 'funding-acknowledgement-loss';
+      await runRound({ name: 'funding-acknowledgement-loss', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: false,
+        dropFundingAcknowledgement: true }, sessions, wallets, submission, evidence);
     } else {
       step = 'initial-rounds';
       // Fund each pair in sequence to preserve the invite's blockhash, then settle concurrently.
@@ -548,6 +607,12 @@ async function run(directory, expiredInviteTest) {
     const verified = await verifyPilot(rpc, evidence.manifest);
     if (expiredInviteTest) assert.equal(verified.markets.length, 1, 'This pilot must settle exactly one replacement.');
     await evidence.save('verified.json', { status: 'verified', ...verified });
+    if (acknowledgementTest) {
+      step = 'funding-acknowledgement-proof';
+      const proof = verifyFundingAcknowledgementLoss(evidence.progress, verified);
+      await evidence.save('acknowledgement-loss.json', proof);
+      await evidence.event('acknowledgement-loss-verified', proof);
+    }
     await evidence.event('pilot-verified', { markets: evidence.manifest.markets.map(entry => entry.market) });
   } catch (error) {
     await evidence.event('pilot-incomplete', { failedStep: step, ...failure(error) });
@@ -561,12 +626,14 @@ async function run(directory, expiredInviteTest) {
 if (import.meta.main) {
   const [argument, ...extra] = process.argv.slice(2);
   const directory = resolve(process.env.AURA_PILOT_OUTPUT ?? 'aura-pilot-evidence');
-  assert.equal(extra.length, 0, 'Expected no arguments, --expired-invite, or --verify-existing.');
+  assert.equal(extra.length, 0, 'Expected at most one pilot mode.');
   if (argument === '--verify-existing') {
     const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'));
     console.log(stringify(await verifyPilot(rpc, manifest)));
   } else {
-    assert.ok(argument === undefined || argument === '--expired-invite', 'Expected no arguments or --expired-invite.');
-    await run(directory, argument === '--expired-invite');
+    const mode = argument === undefined ? 'devnet-synthetic' :
+      { '--expired-invite': 'devnet-expired-invite', '--lost-funding-ack': 'devnet-lost-funding-ack' }[argument];
+    assert.ok(mode, 'Expected no arguments, --expired-invite, or --lost-funding-ack.');
+    await run(directory, mode);
   }
 }

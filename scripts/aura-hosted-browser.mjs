@@ -128,7 +128,7 @@ async function deliverWithoutRedirect(route, pace = false, receive) {
       return response;
     };
     const response = pace ? await withPacedDevnetRequest(forward) : await forward();
-    await receive?.(response);
+    if (await receive?.(response)) return;
     if (response.status() >= 300 && response.status() < 400) return route.abort();
     return route.fulfill({ response });
   } catch {
@@ -178,9 +178,15 @@ export async function allowRoute(route, page, pending, onSendStatus) {
         details.instructionIndex = instruction[0];
         if (Number.isSafeInteger(instruction[1]?.Custom)) details.customInstructionError = instruction[1].Custom;
       }
-      details.returnedExpectedSignature = payload?.result === pending.signature;
+      details.returnedExpectedSignature = payload?.jsonrpc === '2.0' && payload.id === body.id &&
+        !Object.hasOwn(payload, 'error') && payload.result === pending.signature;
     }
     await report(details);
+    if (pending.action === 'fund' && pending.dropFundingAcknowledgement && details.returnedExpectedSignature) {
+      await route.abort('connectionreset');
+      await report({ status: 'acknowledgement-dropped' });
+      return true;
+    }
   });
 }
 
@@ -546,9 +552,10 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
         reportBy: invite.reportBy, fee: quote.fee, rent: quote.rent, ...lifetime };
     },
 
-    async accept(link, { requireExpiryDecline = false } = {}) {
+    async accept(link, { requireExpiryDecline = false, dropFundingAcknowledgement = false } = {}) {
       requireRole('trader');
-      assert.equal(typeof requireExpiryDecline, 'boolean', 'The expiry-only control must be a boolean.');
+      assert.ok(typeof requireExpiryDecline === 'boolean' && typeof dropFundingAcknowledgement === 'boolean' &&
+        !(requireExpiryDecline && dropFundingAcknowledgement), 'Select at most one funding test control.');
       const { invite, approval } = confirmInvite(link);
       const market = await marketFromInvite(invite, caps);
       assert.equal(market.noWallet, wallet, 'Only the named No wallet may accept this invite.');
@@ -562,7 +569,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       assert.ok(!requireExpiryDecline, 'The expiry-only exercise did not reach the funding safety buffer.');
       const expected = { action: 'fund', market: market.market, payer: market.yesWallet,
         instruction, debit: market.noStake, quotedFee: fee, rent, validBefore: market.acceptBy,
-        inviteLifetime, approval: approval.transaction, maySend: true };
+        inviteLifetime, approval: approval.transaction, maySend: true, dropFundingAcknowledgement };
       try {
         await reviewInviteOnDesk(page, link, { ...market, termsDocument: invite.termsDocument });
         const signature = await authorize(expected, () => invoke('fund', { link }));

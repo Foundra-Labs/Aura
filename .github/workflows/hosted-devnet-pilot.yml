@@ -79,6 +79,8 @@ jobs:
         if: >-
           github.event.head_commit.message == 'Diagnose hosted Aura offers without funding' ||
           (github.run_attempt == '1' && (github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding' ||
+          (github.event.before == '5cb0da2f58295cf78d91b4546046b1b822089c2079452078115b61cc1599f793' &&
+          github.event.head_commit.message == 'Run one hosted Aura funding acknowledgement test on devnet') ||
           github.event.head_commit.message == 'Run authorized funded Aura expiry retry'))
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
@@ -98,6 +100,16 @@ jobs:
           AURA_HOSTED_PILOT: devnet-expired-invite
           AURA_PILOT_FUNDING: foundra-devnet-faucet
         run: node scripts/aura-hosted-run.mjs --expired-invite
+      - name: Drop one accepted funding acknowledgement and verify a fee-free refund
+        if: >-
+          github.run_attempt == '1' && github.event.before == '5cb0da2f58295cf78d91b4546046b1b822089c2079452078115b61cc1599f793' &&
+          github.event.head_commit.message == 'Run one hosted Aura funding acknowledgement test on devnet'
+        env:
+          AURA_HOSTED_PILOT: devnet-lost-funding-ack
+          AURA_PILOT_FUNDING: solana-devnet-airdrop
+        run: |
+          node --test --test-timeout=30000 scripts/aura-hosted-browser-ack.test.mjs
+          node scripts/aura-hosted-run.mjs --lost-funding-ack
       - name: Save public transaction evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -111,6 +123,7 @@ jobs:
             ${{ runner.temp }}/aura-pilot-evidence/offer-probe.jsonl
             ${{ runner.temp }}/aura-pilot-evidence/progress.json
             ${{ runner.temp }}/aura-pilot-evidence/manifest.json
+            ${{ runner.temp }}/aura-pilot-evidence/acknowledgement-loss.json
             ${{ runner.temp }}/aura-pilot-evidence/verified.json
             ${{ runner.temp }}/aura-pilot-evidence/proof-*.json
           retention-days: 14

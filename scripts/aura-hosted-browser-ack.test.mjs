@@ -43,7 +43,8 @@ test('Chromium loses the funding acknowledgement after one upstream acceptance a
   const sendEvents = [];
   const flow = [];
   const accepted = new Set();
-  const pending = { action: 'fund', market: original.market, signature: original.signature, signedWire: wire, maySend: true };
+  const pending = { action: 'fund', market: original.market, signature: original.signature, signedWire: wire,
+    maySend: true, dropFundingAcknowledgement: true };
 
   await context.route('**/*', async route => {
     const req = route.request();
@@ -68,7 +69,13 @@ test('Chromium loses the funding acknowledgement after one upstream acceptance a
     browserRequests.push(body);
     return allowRoute({
       request: () => req,
-      abort: () => route.abort(),
+      async abort(reason) {
+        if (reason === 'connectionreset') {
+          assert.equal(sendEvents.at(-1)?.returnedExpectedSignature, true);
+          flow.push('browser acknowledgement dropped');
+        }
+        await route.abort(reason);
+      },
       async fetch(options) {
         assert.deepEqual(options, { maxRedirects: 0, maxRetries: 0, timeout: 18_000 });
         assert.deepEqual(body, { jsonrpc: '2.0', id: body.id, method: 'sendTransaction', params });
@@ -77,11 +84,7 @@ test('Chromium loses the funding acknowledgement after one upstream acceptance a
         flow.push('upstream accepted');
         return { status: () => 200, json: async () => ({ jsonrpc: '2.0', id: body.id, result: original.signature }) };
       },
-      async fulfill() {
-        assert.equal(sendEvents.at(-1)?.returnedExpectedSignature, true);
-        flow.push('browser acknowledgement dropped');
-        await route.abort('connectionreset');
-      },
+      fulfill: () => assert.fail('The accepted funding acknowledgement reached browser delivery.'),
     }, page, pending, event => sendEvents.push(event));
   });
 
@@ -138,6 +141,7 @@ test('Chromium loses the funding acknowledgement after one upstream acceptance a
   assert.deepEqual(sendEvents, [
     { action: 'fund', market: original.market, signature: original.signature, status: 'forwarding' },
     { action: 'fund', market: original.market, signature: original.signature, status: 'rpc-response', httpStatus: 200, returnedExpectedSignature: true },
+    { action: 'fund', market: original.market, signature: original.signature, status: 'acknowledgement-dropped' },
   ]);
   assert.deepEqual(journal.map(({ step }) => step), ['hosted-signed', 'hosted-signed', 'hosted-response-unknown', 'hosted-finalized']);
   assert.equal(browserRequests.length, 1);
