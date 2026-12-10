@@ -34,6 +34,12 @@ jobs:
         run: node --test scripts/aura-hosted-funding-retry.test.mjs
       - name: Test recovery after a lost funding acknowledgement
         run: node --test scripts/aura-hosted-response-loss.test.mjs
+      - name: Test a dropped funding acknowledgement in offline Chromium
+        if: github.event.head_commit.message == 'Test Aura funding acknowledgement loss offline'
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
+          npx --no-install playwright install --with-deps chromium
+          node --test --test-timeout=30000 scripts/aura-hosted-browser-ack.test.mjs
 
   pilot:
     needs: offline-tests

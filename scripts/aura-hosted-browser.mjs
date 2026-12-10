@@ -136,7 +136,7 @@ async function deliverWithoutRedirect(route, pace = false, receive) {
   }
 }
 
-async function allowRoute(route, page, pending, onSendStatus) {
+export async function allowRoute(route, page, pending, onSendStatus) {
   const req = route.request();
   const url = new URL(req.url());
   if (url.origin === origin && ['GET', 'HEAD'].includes(req.method())) return deliverWithoutRedirect(route);
