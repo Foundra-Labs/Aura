@@ -50,7 +50,8 @@ jobs:
       - name: Prepare Chromium for the approved live run
         if: >-
           github.event.head_commit.message == 'Diagnose hosted Aura offers without funding' ||
-          (github.run_attempt == '1' && github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding')
+          (github.run_attempt == '1' && (github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding' ||
+          github.event.head_commit.message == 'Run authorized funded Aura expiry retry'))
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
           npx --no-install playwright install --with-deps chromium
@@ -63,6 +64,12 @@ jobs:
           AURA_HOSTED_PILOT: devnet-synthetic
           AURA_PILOT_FUNDING: foundra-devnet-faucet
         run: node scripts/aura-hosted-run.mjs
+      - name: Run one funded expired-invite replacement on devnet
+        if: github.run_attempt == '1' && github.event.head_commit.message == 'Run authorized funded Aura expiry retry'
+        env:
+          AURA_HOSTED_PILOT: devnet-expired-invite
+          AURA_PILOT_FUNDING: foundra-devnet-faucet
+        run: node scripts/aura-hosted-run.mjs --expired-invite
       - name: Save public transaction evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

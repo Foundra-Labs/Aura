@@ -83,6 +83,25 @@ async function waitForSlot(target, commitment, before) {
   throw new Error('The finalized slot did not reach the target within the pilot budget.');
 }
 
+async function holdInviteForExpiryTest({ blockhash, expiresAtBlockHeight, acceptBy }) {
+  const until = Math.min(deadline, Date.now() + 90_000);
+  while (Date.now() < until) {
+    const confirmed = await observe(() => rpc.getEpochInfo({ commitment: 'confirmed' }).send(timeout()), until);
+    if (confirmed.blockHeight + 30n >= expiresAtBlockHeight) {
+      assert.ok(confirmed.blockHeight < expiresAtBlockHeight && confirmed.absoluteSlot < BigInt(acceptBy),
+        'The original invite passed its acceptance window before the test could exercise the expiry guard.');
+      const validity = await rpc.isBlockhashValid(blockhash, {
+        commitment: 'confirmed', minContextSlot: confirmed.absoluteSlot,
+      }).send(timeout());
+      assert.ok(validity.value === true && validity.context.slot >= confirmed.absoluteSlot,
+        'The original invite blockhash could not be confirmed as still valid.');
+      return confirmed;
+    }
+    await delay(1_000);
+  }
+  throw new Error('The original invite did not reach its near-expiry window within the test budget.');
+}
+
 async function finalized(signature, expiresAt, blockhash) {
   const until = Date.now() + 150_000;
   const id = sdk.signature(signature);
@@ -201,7 +220,8 @@ async function transfer(source, destinations, label, evidence) {
   return { signature, fee, slot: await finalized(signature, lifetime.lastValidBlockHeight) };
 }
 
-async function provision(wallets, evidence) {
+async function provision(wallets, evidence, expiredInviteTest) {
+  const roles = Object.keys(wallets);
   const relayer = wallets.relayer;
   const donor = await sdk.generateKeyPairSigner();
   assert.ok(roles.every(role => wallets[role].address !== donor.address));
@@ -210,6 +230,8 @@ async function provision(wallets, evidence) {
   )));
   assert.ok(rent <= maxRentLamports && traderBudget >= walletFloor + rent + 200_000n + maxFeeLamports,
     'The quoted rent exceeds the pilot budget.');
+  if (expiredInviteTest) assert.ok(2n * (rent + 30_000n + maxFeeLamports) <= traderBudget,
+    'The Yes wallet budget cannot cover both approval reservations at the quoted rent.');
   const destinations = roles.filter(role => role !== 'relayer').map(role => ({
     wallet: wallets[role].address,
     amount: role.startsWith('p') ? publisherBudget : traderBudget,
@@ -311,14 +333,18 @@ function createSubmissionTracker(evidence) {
 }
 
 async function runRound(definition, sessions, wallets, submission, evidence) {
-  const { name, yes, no, yesStake, noStake, publish, rematchOf, minimumTransactions = 1 } = definition;
+  const { name, yes, no, yesStake, noStake, publish, rematchOf, minimumTransactions = 1, expireOriginalInvite = false } = definition;
   const yesWallet = wallets[yes].address;
   const noWallet = wallets[no].address;
   const feePayer = wallets.relayer.address;
   const publishers = [wallets.p1.address, wallets.p2.address, wallets.p3.address];
+  let retirement;
   const { offer, opening } = await submission.open(async () => {
     let currentOffer;
     let retiredMarket;
+    let nearExpiry;
+    let expiryRefusalHeight;
+    let finalizedBefore;
     return withExpiredFundingRetry({
       async attempt(attempt) {
         assert.ok(Date.now() < deadline, 'The pilot budget has elapsed.');
@@ -328,15 +354,41 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
         });
         currentOffer = offer;
         assert.ok(offer.market !== rematchOf && offer.market !== retiredMarket, 'The offer must use a fresh market.');
+        if (retirement) assert.notEqual(offer.blockhash, retirement.candidate.blockhash, 'The replacement must use a fresh blockhash.');
         await evidence.event('round-offer', { name, attempt, market: offer.market, terms: offer.terms, acceptBy: offer.acceptBy,
           cutoff: offer.cutoff, reportBy: offer.reportBy, yesWallet, noWallet, yesStake, noStake, publishers,
-          fundingRentLamports: offer.rent, fundingFeeLamports: offer.fee, rematchOf });
-        const opening = await submission.submit('fund', offer.market, noWallet, () => sessions[no].accept(offer.invite));
+          fundingRentLamports: offer.rent, fundingFeeLamports: offer.fee, blockhash: offer.blockhash,
+          expiresAtBlockHeight: offer.expiresAtBlockHeight, rematchOf });
+        const requireExpiryDecline = expireOriginalInvite && attempt === 1;
+        if (requireExpiryDecline) {
+          nearExpiry = await holdInviteForExpiryTest(offer);
+          await evidence.event('original-invite-near-expiry', { name, market: offer.market, blockhash: offer.blockhash,
+            expiresAtBlockHeight: offer.expiresAtBlockHeight, confirmedHeight: nearExpiry.blockHeight,
+            confirmedSlot: nearExpiry.absoluteSlot });
+        }
+        const opening = await submission.submit('fund', offer.market, noWallet, () => sessions[no].accept(offer.invite, { requireExpiryDecline }));
         return { offer, opening };
       },
-      getExpiredCandidate: error => currentOffer && submission.getExpiredCandidate(error, currentOffer.market, yesWallet, noWallet),
+      getExpiredCandidate(error) {
+        if (!currentOffer) return;
+        if (expireOriginalInvite) {
+          if (!(error instanceof InviteBlockhashTooOld) || error.blockhash !== currentOffer.blockhash ||
+            error.expiresAtBlockHeight !== currentOffer.expiresAtBlockHeight || !nearExpiry ||
+            typeof error.observedBlockHeight !== 'bigint' || error.observedBlockHeight + 40n <= error.expiresAtBlockHeight ||
+            error.observedBlockHeight >= error.expiresAtBlockHeight) return;
+          expiryRefusalHeight = error.observedBlockHeight;
+        }
+        return submission.getExpiredCandidate(error, currentOffer.market, yesWallet, noWallet);
+      },
       async waitForExpiredFunding(candidate) {
         try {
+          if (expireOriginalInvite) {
+            finalizedBefore = await rpc.getEpochInfo({ commitment: 'finalized' }).send(timeout());
+            assert.ok(finalizedBefore.blockHeight < candidate.expiresAtBlockHeight,
+              'The test did not enter the retirement wait before finalized expiry.');
+            await evidence.event('original-invite-retirement-wait', { name, ...candidate, expiryRefusalHeight,
+              finalizedHeightBefore: finalizedBefore.blockHeight, finalizedSlotBefore: finalizedBefore.absoluteSlot });
+          }
           return await waitForExpiredFunding(rpc, candidate, { deadline: Math.min(deadline, Date.now() + 150_000) });
         } catch (error) {
           await evidence.event('funding-retry-pending', { name, ...candidate, ...failure(error) });
@@ -345,10 +397,20 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
       },
       async onReplacement(candidate, finalizedSlot) {
         retiredMarket = candidate.market;
-        await evidence.event('replace-expired-offer-once', { name, ...candidate, finalizedSlot });
+        if (expireOriginalInvite) {
+          const after = await rpc.getEpochInfo({ commitment: 'finalized', minContextSlot: finalizedSlot }).send(timeout());
+          assert.ok(finalizedBefore.absoluteSlot < finalizedSlot && after.absoluteSlot >= finalizedSlot &&
+            after.blockHeight > candidate.expiresAtBlockHeight && after.blockHeight > candidate.retireAfterBlockHeight,
+          'The replacement must follow finalized retirement of the original invite.');
+          retirement = { candidate, finalizedSlot, finalizedHeightObserved: after.blockHeight };
+        }
+        await evidence.event('replace-expired-offer-once', { name, ...candidate, finalizedSlot,
+          finalizedHeightObserved: retirement?.finalizedHeightObserved });
       },
     });
   });
+  if (expireOriginalInvite) assert.ok(retirement && opening.slot > retirement.finalizedSlot,
+    'Exactly one replacement must fund after the original is retired.');
   const { market, terms } = offer;
   if (opening.response) {
     assert.equal(opening.response.market, market);
@@ -413,14 +475,22 @@ async function runRound(definition, sessions, wallets, submission, evidence) {
   await evidence.save(`proof-${market}.json`, { ...bundle, account: { data, executable, lamports, owner, rentEpoch, space } });
   await evidence.event('round-proof-reopened-in-hosted-desk', { name, market, expect, finalizedClosingSlot: closing.slot,
     hosted: hostedLocation(snapshot.hosted), status: snapshot.record.status });
+  if (expireOriginalInvite) {
+    const originalStillAbsentSlot = await waitForExpiredFunding(rpc, retirement.candidate, { deadline: Date.now() + 45_000 });
+    assert.ok(originalStillAbsentSlot >= closing.slot, 'The original invite readback predates replacement settlement.');
+    await evidence.event('original-invite-absent-after-replacement-close', { name, ...retirement.candidate,
+      replacementMarket: market, originalStillAbsentSlot });
+  }
   return entry;
 }
 
-async function run(directory) {
+async function run(directory, expiredInviteTest) {
   assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Use the approved one-off GitHub Actions workflow.');
-  assert.equal(process.env.AURA_HOSTED_PILOT, 'devnet-synthetic', 'Explicit synthetic devnet opt-in is required.');
+  assert.equal(process.env.AURA_HOSTED_PILOT, expiredInviteTest ? 'devnet-expired-invite' : 'devnet-synthetic',
+    'The selected pilot requires its explicit devnet opt-in.');
   assert.equal(process.env.AURA_PILOT_FUNDING, 'foundra-devnet-faucet', 'Explicit opt-in for the Foundra devnet faucet is required.');
   const evidence = await createEvidence(directory);
+  const pilotRoles = expiredInviteTest ? roles.filter(role => role !== 'b1' && role !== 'b2') : roles;
   let browser;
   const sessions = {};
   const offerStages = new Map();
@@ -434,43 +504,51 @@ async function run(directory) {
     await evidence.event('preflight-verified', { deployment, hosted: hostedLocation(hostedPreflight.hosted), finalizedSlot: hostedPreflight.finalizedSlot });
 
     step = 'wallet-setup';
-    const wallets = Object.fromEntries(await Promise.all(roles.map(async role => [role, await sdk.generateKeyPairSigner()])));
-    const addresses = Object.fromEntries(roles.map(role => [role, wallets[role].address]));
-    assert.equal(new Set(Object.values(addresses)).size, roles.length);
+    const wallets = Object.fromEntries(await Promise.all(pilotRoles.map(async role => [role, await sdk.generateKeyPairSigner()])));
+    const addresses = Object.fromEntries(pilotRoles.map(role => [role, wallets[role].address]));
+    assert.equal(new Set(Object.values(addresses)).size, pilotRoles.length);
+    const traders = pilotRoles.filter(role => /^[ab][12]$/u.test(role)).map(role => addresses[role]);
     const submission = createSubmissionTracker(evidence);
     await evidence.event('ephemeral-wallets-created', { addresses });
-    for (const role of roles.filter(role => role !== 'p3')) {
+    for (const role of pilotRoles.filter(role => role !== 'p3')) {
       const kind = role === 'relayer' ? 'relayer' : role.startsWith('p') ? 'publisher' : 'trader';
       const maxRoleDebitLamports = kind === 'trader' ? traderBudget : kind === 'publisher' ? publisherBudget : 3n * maxFeeLamports;
       sessions[role] = await openHostedSession({ browser, signer: wallets[role], kind, rpc, onSigned: submission.onSigned,
         onOfferStage: stage => offerStages.set(role, stage),
         onSendStatus: details => evidence.event('hosted-send-result', details),
-        policy: { traders: [addresses.a1, addresses.a2, addresses.b1, addresses.b2], publishers: [addresses.p1, addresses.p2, addresses.p3],
+        policy: { traders, publishers: [addresses.p1, addresses.p2, addresses.p3],
           relayer: addresses.relayer, maxStakeLamports: 100_000n, maxRentLamports, maxFeeLamports, maxRoleDebitLamports } });
     }
 
     step = 'devnet-wallet-funding';
-    await provision(wallets, evidence);
-    step = 'initial-rounds';
-    // Fund each pair in sequence to preserve the invite's blockhash, then settle concurrently.
-    const [payout, refund] = await Promise.allSettled([
-      runRound({ name: 'pair-a-payout', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: true },
-        sessions, wallets, submission, evidence),
-      runRound({ name: 'pair-b-timeout-refund', yes: 'b1', no: 'b2', yesStake: '30000', noStake: '70000', publish: false },
-        sessions, wallets, submission, evidence),
-    ]);
-    for (const [name, role, result] of [['pair-a-payout', 'a1', payout], ['pair-b-timeout-refund', 'b1', refund]]) {
-      if (result.status === 'rejected') {
-        await evidence.event('round-incomplete', { name, offerStage: offerStages.get(role), ...failure(result.reason) });
+    await provision(wallets, evidence, expiredInviteTest);
+    if (expiredInviteTest) {
+      step = 'expired-invite-replacement';
+      await runRound({ name: 'expired-invite-replacement', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: true,
+        expireOriginalInvite: true }, sessions, wallets, submission, evidence);
+    } else {
+      step = 'initial-rounds';
+      // Fund each pair in sequence to preserve the invite's blockhash, then settle concurrently.
+      const [payout, refund] = await Promise.allSettled([
+        runRound({ name: 'pair-a-payout', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: true },
+          sessions, wallets, submission, evidence),
+        runRound({ name: 'pair-b-timeout-refund', yes: 'b1', no: 'b2', yesStake: '30000', noStake: '70000', publish: false },
+          sessions, wallets, submission, evidence),
+      ]);
+      for (const [name, role, result] of [['pair-a-payout', 'a1', payout], ['pair-b-timeout-refund', 'b1', refund]]) {
+        if (result.status === 'rejected') {
+          await evidence.event('round-incomplete', { name, offerStage: offerStages.get(role), ...failure(result.reason) });
+        }
       }
-    }
-    assert.ok(payout.status === 'fulfilled' && refund.status === 'fulfilled', 'The initial rounds did not both complete.');
+      assert.ok(payout.status === 'fulfilled' && refund.status === 'fulfilled', 'The initial rounds did not both complete.');
 
-    step = 'rematch';
-    await runRound({ name: 'pair-a-scripted-rematch', yes: 'a2', no: 'a1', yesStake: '30000', noStake: '70000',
-      minimumTransactions: 100_000, publish: true, rematchOf: payout.value.market }, sessions, wallets, submission, evidence);
+      step = 'rematch';
+      await runRound({ name: 'pair-a-scripted-rematch', yes: 'a2', no: 'a1', yesStake: '30000', noStake: '70000',
+        minimumTransactions: 100_000, publish: true, rematchOf: payout.value.market }, sessions, wallets, submission, evidence);
+    }
     step = 'independent-finalized-verification';
     const verified = await verifyPilot(rpc, evidence.manifest);
+    if (expiredInviteTest) assert.equal(verified.markets.length, 1, 'This pilot must settle exactly one replacement.');
     await evidence.save('verified.json', { status: 'verified', ...verified });
     await evidence.event('pilot-verified', { markets: evidence.manifest.markets.map(entry => entry.market) });
   } catch (error) {
@@ -485,12 +563,12 @@ async function run(directory) {
 if (import.meta.main) {
   const [argument, ...extra] = process.argv.slice(2);
   const directory = resolve(process.env.AURA_PILOT_OUTPUT ?? 'aura-pilot-evidence');
-  assert.equal(extra.length, 0, 'Expected no arguments or --verify-existing.');
+  assert.equal(extra.length, 0, 'Expected no arguments, --expired-invite, or --verify-existing.');
   if (argument === '--verify-existing') {
     const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'));
     console.log(stringify(await verifyPilot(rpc, manifest)));
   } else {
-    assert.equal(argument, undefined, 'Expected no arguments or --verify-existing.');
-    await run(directory);
+    assert.ok(argument === undefined || argument === '--expired-invite', 'Expected no arguments or --expired-invite.');
+    await run(directory, argument === '--expired-invite');
   }
 }

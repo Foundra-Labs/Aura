@@ -25,11 +25,12 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 const bytesEqual = (left, right) => Buffer.from(left).equals(Buffer.from(right));
 
 export class InviteBlockhashTooOld extends Error {
-  constructor({ blockhash, expiresAtBlockHeight }) {
+  constructor({ blockhash, expiresAtBlockHeight }, observedBlockHeight) {
     super('The exact invitation blockhash has insufficient lifetime for submission.');
     this.name = 'InviteBlockhashTooOld';
     this.blockhash = blockhash;
     this.expiresAtBlockHeight = expiresAtBlockHeight;
+    this.observedBlockHeight = observedBlockHeight;
   }
 }
 
@@ -416,7 +417,7 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
     if (expected.inviteLifetime) {
       const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: recent.context.slot }).send(timeout());
       if (height + 16n > expiresAtBlockHeight) {
-        expected.expiredInvite = new InviteBlockhashTooOld(expected.inviteLifetime);
+        expected.expiredInvite = new InviteBlockhashTooOld(expected.inviteLifetime, height);
         throw expected.expiredInvite;
       }
     }
@@ -531,16 +532,23 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       const expected = { action: 'approve', market: market.market, instruction: codec.fund(market, rent), payer: wallet,
         debit: yesStake + rent, quotedFee: fee, rent, validBefore: market.acceptBy, maySend: false };
       onOfferStage?.('hosted-approval');
-      const link = await authorize(expected, () => invoke('approve', { invite, quote }));
-      const decoded = confirmInvite(link);
-      assert.deepEqual(decoded.invite, invite, 'The outgoing link changed the reviewed terms.');
-      assert.equal(decoded.approval.transaction, expected.signedWire, 'The outgoing link changed the approved wire transaction.');
+      const { link, lifetime } = await authorize(expected, async () => {
+        const link = await invoke('approve', { invite, quote });
+        const decoded = confirmInvite(link);
+        assert.deepEqual(decoded.invite, invite, 'The outgoing link changed the reviewed terms.');
+        assert.equal(decoded.approval.transaction, expected.signedWire, 'The outgoing link changed the approved wire transaction.');
+        assert.deepEqual(quoteAmounts(decoded.approval.quote, caps, market.market), { fee, rent },
+          'The approved transaction quote changed the reviewed funding costs.');
+        const lifetime = await verifyFundingApproval(decoded.approval, market, expected.instruction);
+        return { link, lifetime };
+      });
       return { market: market.market, invite: link, terms, acceptBy: invite.acceptBy, cutoff: invite.cutoff,
-        reportBy: invite.reportBy, fee: quote.fee, rent: quote.rent };
+        reportBy: invite.reportBy, fee: quote.fee, rent: quote.rent, ...lifetime };
     },
 
-    async accept(link) {
+    async accept(link, { requireExpiryDecline = false } = {}) {
       requireRole('trader');
+      assert.equal(typeof requireExpiryDecline, 'boolean', 'The expiry-only control must be a boolean.');
       const { invite, approval } = confirmInvite(link);
       const market = await marketFromInvite(invite, caps);
       assert.equal(market.noWallet, wallet, 'Only the named No wallet may accept this invite.');
@@ -550,7 +558,8 @@ export async function openHostedSession({ browser, signer, kind, policy, rpc = c
       const slot = await rpc.getSlot({ commitment: 'confirmed' }).send(timeout());
       assert.ok(slot < market.acceptBy && market.reportBy <= slot + 30_128n, 'The invite is outside the approved funding and deadline scope.');
       const height = await rpc.getBlockHeight({ commitment: 'confirmed', minContextSlot: slot }).send(timeout());
-      if (height + 40n > inviteLifetime.expiresAtBlockHeight) throw new InviteBlockhashTooOld(inviteLifetime);
+      if (height + 40n > inviteLifetime.expiresAtBlockHeight) throw new InviteBlockhashTooOld(inviteLifetime, height);
+      assert.ok(!requireExpiryDecline, 'The expiry-only exercise did not reach the funding safety buffer.');
       const expected = { action: 'fund', market: market.market, payer: market.yesWallet,
         instruction, debit: market.noStake, quotedFee: fee, rent, validBefore: market.acceptBy,
         inviteLifetime, approval: approval.transaction, maySend: true };
