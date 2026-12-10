@@ -69,6 +69,9 @@ jobs:
       - name: Reconcile the expiry pilot faucet response read-only
         if: github.event.head_commit.message == 'Reconcile funded Aura expiry faucet response'
         run: node scripts/aura-hosted-faucet-readback.mjs --funded-expiry | tee "$AURA_PILOT_OUTPUT/faucet-readback.json"
+      - name: Reconcile the rejected acknowledgement-test airdrop read-only
+        if: github.event.head_commit.message == 'Read the rejected Aura acknowledgement airdrop'
+        run: node scripts/aura-hosted-faucet-readback.mjs --ack-airdrop | tee "$AURA_PILOT_OUTPUT/faucet-readback.json"
       - name: Reconcile funding candidates and simulate fresh messages read-only
         if: github.event.head_commit.message == 'Reconcile Aura funding candidates without signing'
         run: node scripts/aura-hosted-funding-reconcile.mjs | tee "$AURA_PILOT_OUTPUT/funding-reconcile.json"
