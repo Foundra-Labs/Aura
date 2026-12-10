@@ -82,8 +82,8 @@ jobs:
         if: >-
           github.event.head_commit.message == 'Diagnose hosted Aura offers without funding' ||
           (github.run_attempt == '1' && (github.event.head_commit.message == 'Run approved Aura pilot with Foundra devnet funding' ||
-          (github.event.before == '5cb0da2f58295cf78d91b4546046b1b822089c2079452078115b61cc1599f793' &&
-          github.event.head_commit.message == 'Run one hosted Aura funding acknowledgement test on devnet') ||
+          (github.event.before == 'd3a52766ede4275830b2dc05d7499f7b58d5409a16637fee03c7f312f67665ee' &&
+          github.event.head_commit.message == 'Run authorized Foundra funded Aura acknowledgement test') ||
           github.event.head_commit.message == 'Run authorized funded Aura expiry retry'))
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0
@@ -103,13 +103,13 @@ jobs:
           AURA_HOSTED_PILOT: devnet-expired-invite
           AURA_PILOT_FUNDING: foundra-devnet-faucet
         run: node scripts/aura-hosted-run.mjs --expired-invite
-      - name: Drop one accepted funding acknowledgement and verify a fee-free refund
+      - name: Drop one accepted funding acknowledgement in the Foundra funded pilot
         if: >-
-          github.run_attempt == '1' && github.event.before == '5cb0da2f58295cf78d91b4546046b1b822089c2079452078115b61cc1599f793' &&
-          github.event.head_commit.message == 'Run one hosted Aura funding acknowledgement test on devnet'
+          github.run_attempt == '1' && github.event.before == 'd3a52766ede4275830b2dc05d7499f7b58d5409a16637fee03c7f312f67665ee' &&
+          github.event.head_commit.message == 'Run authorized Foundra funded Aura acknowledgement test'
         env:
           AURA_HOSTED_PILOT: devnet-lost-funding-ack
-          AURA_PILOT_FUNDING: solana-devnet-airdrop
+          AURA_PILOT_FUNDING: foundra-devnet-faucet
         run: |
           node --test --test-timeout=30000 scripts/aura-hosted-browser-ack.test.mjs
           node scripts/aura-hosted-run.mjs --lost-funding-ack

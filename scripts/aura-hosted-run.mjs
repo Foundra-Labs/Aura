@@ -218,7 +218,7 @@ async function transfer(source, destinations, label, evidence) {
   return { signature, fee, slot: await finalized(signature, lifetime.lastValidBlockHeight) };
 }
 
-async function provision(wallets, evidence, { expiredInviteTest, acknowledgementTest }) {
+async function provision(wallets, evidence, { expiredInviteTest, acknowledgementTest, fundingSource }) {
   const roles = Object.keys(wallets);
   const relayer = wallets.relayer;
   const [rent, walletFloor] = await Promise.all([BigInt(AURA_PROOF_MARKET_SIZE), 0n].map(size => observe(
@@ -237,7 +237,7 @@ async function provision(wallets, evidence, { expiredInviteTest, acknowledgement
     pilotLamports + walletFloor + maxFeeLamports <= faucetLamports, 'The funding cap does not cover rent-exempt wallets and fees.');
 
   await assertFreshWallet(relayer.address);
-  if (acknowledgementTest) {
+  if (fundingSource === 'solana-devnet-airdrop') {
     await evidence.event('official-devnet-airdrop-requested', { recipient: relayer.address, amountLamports: pilotLamports });
     const signature = await rpc.requestAirdrop(relayer.address, pilotLamports, { commitment: 'confirmed' }).send(timeout());
     await evidence.event('official-devnet-airdrop-signature', { signature, recipient: relayer.address });
@@ -538,9 +538,10 @@ function verifyFundingAcknowledgementLoss(progress, verified) {
 async function run(directory, mode) {
   const expiredInviteTest = mode === 'devnet-expired-invite';
   const acknowledgementTest = mode === 'devnet-lost-funding-ack';
+  const fundingSource = process.env.AURA_PILOT_FUNDING;
   assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Use the approved one-off GitHub Actions workflow.');
   assert.equal(process.env.AURA_HOSTED_PILOT, mode, 'The selected pilot requires its explicit devnet opt-in.');
-  assert.equal(process.env.AURA_PILOT_FUNDING, acknowledgementTest ? 'solana-devnet-airdrop' : 'foundra-devnet-faucet',
+  assert.ok(fundingSource === 'foundra-devnet-faucet' || (acknowledgementTest && fundingSource === 'solana-devnet-airdrop'),
     'Explicit opt-in for the selected devnet funding source is required.');
   const evidence = await createEvidence(directory);
   const pilotRoles = expiredInviteTest || acknowledgementTest ? roles.filter(role => role !== 'b1' && role !== 'b2') : roles;
@@ -574,7 +575,7 @@ async function run(directory, mode) {
     }
 
     step = 'devnet-wallet-funding';
-    await provision(wallets, evidence, { expiredInviteTest, acknowledgementTest });
+    await provision(wallets, evidence, { expiredInviteTest, acknowledgementTest, fundingSource });
     if (expiredInviteTest) {
       step = 'expired-invite-replacement';
       await runRound({ name: 'expired-invite-replacement', yes: 'a1', no: 'a2', yesStake: '30000', noStake: '70000', publish: true,
