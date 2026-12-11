@@ -5,14 +5,7 @@ import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mj
 import { stateWeatherCities } from './aura-state-weather-cities.mjs';
 
 async function scheduledHeadlines() {
-  const now = Date.now();
-  const first = (Math.floor(now / 86_400_000) * 6) % stateWeatherCities.length;
-  const featured = new Set([...stateWeatherCities, ...stateWeatherCities].slice(first, first + 6).map(city => city.state));
-  const scheduled = upcomingPickEvents(now).filter(event => {
-    const state = event.ruleData.state;
-    return !state || weatherView.value === 'all' || weatherView.value === state ||
-      (weatherView.value === 'featured' && featured.has(state));
-  });
+  const scheduled = upcomingPickEvents();
   const sharedEvent = findUpcomingEvent(openedId);
   if (sharedEvent && !scheduled.some(event => event.id === sharedEvent.id)) scheduled.push(sharedEvent);
   return Promise.all(scheduled.map(async event => ({
@@ -75,6 +68,13 @@ function element(tag, text, className) {
 }
 
 const board = document.getElementById('headline-picks');
+const featuredBoard = document.getElementById('featured-pick');
+const categories = document.getElementById('pick-categories');
+const statusView = document.getElementById('pick-status-view');
+const pickCount = document.getElementById('pick-count');
+const pickEmpty = document.getElementById('pick-empty');
+const pickListTitle = document.getElementById('pick-list-title');
+const showMore = document.getElementById('pick-show-more');
 const status = document.getElementById('pick-share-status');
 const copyField = document.getElementById('pick-share-link');
 const url = new URL(window.location.href);
@@ -87,6 +87,10 @@ for (const { state, stateName, city } of stateWeatherCities) {
 }
 const requestedView = url.searchParams.get('state');
 if ([...weatherView.options].some(option => option.value === requestedView)) weatherView.value = requestedView;
+let activeCategory = requestedView && weatherView.value !== 'featured' ? 'Weather' : 'All';
+const categoryOrder = ['Weather', 'Space weather', 'Sports', 'Earth science', 'Economy', 'Politics', 'Community'];
+const firstPageSize = 8;
+let showAllRows = false;
 const incomingSide = url.searchParams.get('side');
 const sharedSide = incomingSide === 'yes' || incomingSide === 'no' ? incomingSide : null;
 const dateFormat = new Intl.DateTimeFormat(undefined,
@@ -160,7 +164,10 @@ function upcomingReplayControls(event, termsHash) {
     }
   });
   update();
-  return { section, update };
+  function discard() {
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  }
+  return { section, update, discard };
 }
 
 function evidenceReplayForm({ label, publisher, rule, archiveLimit, verify }) {
@@ -216,22 +223,27 @@ function evidenceReplayForm({ label, publisher, rule, archiveLimit, verify }) {
   return form;
 }
 
+const categoryOf = headline => headline.category === 'Markets' ? 'Economy' : headline.category;
+const pickIsOpen = headline => Date.now() < Date.parse(headline.closesAt);
+
 function pickCard(headline) {
-  const { id, category, question, closesAt, source, sourceUrl, rule } = headline;
+  const { id, question, closesAt, source, sourceUrl, rule } = headline;
   const storageId = headline.termsSha256 ? `${id}:${headline.termsSha256}` : id;
   let pick = getSavedPick(storageId);
   const closeTime = Date.parse(closesAt);
   const isOpen = () => Date.now() < closeTime;
-  const card = element('article', '', 'panel headline-pick');
+  const card = element('article', '', 'headline-pick board-event');
   card.id = id;
   card.classList.toggle('shared-pick', id === openedId);
   const heading = element('h3', question);
   heading.id = `${id}-question`;
+  heading.tabIndex = -1;
   card.setAttribute('aria-labelledby', heading.id);
   const termsMatch = !headline.termsSha256 || url.searchParams.get('terms') === headline.termsSha256;
   const shared = id === openedId && sharedSide && termsMatch
     ? element('p', `Shared pick: ${sideLabels[sharedSide]}`, 'headline-shared') : null;
-  const deadline = element('p', '', 'headline-deadline');
+  const deadline = element('time', '', 'headline-deadline');
+  deadline.dateTime = closesAt;
   const actions = element('div', '', 'headline-actions');
   const options = element('div', '', 'headline-options');
   options.setAttribute('role', 'group');
@@ -285,21 +297,24 @@ function pickCard(headline) {
   link.href = sourceUrl;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  resolution.append(element('summary', 'What decides it?'),
+  resolution.append(element('summary', 'Rules & evidence'),
     element('p', `${rule} If the source publishes no clear result, the pick stays unresolved.`), link);
-  if (headline.replay) resolution.append(evidenceReplayForm(headline.replay));
+  if (!headline.event && headline.replay) resolution.append(evidenceReplayForm(headline.replay));
   const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256);
   if (upcomingReplay) resolution.append(upcomingReplay.section);
   const state = headline.event?.ruleData.state;
-  card.append(element('p', state ? `${category} · ${state}` : category, 'headline-category'), heading);
-  if (shared) card.append(shared);
-  card.append(deadline, options, actions, resolution);
+  const category = categoryOf(headline);
+  const copy = element('div', '', 'board-event-copy');
+  copy.append(element('p', state ? `${category} · ${state}` : category, 'headline-category'), heading);
+  if (shared) copy.append(shared);
+  const footer = element('div', '', 'board-event-footer');
+  footer.append(resolution, actions);
+  card.append(copy, deadline, options, footer);
 
   function update() {
     const open = isOpen();
     const side = pick;
-    deadline.textContent = open ? `Picks close ${dateFormat.format(closeTime)}` :
-      headline.event ? 'Picks closed. Open the rule to replay the outcome.' : 'Picks closed. Check the official source for the outcome.';
+    deadline.textContent = `${open ? 'Closes' : 'Closed'} ${dateFormat.format(closeTime)}`;
     actions.hidden = !side;
     for (const [choice, button] of choices) {
       button.disabled = !open;
@@ -313,7 +328,7 @@ function pickCard(headline) {
     upcomingReplay?.update();
   }
   update();
-  return { card, update };
+  return { card, heading, update, discard: () => upcomingReplay?.discard() };
 }
 
 const topic = url.searchParams.get('topic');
@@ -324,38 +339,138 @@ if (openedId && topic && topic.length <= 1_600) {
     if (candidate.id === openedId) community = candidate;
   } catch { /* Invalid shared terms leave the regular board available. */ }
 }
-let cards = [];
-let renderedIds = '';
+const cards = new Map();
+let renderedKey = '';
+let categoryKey;
 let renderRequest = 0;
+let firstHiddenId;
+let focusMore = false;
+
+function setCategories(topics) {
+  const available = categoryOrder.filter(category => topics.some(topic => categoryOf(topic) === category));
+  if (activeCategory !== 'All' && !available.includes(activeCategory)) activeCategory = 'All';
+  const key = available.join(',');
+  if (categoryKey !== key) {
+    const buttons = ['All', ...available].map(category => {
+      const button = element('button', category === 'All' ? 'All categories' : category);
+      button.type = 'button';
+      button.dataset.category = category;
+      return button;
+    });
+    categories.replaceChildren(...buttons);
+    categoryKey = key;
+  }
+  for (const button of categories.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.category === activeCategory));
+  }
+  document.getElementById('weather-filter').hidden = !['All', 'Weather'].includes(activeCategory);
+}
+
+function matchesFilters(topic, featuredStates) {
+  if (activeCategory !== 'All' && categoryOf(topic) !== activeCategory) return false;
+  if (statusView.value === 'open' && !pickIsOpen(topic)) return false;
+  if (statusView.value === 'closed' && pickIsOpen(topic)) return false;
+  const state = topic.event?.ruleData.state;
+  return !state || weatherView.value === 'all' || weatherView.value === state ||
+    (weatherView.value === 'featured' && featuredStates.has(state));
+}
+
+function entryFor(topic) {
+  if (!cards.has(topic.id)) cards.set(topic.id, pickCard(topic));
+  return cards.get(topic.id);
+}
+
 async function renderPicks() {
   const request = ++renderRequest;
   const preceding = [...await scheduledHeadlines(), ...headlines];
   if (request !== renderRequest) return;
   const opened = preceding.find(headline => headline.id === openedId) ?? community;
-  const topics = opened ? [opened, ...preceding.filter(headline => headline !== opened)] : preceding;
-  const nextIds = topics.map(headline => headline.id).join(',');
-  if (nextIds === renderedIds) return;
+  const topics = community ? [...preceding, community] : preceding;
+  setCategories(topics);
+  const active = new Set(topics.map(topic => topic.id));
+  for (const [id, entry] of cards) {
+    if (active.has(id)) continue;
+    entry.discard();
+    cards.delete(id);
+  }
+  const first = (Math.floor(Date.now() / 86_400_000) * 6) % stateWeatherCities.length;
+  const featuredStates = new Set([...stateWeatherCities, ...stateWeatherCities].slice(first, first + 6).map(city => city.state));
+  const matches = topics.filter(topic => matchesFilters(topic, featuredStates));
+  const lead = opened ?? (activeCategory === 'All' && statusView.value === 'open'
+    ? matches.find(topic => categoryOf(topic) === 'Space weather') ?? matches[0]
+    : undefined);
+  const rows = matches.filter(topic => topic.id !== lead?.id);
+  firstHiddenId = rows[firstPageSize]?.id;
+  const visibleRows = showAllRows ? rows : rows.slice(0, firstPageSize);
+  const nextKey = [activeCategory, statusView.value, lead?.id, rows.length, ...visibleRows.map(topic => topic.id)].join(',');
+  if (nextKey === renderedKey) return;
   if (openedId && !opened) status.textContent = 'This pick link is invalid.';
   if (opened?.event && sharedSide && url.searchParams.get('terms') !== opened.termsSha256) {
     status.textContent = 'This shared pick uses a different rule fingerprint.';
   }
-  const expanded = new Set(cards.filter(({ card }) => card.querySelector('details')?.open).map(({ card }) => card.id));
-  cards = topics.map(pickCard);
-  for (const { card } of cards) {
-    if (expanded.has(card.id)) card.querySelector('details').open = true;
+  const focus = document.activeElement;
+  const focusInRows = board.contains(focus) || featuredBoard.contains(focus);
+  featuredBoard.hidden = !lead;
+  if (lead) {
+    const { card } = entryFor(lead);
+    if (card.parentElement !== featuredBoard) featuredBoard.replaceChildren(card);
+  } else {
+    featuredBoard.replaceChildren();
   }
-  board.replaceChildren(...cards.map(({ card }) => card));
-  renderedIds = nextIds;
+  const rowNodes = visibleRows.map(topic => entryFor(topic).card);
+  if (rowNodes.length !== board.children.length || rowNodes.some((card, index) => card !== board.children[index])) {
+    board.replaceChildren(...rowNodes);
+  }
+  pickListTitle.textContent = { open: 'Upcoming picks', closed: 'Closed picks', all: 'All picks' }[statusView.value];
+  pickCount.textContent = `${rows.length} ${rows.length === 1 ? 'pick' : 'picks'}`;
+  pickEmpty.hidden = rows.length !== 0;
+  pickEmpty.textContent = lead && matches.length ? 'The current pick is featured above.' : 'No picks match these filters.';
+  showMore.hidden = rows.length <= firstPageSize;
+  showMore.textContent = showAllRows ? 'Show fewer picks' : `Show ${Math.max(0, rows.length - firstPageSize)} more picks`;
+  renderedKey = nextKey;
+  if (focusMore) {
+    focusMore = false;
+    const newHeading = showAllRows && cards.get(firstHiddenId)?.heading;
+    if (newHeading) newHeading.focus();
+    else pickListTitle.focus({ preventScroll: true });
+  } else if (focusInRows && focus !== document.activeElement) {
+    const target = focus.isConnected ? focus : pickListTitle;
+    target.focus({ preventScroll: true });
+  }
 }
 await renderPicks();
+categories.addEventListener('click', event => {
+  const category = event.target.closest('button[data-category]')?.dataset.category;
+  if (!category || category === activeCategory) return;
+  activeCategory = category;
+  showAllRows = false;
+  renderPicks().catch(() => {});
+});
+statusView.addEventListener('change', () => {
+  showAllRows = false;
+  renderPicks().catch(() => {});
+});
+showMore.addEventListener('click', () => {
+  showAllRows = !showAllRows;
+  focusMore = true;
+  renderPicks().catch(() => {});
+});
 weatherView.addEventListener('change', () => {
   const next = new URL(window.location.href);
   if (weatherView.value === 'featured') next.searchParams.delete('state');
   else next.searchParams.set('state', weatherView.value);
   history.replaceState(history.state, '', next);
+  showAllRows = false;
   renderPicks().catch(() => {});
 });
-window.setInterval(() => { for (const { update } of cards) update(); }, 15_000);
+window.setInterval(() => {
+  const focused = document.activeElement;
+  const heading = focused?.closest('.board-event')?.querySelector('h3');
+  for (const { update } of cards.values()) update();
+  if (heading && (focused.matches(':disabled') || document.activeElement !== focused)) {
+    heading.focus({ preventScroll: true });
+  }
+}, 15_000);
 window.setInterval(() => { renderPicks().catch(() => {}); }, 60_000);
 
 const creator = document.getElementById('pick-create-form');

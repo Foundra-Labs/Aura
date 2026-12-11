@@ -16,6 +16,8 @@ export const directAssets = [
   ['direct/kit-LICENSE.txt', '../node_modules/@solana/kit/LICENSE', 'text/plain'],
   ['markets/index.html', 'aura-markets.html', 'text/html'],
   ['markets/style.css', 'aura-markets.css', 'text/css'],
+  ['markets/board.css', 'aura-board.css', 'text/css'],
+  ['markets/board-navigation.js', 'aura-board-navigation.js', 'text/javascript'],
   ['markets/app.js', 'aura-markets-app.js', 'text/javascript'],
   ['markets/headline-picks.js', 'aura-headline-picks.js', 'text/javascript'],
   ['markets/aura-upcoming-events.mjs', 'aura-upcoming-events.mjs', 'text/javascript'],
