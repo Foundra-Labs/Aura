@@ -259,6 +259,10 @@
           <div class="wager-fields">
           <div class="field"><label for="market-question">Yes or No question</label><input required id="market-question" maxlength="280"></div>
           <div class="field"><label for="market-target" id="market-target-label">Event details</label><textarea required id="market-target" rows="2" maxlength="700"></textarea></div>
+          <div class="board-draft-quote" id="draft-live-quote" hidden>
+            <p id="draft-quote-message" role="status" tabindex="-1">Checking the latest signed test offer…</p>
+            <button id="use-latest-quote" class="button quiet" type="button" disabled>Use these stakes</button>
+          </div>
           <div class="form-grid">
             <div class="field"><label for="market-yes-stake">Your Yes stake <small>Test SOL</small></label><input id="market-yes-stake" inputmode="decimal"></div>
             <div class="field"><label for="market-no-stake">Their No stake <small>Test SOL</small></label><input id="market-no-stake" inputmode="decimal"></div>
@@ -292,6 +296,13 @@
             <p class="muted">Both wallets choose the same three publishers. Two matching reports decide the payout.</p>
             <p class="muted" id="invite-lifetime">Each signed invite also has a short Solana transaction lifetime. If it expires, sign a fresh link for the same market before the acceptance deadline.</p>
           </details>
+          <div class="board-quote-consent" id="draft-public-quote" hidden>
+            <label class="odds-consent">
+              <input id="publish-board-quote" type="checkbox" aria-describedby="draft-public-quote-help">
+              <span>Publish these test odds after I sign</span>
+            </label>
+            <p class="muted" id="draft-public-quote-help">Aura receives your signed invite to verify the quote. The public board shows the odds and stakes. Your signed invite is never posted to the board.</p>
+          </div>
           <p class="inline-message" id="draft-notice" role="status" hidden></p>
           <button type="submit" class="button primary">Review exact terms</button>
           </div>

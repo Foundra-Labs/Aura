@@ -253,6 +253,34 @@
 .board-feature .board-devnet-link { color: #efd8ff; }
 .board-feature .board-devnet-link:hover { color: #fff; }
 .board-event-list .board-devnet-link:hover { color: #321d65; }
+.board-offer-quote {
+  max-width: 100%;
+  align-self: center;
+  color: var(--board-muted);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.board-offer-quote[data-status="fresh"] { color: var(--board-accent); font-weight: 800; }
+.board-feature .board-offer-quote { color: #e2d2f6; }
+.board-feature .board-offer-quote[data-status="fresh"] { color: #f3e8fc; }
+.board-draft-quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--board-line);
+  border-radius: 8px;
+  background: #f6f2fc;
+  color: var(--board-ink);
+  font-size: .81rem;
+  overflow-wrap: anywhere;
+}
+.board-draft-quote .button { min-height: 32px; }
+.board-quote-consent { margin-top: 10px; }
+.board-quote-consent .odds-consent { margin-bottom: 5px; }
+.board-quote-consent .muted { font-size: .8rem; }
 .board-more { display: flex; justify-content: center; margin: 16px 0 0; }
 .board-disclosure { padding: 12px 0; border-block: 1px solid var(--board-line); }
 .board-disclosure > summary { font-weight: 800; cursor: pointer; min-height: 28px; }

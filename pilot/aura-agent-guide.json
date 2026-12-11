@@ -51,6 +51,15 @@
     "evidence": "The exact published upcoming-evidence JSON. Each reporter replays the embedded source bytes against the committed event rule and signs the verdict and SHA-256 of the entire archive file.",
     "settlementRule": "Two named bettors choose three distinct publisher wallets. Two matching reports pay at close. A missing quorum refunds both stakes after the report slot on Solana devnet. UTC-to-slot conversion is an estimate."
   },
+  "offerQuotes": {
+    "path": "/api/aura-offer-quotes",
+    "format": "foundra-aura/offer-quotes/v1",
+    "network": "solana:devnet",
+    "price": "Read the latest published signed stake split per event. yesStake and noStake are exact decimal lamport strings.",
+    "expiry": "Use only an unexpired row whose eventTermsSha256 matches the event feed. A quote reflects a recent proposal for two designated wallets.",
+    "publish": "In the browser, opt in before signing a board wager. POST the authorized envelope from the same site. The feed publishes the stake split and timing.",
+    "funding": "The board quote can change. The funded wager uses the exact stakes signed by its two wallets."
+  },
   "readEndpoints": [
     { "path": "/api/aura-upcoming", "query": [], "format": "foundra-aura/upcoming-feed/v1",
       "verification": "Approved event rules, exact source URLs, lock and capture windows, and SHA-256 fingerprints. Picks are device-local and free." },

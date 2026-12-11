@@ -4,6 +4,7 @@ import { replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evi
 import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { stateWeatherCities } from './aura-state-weather-cities.mjs';
 import { boardEventOpen } from './aura-board-wager.mjs';
+import { currentOfferQuote, quoteMoneyline, watchOfferQuotes } from './aura-live-quote-feed.mjs';
 
 async function scheduledHeadlines() {
   const scheduled = upcomingPickEvents();
@@ -332,6 +333,7 @@ function pickCard(headline) {
   const footer = element('div', '', 'board-event-footer');
   footer.append(resolution, actions);
   let devnet;
+  let offerLine;
   if (headline.event) {
     const ticket = new URL('/markets/', url.origin);
     ticket.searchParams.set('event', id);
@@ -339,9 +341,22 @@ function pickCard(headline) {
     devnet = element('a', 'Test wager', 'board-devnet-link');
     devnet.href = ticket.href;
     devnet.setAttribute('aria-label', 'Draft a test SOL wager for ' + question);
-    footer.append(devnet);
+    offerLine = element('p', '', 'board-offer-quote');
+    footer.append(devnet, offerLine);
   }
   card.append(copy, deadline, options, footer);
+
+  function updateQuote() {
+    if (!offerLine) return;
+    offerLine.hidden = devnet.hidden;
+    if (offerLine.hidden) return;
+    const { status, quote } = currentOfferQuote(id, headline.termsSha256);
+    const text = quote ? 'Signed test odds · ' + quoteMoneyline(quote) : ({
+      loading: 'Checking signed test odds…', none: 'No signed test quote', unavailable: 'Signed test odds unavailable',
+    })[status];
+    if (offerLine.textContent !== text) offerLine.textContent = text;
+    offerLine.dataset.status = status;
+  }
 
   function update() {
     const open = isOpen();
@@ -349,6 +364,7 @@ function pickCard(headline) {
     deadline.textContent = `${open ? 'Closes' : 'Closed'} ${dateFormat.format(closeTime)}`;
     actions.hidden = !side;
     if (devnet) devnet.hidden = !boardEventOpen(headline.event);
+    updateQuote();
     for (const [choice, button] of choices) {
       button.disabled = !open;
       button.setAttribute('aria-pressed', String(choice === side));
@@ -361,7 +377,7 @@ function pickCard(headline) {
     upcomingReplay?.update();
   }
   update();
-  return { card, heading, update, discard: () => upcomingReplay?.discard() };
+  return { card, heading, update, updateQuote, discard: () => upcomingReplay?.discard() };
 }
 
 const topic = url.searchParams.get('topic');
@@ -472,6 +488,8 @@ async function renderPicks() {
   }
 }
 await renderPicks();
+watchOfferQuotes(() => { for (const { updateQuote } of cards.values()) updateQuote(); },
+  () => !board.closest('[data-board-view]').hidden);
 categories.addEventListener('click', event => {
   const category = event.target.closest('button[data-category]')?.dataset.category;
   if (!category || category === activeCategory) return;

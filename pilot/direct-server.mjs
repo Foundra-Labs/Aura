@@ -1,10 +1,14 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import { Readable } from 'node:stream';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
 import { buildNoaaReceiptAssets } from './build-noaa-receipt-assets.mjs';
-import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
+import { createAuraDevnetReader, createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
+import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
+import { createOfferVerifier } from './aura-verify-offer.mjs';
 
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
 for (const [path, contentType, bytes] of await buildNoaaReceiptAssets()) {
@@ -15,11 +19,48 @@ const marketFeed = createMarketFeedRoutes({
   publicWagers: process.env.AURA_PUBLIC_WAGERS,
 });
 
+const localQuotes = new DatabaseSync(':memory:');
+localQuotes.exec(await readFile(new URL('./aura-offer-quotes.sql', import.meta.url), 'utf8'));
+const changeCount = localQuotes.prepare('SELECT changes() AS count');
+const quoteDatabase = {
+  prepare(sql) {
+    return {
+      bind(...params) {
+        const statement = localQuotes.prepare(sql);
+        return {
+          all: () => ({ success: true, results: statement.all(...params), meta: { changes: changeCount.get().count } }),
+        };
+      },
+    };
+  },
+  batch(statements) {
+    localQuotes.exec('BEGIN');
+    try {
+      const results = statements.map(statement => statement.all());
+      localQuotes.exec('COMMIT');
+      return results;
+    } catch (error) {
+      localQuotes.exec('ROLLBACK');
+      throw error;
+    }
+  },
+};
+const readDevnet = createAuraDevnetReader({ heliusApiKey: process.env.AURA_HELIUS_API_KEY });
+const offerQuotes = createOfferQuotesRoute({ db: quoteDatabase,
+  verifyOffer: createOfferVerifier({ request: (method, params) => readDevnet(rpc => rpc(method, params)) }) });
+
 const port = Number(process.env.PORT ?? 3000);
 createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
+    if (path === offerQuotesPath) {
+      const target = new URL(path + url.search, 'http://' + request.headers.host);
+      const body = request.method === 'POST' ? { body: Readable.toWeb(request), duplex: 'half' } : {};
+      const result = await offerQuotes(new Request(target, { method: request.method, headers: request.headers, ...body }));
+      response.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text());
+      return;
+    }
     if (path === upcomingEvidencePath || path === upcomingFeedPath) {
       const handler = path === upcomingEvidencePath ? serveUpcomingEvidence : serveUpcomingFeed;
       const result = await handler(new Request(url, { method: request.method }));
