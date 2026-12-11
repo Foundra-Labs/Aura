@@ -344,6 +344,14 @@ function pickCard(headline) {
     schedule.rel = 'noopener noreferrer';
     resolution.append(schedule);
   }
+  const attributionUrl = headline.event?.ruleData.sourcePageUrl;
+  if (attributionUrl) {
+    const attribution = element('a', 'Article and contributors', 'headline-source-link');
+    attribution.href = attributionUrl;
+    attribution.target = '_blank';
+    attribution.rel = 'noopener noreferrer';
+    resolution.append(attribution);
+  }
   const { sourceLicense, sourceLicenseUrl } = headline.event?.ruleData ?? {};
   if (sourceLicense && sourceLicenseUrl) {
     const license = element('a', sourceLicense, 'headline-source-link');
