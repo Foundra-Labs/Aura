@@ -19,7 +19,6 @@
   <script type="module" src="/markets/terminal.js"></script>
   <script type="module" src="/markets/feeds.js"></script>
   <script type="module" src="/markets/wager-board.js"></script>
-  <script type="module" src="/markets/aura-link-ui.js"></script>
   <script type="module" src="/markets/official-releases.mjs"></script>
 </head>
 <body class="aura-terminal-page">
@@ -43,18 +42,6 @@
         <div class="masthead-actions"><a class="button primary" href="#wagers">Open wager board <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="#picks">Make a pick</a></div>
       </div>
       <p class="masthead-network"><span aria-hidden="true"></span> Solana devnet · Test SOL only</p>
-    </section>
-
-    <section class="aura-link-identity" id="aura-link-identity" aria-label="Foundra LINK identity" hidden>
-      <p id="aura-link-description">LINK connects your identity for up to five minutes. Your wallet signs transactions.</p>
-      <div class="aura-link-actions">
-        <a class="button quiet" id="aura-link-connect" href="/api/link/start" aria-describedby="aura-link-description">Connect LINK</a>
-        <div class="aura-link-connected" id="aura-link-connected" hidden>
-          <span role="status">LINK connected</span>
-          <button class="button quiet" id="aura-link-disconnect" type="button">Disconnect LINK</button>
-        </div>
-      </div>
-      <p id="aura-link-feedback" role="status" hidden></p>
     </section>
 
     <section class="site-section wager-board" id="wagers" aria-labelledby="wagers-title">
