@@ -58,6 +58,7 @@ test('the distributed verifier works offline from an empty directory and fails o
   const dir = await mkdtemp(join(tmpdir(), 'aura-receipt-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const [path, , bytes] of await buildNoaaReceiptAssets()) await writeFile(join(dir, basename(path)), bytes);
+  assert.match(await readFile(join(dir, 'verify.mjs'), 'utf8'), /^\/\/ MIT License\n/);
   const receiptPath = 'noaa-sandy-battery-water-level.json';
   const receipt = await verifyNoaaReceipt(await readFile(join(dir, receiptPath)));
   const run = (...args) => spawnSync(process.execPath, ['verify.mjs', ...args], { cwd: dir, encoding: 'utf8' });

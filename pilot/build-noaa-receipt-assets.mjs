@@ -4,7 +4,10 @@ import { build } from 'esbuild';
 import { createHistoricalNoaaReceipt, historicalNoaaReceiptId, noaaReceiptPath } from './aura-noaa-receipt.mjs';
 
 export async function buildNoaaReceiptAssets() {
-  const raw = await readFile(new URL('../fixtures/aura-board-replay/noaa-sandy-battery-water-level.json', import.meta.url));
+  const [raw, license] = await Promise.all([
+    readFile(new URL('../fixtures/aura-board-replay/noaa-sandy-battery-water-level.json', import.meta.url)),
+    readFile(new URL('../LICENSE', import.meta.url), 'utf8'),
+  ]);
   const [receipt, verifier] = await Promise.all([
     createHistoricalNoaaReceipt(raw),
     build({
@@ -14,6 +17,7 @@ export async function buildNoaaReceiptAssets() {
       platform: 'node',
       format: 'esm',
       target: 'node24',
+      banner: { js: license.trimEnd().split('\n').map(line => '// ' + line).join('\n') },
       legalComments: 'eof',
       write: false,
     }),
