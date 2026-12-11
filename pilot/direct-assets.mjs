@@ -20,6 +20,7 @@ export const directAssets = [
   ['markets/board-navigation.js', 'aura-board-navigation.js', 'text/javascript'],
   ['markets/app.js', 'aura-markets-app.js', 'text/javascript'],
   ['markets/headline-picks.js', 'aura-headline-picks.js', 'text/javascript'],
+  ['markets/aura-temperature-display.mjs', 'aura-temperature-display.mjs', 'text/javascript'],
   ['markets/aura-upcoming-events.mjs', 'aura-upcoming-events.mjs', 'text/javascript'],
   ['markets/aura-upcoming-evidence.mjs', 'aura-upcoming-evidence.mjs', 'text/javascript'],
   ['markets/aura-noaa-receipt.mjs', 'aura-noaa-receipt.mjs', 'text/javascript'],
