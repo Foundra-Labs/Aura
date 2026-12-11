@@ -41,6 +41,8 @@ Venue adapters are paused by default. Operators can set `AURA_ENABLED_VENUES` to
 
 **Official release examples** in the market desk replay the archived BLS December 2024 CPI release and the New York Fed’s SOFR record for January 2, 2025. Each example checks a pinned capture and validates the exact published field. The UI links to the original publisher and lets readers download the checked capture. Run `npm run test:official-sources` to repeat both checks offline. These examples are read-only. Future funded market rules need live capture, complete coverage and a committed edition policy. [BLS CPI release](https://www.bls.gov/news.release/archives/cpi_01152025.htm) · [New York Fed SOFR](https://www.newyorkfed.org/markets/reference-rates/sofr)
 
+The source repository also includes an offline Lean replay of a reviewed USGS earthquake catalog edition. The example checks the archived magnitude against an exact threshold. [USGS replay commands and evidence](AURA-USGS-ARCHIVE.md)
+
 The [source and asset notices](THIRD-PARTY-NOTICES.txt) include the terms and disclaimers for the publisher captures. [New York Fed Terms of Use](https://www.newyorkfed.org/privacy/termsofuse)
 
 ### Capture and replay the November 2026 CPI pick
