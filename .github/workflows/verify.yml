@@ -30,6 +30,21 @@ jobs:
         run: |
           lake build Foundra.AuraSportsOracle
           npm run test:aura-sports
+      - name: Replay the public sports example in Lean and the Solana VM
+        run: |
+          node --test scripts/sports-oracle-demo.test.mjs
+          npm run verify:sports-demo
+          jq -c . build/sports-lean-replay.json
+          jq -c . build/sports-solana-execution.json
+      - name: Save the verified public demo and its compiled program
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-sports-demo
+          path: |
+            build/public-oracle/
+            build/sports-receipt-anchor.so
+          if-no-files-found: error
+          retention-days: 30
       - run: npm run test:aura-feeds
       - run: npm run test:aura-link
       - run: npm run test:official-sources

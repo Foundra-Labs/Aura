@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f7fa">
+  <title>Aura · Sports result verifier</title>
+  <meta name="description" content="Replay a signed sports result and check the evidence in your browser. A fictional game demonstrates the Aura oracle.">
+  <link rel="stylesheet" href="./oracle.css">
+  <script type="module" src="./oracle.mjs"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="frame mast-inner"><a class="wordmark" href="./" aria-label="Aura oracle home">aura<span>Oracle</span></a><a class="evidence-nav" href="#evidence">Evidence files <span aria-hidden="true">↓</span></a></div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <h1>Replay a sports result</h1>
+      <p>Two fictional teams, one signed result. Check who reported the winner and see what changes when the evidence changes.</p>
+    </div>
+    <noscript><p class="notice">Enable JavaScript for the interactive replay. You can also download the original contract, result and replay reports from the evidence files below.</p></noscript>
+    <div class="desk">
+      <section class="panel event" aria-labelledby="event-title">
+        <div class="event-head"><span class="overline">Demo event</span><span class="fixture">Fictional teams</span></div>
+        <h2 id="event-title">Harbor <span>vs.</span> Ridge</h2>
+        <p class="rule">The contract asks <strong>“Did Harbor win?”</strong></p>
+        <div class="case-controls">
+          <label for="case-choice">Choose evidence to replay</label>
+          <select id="case-choice" disabled>
+            <option value="final">Original signed result</option>
+            <option value="tampered-winner">Change the winner</option>
+            <option value="wrong-signer">Use a different signer</option>
+            <option value="in-progress">Use an unfinished game</option>
+            <option value="other-event">Use a different game</option>
+          </select>
+          <p class="case-description" id="case-description">The demo publisher signed a final result declaring Harbor the winner.</p>
+          <button id="verify" type="button" disabled>Run checks <span aria-hidden="true">→</span></button>
+          <details class="submitted" id="submitted" hidden>
+            <summary>Inspect submitted result</summary>
+            <pre id="submitted-result"></pre>
+          </details>
+        </div>
+      </section>
+      <section class="panel checks" aria-labelledby="checks-title" aria-busy="true">
+        <h2 id="checks-title">Verification</h2>
+        <p class="headline" id="verdict" role="status">Waiting for evidence</p>
+        <p class="context" id="interpretation">The page compares the result with the contract for this game.</p>
+        <dl class="checklist">
+          <div><dt>Contract fingerprint</dt><dd id="contract-check">Waiting</dd></div>
+          <div><dt>Source key fingerprint</dt><dd id="key-check">Waiting</dd></div>
+          <div><dt>Result signature</dt><dd id="signature-check">Waiting</dd></div>
+          <div><dt>Lean rule replay</dt><dd id="lean-check">Waiting</dd></div>
+        </dl>
+        <p class="comparison" id="comparison" hidden></p>
+      </section>
+    </div>
+    <section class="rail panel" aria-labelledby="rail-title">
+      <div class="rail-primary"><span class="overline">Solana program replay</span><h2 id="rail-title">A record of the original result</h2>
+        <p>The test runs the Solana program in a local simulator. It writes a fingerprint of the contract, signed result and Lean decision to an account, then tries to overwrite it.</p></div>
+      <div class="rail-verification" aria-live="polite"><strong id="rail-status">Waiting for the replay report</strong><p id="rail-detail"></p>
+        <details id="rail-fingerprint" hidden><summary>Sealed fingerprint</summary><code id="rail-digest"></code></details></div>
+    </section>
+    <section class="files" id="evidence" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">Evidence files</h2>
+      <p>Your browser checks the signature. The reports record the Lean and local Solana runs. The publisher is a demo source.</p>
+      <p class="benchmark" id="benchmark" hidden></p>
+      <div class="file-links">
+        <a href="./evidence/contract.json">Event contract</a>
+        <a href="./evidence/final.json">Signed result</a>
+        <a href="./evidence/sports-lean-replay.json">Lean replay report</a>
+        <a href="./evidence/sports-solana-execution.json">Solana replay report</a>
+        <a href="https://github.com/Foundra-Labs/Aura/actions/workflows/verify.yml">Verification runs <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+  <footer><div class="frame">Foundra Labs <span>·</span> Aura Oracle</div></footer>
+</body>
+</html>

@@ -36,7 +36,8 @@
     "test:aura-rehearsal": "lake build Foundra.AuraRehearsal && npm run build:aura-static && lake env lean --run AuraRehearsalVectors.lean > build/aura-rehearsal-vectors.txt && node pilot/aura-rehearsal-smoke.mjs",
     "keeper:aura": "node --use-env-proxy pilot/aura-settlement-keeper.mjs",
     "verify:aura-market-example": "node --use-env-proxy verify-aura-market-example.mjs",
-    "verify:aura-rehearsal": "lake build aura-block-publisher && node --use-env-proxy verify-aura-rehearsal.mjs"
+    "verify:aura-rehearsal": "lake build aura-block-publisher && node --use-env-proxy verify-aura-rehearsal.mjs",
+    "verify:sports-demo": "lake build Foundra.AuraSportsOracle Foundra.ReceiptAnchor && mkdir -p build && node scripts/sports-oracle-demo.mjs > build/sports-lean-replay.json && lake exe lean-svm build Foundra.ReceiptAnchor Foundra.ReceiptAnchor.entrypoint -o build/sports-receipt-anchor.so --certify && node scripts/sports-solana-replay.mjs --report build/sports-solana-execution.json && node scripts/package-sports-demo.mjs"
   },
   "devDependencies": {
     "@solana-program/system": "0.14.0",
