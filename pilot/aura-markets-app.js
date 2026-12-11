@@ -84,6 +84,7 @@ const wallet = createWalletAccess(() => {
   }
   el('draft-connect-wallet').hidden = Boolean(address);
   restoreSavedPublishers(address);
+  updatePublisherLabel();
   updateWalletReply();
   el('publish-report').hidden = settlement?.record.status !== 'funded' ||
     !settlement.record.publishers.includes(wallet.account?.address);
@@ -172,6 +173,7 @@ function selectTemplate(selected, question = selected.question) {
   requestMaker = undefined;
   el('draft-wallet-request').hidden = true;
   el('request-invitee-wallet').hidden = true;
+  el('draft-free-pick').hidden = true;
   el('draft-rule-details').open = true;
   setDraftSides(yesNo);
   el('draft-live-quote').hidden = true;
@@ -230,7 +232,10 @@ function selectBoardEvent(event) {
   el('market-question').readOnly = true;
   el('market-target').readOnly = true;
   el('market-target').value = temperatureRuleText(event);
-  el('draft-source').textContent = event.sourceLabel + ' · Test SOL';
+  el('draft-source').textContent = `Locked source · ${event.sourceLabel}`;
+  const freePick = el('draft-free-pick');
+  freePick.href = `/markets/?${new URLSearchParams({ pick: event.id })}#picks`;
+  freePick.hidden = false;
   el('relative-deadlines').hidden = true;
   const deadlines = el('board-wager-deadlines');
   deadlines.textContent = `Pick closes ${event.closesAt}. The ticket quotes an earlier funding slot and a reporting window for the official archive. The program closes after the report slot.`;
@@ -361,7 +366,7 @@ renderCatalog('All');
 
 for (let index = 0; index < 3; index += 1) {
   const field = node('div', '', 'field');
-  const label = node('label', `Publisher ${index + 1} wallet`);
+  const label = node('label', `Reporter ${index + 1} wallet`);
   const input = document.createElement('input');
   input.id = `market-publisher-${index}`;
   input.maxLength = 44;
@@ -378,8 +383,8 @@ const isParticipant = address => typeof address === 'string' && address !== '111
 const publisherRoster = () => value('draft-publisher-roster').split(/[\s,]+/u).filter(Boolean);
 
 function checkPublishers(publishers, bettors) {
-  requireValue(publishers.length === 3 && publishers.every(isParticipant), 'Enter three valid Solana publisher addresses.');
-  requireValue(new Set([...bettors, ...publishers]).size === bettors.length + 3, 'Use distinct addresses for both bettors and all three publishers.');
+  requireValue(publishers.length === 3 && publishers.every(isParticipant), 'A test wager needs three valid devnet reporter addresses.');
+  requireValue(new Set([...bettors, ...publishers]).size === bettors.length + 3, 'Each reporter needs a separate wallet from the bettors and the other reporters.');
 }
 
 function readLocal(key) {
@@ -398,8 +403,9 @@ function writeLocal(key, value) {
 }
 
 function updatePublisherLabel() {
-  const count = new Set(publisherFields.map(value).filter(isParticipant)).size;
-  el('draft-publisher-label').textContent = count === 3 ? '3 selected' : 'Add 3 addresses';
+  const bettors = [wallet.account?.address, value('market-opponent')];
+  const count = new Set(publisherRoster().filter(address => isParticipant(address) && !bettors.includes(address))).size;
+  el('draft-publisher-label').textContent = count > 3 ? 'Choose 3 wallets' : `${count} of 3 added`;
 }
 
 function fillPublishers(addresses) {
@@ -421,7 +427,7 @@ function restoreSavedPublishers(maker) {
     checkPublishers(saved.addresses, bettors);
     fillPublishers(saved.addresses);
     automaticPublisherOwner = maker;
-    notice('draft-roster-notice', 'Restored your saved publishers. Confirm them before signing.');
+    notice('draft-roster-notice', 'Restored your saved reporters. Confirm them before signing.');
   } catch { /* The saved list may be unusable with this invitee. */ }
 }
 
@@ -436,7 +442,7 @@ function applyDraftPublishers() {
   checkPublishers(publishers, [...bettors]);
   automaticPublisherOwner = undefined;
   fillPublishers(publishers);
-  notice('draft-roster-notice', 'Three publishers added.');
+  notice('draft-roster-notice', 'Three reporters added.');
 }
 
 el('apply-draft-publishers').addEventListener('click', () => {
@@ -564,7 +570,7 @@ function reviewFields(market, quote) {
     [`${no} wallet`, market.noWallet], [`${yes} stake`, solText(market.yesStake)], [`${no} stake`, solText(market.noStake)],
     ...(market.payout ? [] : [['Potential winner payout', solText(market.yesStake + market.noStake)]]),
     ['Accept by slot', String(market.acceptBy)], ['Observation cutoff slot', String(market.cutoff)],
-    ['Report by slot', String(market.reportBy)], ['Publishers', market.publishers.join(' · ')]];
+    ['Report by slot', String(market.reportBy)], ['Result reporters', market.publishers.join(' · ')]];
   if (quote) pairs.push([`${yes} wallet funding debit`, solText(market.yesStake + BigInt(quote.rent) + BigInt(quote.fee))],
     [`${no} wallet funding debit`, solText(market.noStake)],
     [`Rent deposit paid by ${yes}`, solText(quote.rent)], [`Funding fee paid by ${yes}`, solText(quote.fee)]);
@@ -675,7 +681,7 @@ el('market-form').addEventListener('submit', event => {
     const roster = publisherRoster();
     try {
       requireValue(!roster.length || (roster.length === 3 && roster.every((address, index) => address === publishers[index])),
-        'Complete the publisher roster, or edit the addresses individually.');
+        'Enter three reporter wallet addresses, or edit the addresses individually.');
       checkPublishers(publishers, [yesWallet, noWallet]);
     } catch (error) {
       el('draft-publisher-settings').open = true;
@@ -862,7 +868,7 @@ function setBoardAudit(board, market) {
   if (board.publicQuote) link.searchParams.set('quote', 'public');
   link.hash = 'verify';
   share.href = link.href;
-  guidance.textContent = 'Replay the official archive to fill the verdict. Two named publishers must sign matching reports on devnet.';
+  guidance.textContent = 'Replay the locked source to fill the verdict. Two named reporters must sign matching reports on devnet.';
 }
 
 el('share-event-settlement').addEventListener('click', event => {
@@ -1190,11 +1196,12 @@ function applyWalletReply(link, event) {
         saved.publishers.every(isParticipant) && new Set([saved.maker, link.address, ...saved.publishers]).size === 5) {
       fillPublishers(saved.publishers);
     }
+    updatePublisherLabel();
     const ticket = new URL(location.href);
     ticket.hash = 'create';
     history.replaceState(history.state, '', ticket);
     el('create').scrollIntoView({ block: 'start' });
-    notice('draft-notice', 'Invitee added. Review the stakes and publishers before signing.');
+    notice('draft-notice', 'Invitee added. Review the stakes and result reporters before signing.');
   } catch (error) {
     notice('draft-notice', error.message, true);
   }

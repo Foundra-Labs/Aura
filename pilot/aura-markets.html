@@ -281,7 +281,7 @@
       <article class="panel editor" id="create" hidden>
         <div class="section-head"><h2>Wager ticket</h2><a class="button quiet" href="#picks">Back to picks</a></div>
         <p class="muted" id="draft-source"></p>
-        <p class="board-draft-funding"><strong>Test SOL only</strong><a href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a></p>
+        <p class="board-draft-funding"><strong>Test SOL only</strong><a href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a><a id="draft-free-pick" hidden>Pick for free without a wallet</a></p>
         <form id="market-form" class="wager-form">
           <div class="wager-fields">
           <div class="field"><label for="market-question">Question</label><textarea id="market-question" rows="2" required maxlength="280"></textarea></div>
@@ -338,21 +338,21 @@
             </div>
           </div>
           <details class="sources ticket-publishers" id="draft-publisher-settings">
-            <summary>Publishers <span class="ticket-publisher-status" id="draft-publisher-label">Add 3 addresses</span></summary>
+            <summary>Result reporters <span class="ticket-publisher-status" id="draft-publisher-label">0 of 3 added</span></summary>
             <div class="field">
-              <label for="draft-publisher-roster">Publisher roster</label>
-              <p class="muted" id="draft-roster-help">Paste three agreed devnet addresses. Two matching reports decide the payout.</p>
+              <label for="draft-publisher-roster">Reporter wallet addresses</label>
+              <p class="muted" id="draft-roster-help">One data source is enough. Three separate devnet wallets agree to report on that source. Two matching reports decide the payout.</p>
               <textarea id="draft-publisher-roster" aria-describedby="draft-roster-help" rows="3" maxlength="180" spellcheck="false" autocomplete="off" placeholder="One address per line"></textarea>
             </div>
             <div class="ticket-roster-actions">
-              <button id="apply-draft-publishers" class="button quiet" type="button">Use these publishers</button>
+              <button id="apply-draft-publishers" class="button quiet" type="button">Use these reporters</button>
               <p id="draft-roster-notice" role="status" hidden></p>
             </div>
             <details id="individual-publishers" class="sources">
               <summary>Edit addresses individually</summary>
               <div id="market-publishers"></div>
             </details>
-            <label class="odds-consent ticket-remember"><input id="remember-publishers" type="checkbox"><span>Remember these publishers on this device</span></label>
+            <label class="odds-consent ticket-remember"><input id="remember-publishers" type="checkbox"><span>Remember these reporters on this device</span></label>
           </details>
           <div class="ticket-deadlines">
             <p class="muted" id="challenge-deadlines" hidden></p>
