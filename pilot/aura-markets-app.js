@@ -687,6 +687,7 @@ el('market-form').addEventListener('input', event => {
     selectedReporterGroup = undefined;
     notice('draft-roster-notice');
     const publishers = publisherRoster();
+    publisherFields.forEach((id, index) => { el(id).value = publishers[index] ?? ''; });
     if (publishers.length === 3 && publishers.every(isParticipant)) {
       try { applyDraftPublishers(); }
       catch (error) { notice('draft-roster-notice', error.message, true); }
@@ -755,7 +756,7 @@ el('market-form').addEventListener('submit', event => {
     const publishers = publisherFields.map(value);
     const roster = publisherRoster();
     try {
-      requireValue(!roster.length || (roster.length === 3 && roster.every((address, index) => address === publishers[index])),
+      requireValue(roster.length === 3 && roster.every((address, index) => address === publishers[index]),
         'Enter three reporter wallet addresses, or edit the addresses individually.');
       checkPublishers(publishers, [yesWallet, noWallet]);
     } catch (error) {
