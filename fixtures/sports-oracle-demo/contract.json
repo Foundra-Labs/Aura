@@ -1,0 +1,19 @@
+{
+  "schema": "foundra-aura/sports-contract/v1",
+  "publicKey": "lQMhQr4bBbDZc132eVpVtcxZQ3cVstvlGBI4SJyWNak=",
+  "terms": {
+    "ruleVersion": "participant-wins-v1",
+    "sourceId": "foundra:demo-publisher",
+    "keyId": "88d16de1c18f22631a6a188a6aa86fd84d06efec88bfe02fac4f4dd6f5c26ff3",
+    "eventId": "demo:harbor-ridge:001",
+    "edition": "demo-record",
+    "revision": 1,
+    "participants": [
+      "harbor",
+      "ridge"
+    ],
+    "selection": "harbor",
+    "notBefore": 1767225600,
+    "notAfter": 1767312000
+  }
+}
