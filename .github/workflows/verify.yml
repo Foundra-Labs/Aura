@@ -24,6 +24,12 @@ jobs:
           auto-config: 'false'
           build: 'false'
       - run: npm ci
+      - name: Verify the event board and authenticated sports result replay
+        env:
+          AURA_TEST_SPORTS_LEAN: '1'
+        run: |
+          lake build Foundra.AuraSportsOracle
+          npm run test:aura-sports
       - run: npm run test:aura-feeds
       - run: npm run test:aura-link
       - run: npm run test:official-sources
