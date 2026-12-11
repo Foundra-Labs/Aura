@@ -47,25 +47,25 @@ def validTerms (t : Terms) : Bool :=
   let f := t.fixture
   t.ruleVersion == "participant-wins-v1" &&
     [f.sourceId, f.eventId, f.edition].all (fun id => !id.isEmpty) &&
-    f.keyId.length == 64 && f.keyId.toList.all ("0123456789abcdef".contains Â·) &&
-    decide (2 â‰¤ f.participants.length) && f.participants.all (fun id => !id.isEmpty) &&
+    f.keyId.length == 64 && f.keyId.toList.all (fun c => "0123456789abcdef".contains c) &&
+    decide (2 ≤ f.participants.length) && f.participants.all (fun id => !id.isEmpty) &&
     decide f.participants.Nodup && f.participants.contains t.selection &&
-    decide (t.notBefore â‰¤ t.notAfter)
+    decide (t.notBefore ≤ t.notAfter)
 
 /-- Inclusive publication interval, in epoch seconds. A different revision,
 participant order, edition, source, key, or event fails the same check. -/
-def matches (t : Terms) (o : Observation) : Bool :=
-  decide (t.fixture = o.fixture) && decide (t.notBefore â‰¤ o.publishedAt) &&
-    decide (o.publishedAt â‰¤ t.notAfter)
+def agreesWithTerms (t : Terms) (o : Observation) : Bool :=
+  decide (t.fixture = o.fixture) && decide (t.notBefore ≤ o.publishedAt) &&
+    decide (o.publishedAt ≤ t.notAfter)
 
-private def nonWinningStatus : Status â†’ Verdict
+private def nonWinningStatus : Status → Verdict
   | .scheduled | .inProgress | .postponed => .pending
   | .draw | .cancelled | .abandoned => .voided
   | .contested | .finalResult | .unknown => .unresolved
 
 private def classify (t : Terms) (o : Observation) : Verdict :=
   if o.status = .finalResult then
-    if o.winner âˆˆ t.fixture.participants then
+    if o.winner ∈ t.fixture.participants then
       if o.winner = t.selection then .yes else .no
     else .unresolved
   else if o.winner = "" then nonWinningStatus o.status else .unresolved
@@ -76,54 +76,54 @@ def evaluate (t : Terms) (observation : Option Observation) : Verdict :=
   if validTerms t then
     match observation with
     | none => .pending
-    | some o => if matches t o then classify t o else .unresolved
+    | some o => if agreesWithTerms t o then classify t o else .unresolved
   else .unresolved
 
 theorem exactFixtureAndWindow (t : Terms) (o : Observation) :
-    matches t o = true â†” t.fixture = o.fixture âˆ§
-      t.notBefore â‰¤ o.publishedAt âˆ§ o.publishedAt â‰¤ t.notAfter := by
-  simp only [matches, Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+    agreesWithTerms t o = true ↔ t.fixture = o.fixture ∧
+      t.notBefore ≤ o.publishedAt ∧ o.publishedAt ≤ t.notAfter := by
+  simp only [agreesWithTerms, Bool.and_eq_true, decide_eq_true_eq, and_assoc]
 
 theorem missingRemainsPending (t : Terms) (valid : validTerms t = true) :
     evaluate t none = .pending := by simp [evaluate, valid]
 
 theorem mismatchedEvidenceUnresolved (t : Terms) (o : Observation)
-    (wrong : matches t o = false) : evaluate t (some o) = .unresolved := by
+    (wrong : agreesWithTerms t o = false) : evaluate t (some o) = .unresolved := by
   by_cases valid : validTerms t = true <;> simp [evaluate, valid, wrong]
 
 private theorem neutralStatusCannotChoose (s : Status) :
-    nonWinningStatus s â‰  .yes âˆ§ nonWinningStatus s â‰  .no := by
+    nonWinningStatus s ≠ .yes ∧ nonWinningStatus s ≠ .no := by
   cases s <;> decide
 
 theorem yesExactly (t : Terms) (o : Observation) :
-    evaluate t (some o) = .yes â†” validTerms t = true âˆ§ matches t o = true âˆ§
-      o.status = .finalResult âˆ§ o.winner âˆˆ t.fixture.participants âˆ§ o.winner = t.selection := by
+    evaluate t (some o) = .yes ↔ validTerms t = true ∧ agreesWithTerms t o = true ∧
+      o.status = .finalResult ∧ o.winner ∈ t.fixture.participants ∧ o.winner = t.selection := by
   by_cases valid : validTerms t = true
-  Â· by_cases bound : matches t o = true
-    Â· by_cases final : o.status = .finalResult
-      Â· by_cases member : o.winner âˆˆ t.fixture.participants <;>
+  · by_cases bound : agreesWithTerms t o = true
+    · by_cases final : o.status = .finalResult
+      · by_cases member : o.winner ∈ t.fixture.participants <;>
           by_cases selected : o.winner = t.selection <;>
           simp_all [evaluate, classify]
-      Â· have neutral := (neutralStatusCannotChoose o.status).1
+      · have neutral := (neutralStatusCannotChoose o.status).1
         by_cases empty : o.winner = "" <;>
           simp [evaluate, classify, valid, bound, final, empty, neutral]
-    Â· simp [evaluate, valid, bound]
-  Â· simp [evaluate, valid]
+    · simp [evaluate, valid, bound]
+  · simp [evaluate, valid]
 
 theorem noExactly (t : Terms) (o : Observation) :
-    evaluate t (some o) = .no â†” validTerms t = true âˆ§ matches t o = true âˆ§
-      o.status = .finalResult âˆ§ o.winner âˆˆ t.fixture.participants âˆ§ o.winner â‰  t.selection := by
+    evaluate t (some o) = .no ↔ validTerms t = true ∧ agreesWithTerms t o = true ∧
+      o.status = .finalResult ∧ o.winner ∈ t.fixture.participants ∧ o.winner ≠ t.selection := by
   by_cases valid : validTerms t = true
-  Â· by_cases bound : matches t o = true
-    Â· by_cases final : o.status = .finalResult
-      Â· by_cases member : o.winner âˆˆ t.fixture.participants <;>
+  · by_cases bound : agreesWithTerms t o = true
+    · by_cases final : o.status = .finalResult
+      · by_cases member : o.winner ∈ t.fixture.participants <;>
           by_cases selected : o.winner = t.selection <;>
           simp_all [evaluate, classify]
-      Â· have neutral := (neutralStatusCannotChoose o.status).2
+      · have neutral := (neutralStatusCannotChoose o.status).2
         by_cases empty : o.winner = "" <;>
           simp [evaluate, classify, valid, bound, final, empty, neutral]
-    Â· simp [evaluate, valid, bound]
-  Â· simp [evaluate, valid]
+    · simp [evaluate, valid, bound]
+  · simp [evaluate, valid]
 
 namespace Tests
 
