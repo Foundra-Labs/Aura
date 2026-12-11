@@ -301,6 +301,7 @@
 @media (max-width: 360px) {
   .aura-board .wrap { width: calc(100% - 24px); }
   .aura-board .bar .board-navigation a { padding-inline: 6px; font-size: .72rem; }
+  .board-suggest { text-align: right; white-space: normal; line-height: 1.15; }
 }
 
 @media (prefers-reduced-motion: reduce) {

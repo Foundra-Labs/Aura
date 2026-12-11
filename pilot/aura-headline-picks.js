@@ -463,7 +463,12 @@ weatherView.addEventListener('change', () => {
   showAllRows = false;
   renderPicks().catch(() => {});
 });
-window.setInterval(() => { for (const { update } of cards.values()) update(); }, 15_000);
+window.setInterval(() => {
+  const focused = document.activeElement;
+  const heading = focused?.closest('.board-event')?.querySelector('h3');
+  for (const { update } of cards.values()) update();
+  if (heading && document.activeElement !== focused) heading.focus({ preventScroll: true });
+}, 15_000);
 window.setInterval(() => { renderPicks().catch(() => {}); }, 60_000);
 
 const creator = document.getElementById('pick-create-form');
