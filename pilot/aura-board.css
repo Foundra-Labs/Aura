@@ -299,6 +299,7 @@
   background: #fff;
 }
 .board-event .headline-rules summary { min-height: 28px; padding: 4px 0; }
+.board-event .headline-rules > .headline-source-link { display: inline-block; margin-inline-end: 12px; }
 .board-event .headline-actions { align-items: center; gap: 5px 12px; }
 .board-event .headline-actions .button { min-height: 32px; }
 .board-devnet-link {

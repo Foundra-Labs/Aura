@@ -64,12 +64,13 @@ const arsenalMatch = openFootballEvents.find(event => event.id === 'epl-2026-12-
 const arsenalFixture = { round: 'Matchday 16', date: '2026-12-19', team1: 'Arsenal FC', team2: 'Manchester United FC' };
 
 test('pins unique dated season events while preserving the existing Liverpool terms', async () => {
-  assert.equal(openFootballEvents.length, 239);
-  assert.equal(new Set(openFootballEvents.map(event => event.id)).size, 239);
+  const premierLeague = openFootballEvents.filter(event => event.leagueKey === 'epl');
+  assert.equal(premierLeague.length, 239);
+  assert.equal(new Set(openFootballEvents.map(event => event.id)).size, 907);
   assert.ok(openFootballEvents.every(event => event.category === 'Sports' && event.id.length <= 128 &&
     new Date(event.ruleData.date).toISOString().slice(0, 10) === event.ruleData.date));
-  assert.equal(openFootballEvents.filter(event => event.ruleData.date === '2026-12-12').length, 9);
-  assert.equal(openFootballEvents.filter(event => event.ruleData.date === '2026-12-19').length, 10);
+  assert.equal(premierLeague.filter(event => event.ruleData.date === '2026-12-12').length, 9);
+  assert.equal(premierLeague.filter(event => event.ruleData.date === '2026-12-19').length, 10);
   assert.equal(arsenalMatch.closesAt, '2026-12-19T00:00:00Z');
   assert.equal(arsenalMatch.resolvesAfter, '2026-12-20T00:00:00Z');
   assert.equal(arsenalMatch.captureThrough, '2026-12-27T00:00:00Z');
@@ -78,8 +79,30 @@ test('pins unique dated season events while preserving the existing Liverpool te
   assert.match(arsenalMatch.ruleData.scheduleSnapshotUrl, /\/e6744429ee395bc86f247348c6184bb08d4eb361\//);
   assert.equal(arsenalMatch.ruleData.scheduleSnapshotSha256, 'bb91f0ab3e8359df163bb9ec98549bfed85e200dd4c32f3bd606b5890d932dd2');
   assert.equal(arsenalMatch.sourceUrl, sportsEvent.sourceUrl);
-  assert.equal(openFootballEvents.at(-1).closesAt, '2027-05-29T22:30:00Z');
+  assert.equal(premierLeague.at(-1).closesAt, '2027-05-29T22:30:00Z');
   assert.equal(await upcomingTermsSha256(sportsEvent), 'c2ddb1def9fa5efd8bbb1ad1f3ab8cac6b413c53c93f29e3a63aea34387784da');
+});
+
+test('each continental league locks its own date, result feed, score and evidence window', () => {
+  for (const [key, length, file, zone] of [
+    ['laliga', 230, 'es.1.json', 'Europe/Madrid'],
+    ['serie-a', 240, 'it.1.json', 'Europe/Rome'],
+    ['bundesliga', 198, 'de.1.json', 'Europe/Berlin'],
+  ]) {
+    const events = openFootballEvents.filter(event => event.leagueKey === key);
+    assert.equal(events.length, length);
+    const [event] = events;
+    const rule = event.ruleData;
+    assert.ok(event.sourceUrl.endsWith('/' + file));
+    assert.ok(rule.scheduleSnapshotUrl.endsWith('/' + file));
+    assert.equal(rule.timezone, zone);
+    assert.equal(Date.parse(`${rule.date}T00:00:00Z`) - Date.parse(event.closesAt), 150 * 60_000);
+    const match = { date: rule.date, round: rule.stage, team1: rule.home, team2: rule.away, score: { ft: [2, 0] } };
+    const encodeFor = (name, row) => new TextEncoder().encode(JSON.stringify({ name, matches: [row] }));
+    assert.equal(event.replay(encodeFor(rule.league, match)).verdict, 'yes');
+    assert.equal(event.replay(encodeFor(rule.league, { ...match, date: '2027-07-01' })), null);
+    assert.throws(() => event.replay(encodeFor('Other league', match)), /committed league/);
+  }
 });
 
 test('a dated rule accepts only the exact fixture full-time result and preserves draws as No', () => {

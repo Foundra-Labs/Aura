@@ -61,6 +61,9 @@ test('the Sports feed rolls forward without changing the terms for an earlier fi
   const feed = await response.json();
   const sports = feed.events.filter(entry => entry.terms.category === 'Sports');
   assert.equal(sports.filter(entry => entry.status === 'open' && entry.terms.id.startsWith('epl-')).length, 19);
+  for (const [prefix, count] of [['laliga-', 20], ['serie-a-', 20], ['bundesliga-', 18]]) {
+    assert.equal(sports.filter(entry => entry.status === 'open' && entry.terms.id.startsWith(prefix)).length, count);
+  }
   const id = 'epl-2026-12-12-sunderland-afc-nottingham-forest-fc';
   const earliest = sports.find(entry => entry.terms.id === id);
   assert.equal(earliest.status, 'open');
@@ -69,6 +72,19 @@ test('the Sports feed rolls forward without changing the terms for an earlier fi
   assert.equal(await upcomingTermsSha256(findUpcomingEvent(id)), earliest.termsSha256);
   const closed = await serveUpcomingFeed(feedRequest(), time(earliest.terms.closesAt));
   assert.equal((await closed.json()).events.find(entry => entry.terms.id === id).status, 'closed');
+});
+
+test('the Sports feed exposes the next three pinned races and waits to collect until after race day', async () => {
+  const now = time('2026-12-11T12:00:00Z');
+  const response = await serveUpcomingFeed(feedRequest(), now);
+  const races = (await response.json()).events.filter(entry => entry.terms.id.startsWith('f1-'));
+  assert.deepEqual(races.map(({ terms }) => terms.id), ['f1-bahrain-2027-03-14', 'f1-saudi-arabia-2027-03-21', 'f1-australia-2027-04-04']);
+  assert.ok(races.every(entry => entry.status === 'open' && entry.terms.ruleData.sourceLicense === 'CC-BY-4.0'));
+  const event = findUpcomingEvent(races[0].terms.id);
+  const start = time(event.resolvesAfter);
+  assert.ok(!get(collectableUpcomingEvents(start - 1), event.id));
+  assert.ok(get(collectableUpcomingEvents(start), event.id));
+  assert.ok(!get(collectableUpcomingEvents(time(event.captureThrough) + 1), event.id));
 });
 
 test('a past rolling ID retains an archive URL after it leaves the visible feed', async () => {

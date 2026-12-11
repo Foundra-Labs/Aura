@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { collectableUpcomingEvents } from '../pilot/aura-upcoming-events.mjs';
 import { createUpcomingEvidence, readUpcomingBytes } from '../pilot/aura-upcoming-evidence.mjs';
+import { captureF1dbEvidence } from '../pilot/aura-f1db-events.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
 const timeoutMs = 15_000;
@@ -83,6 +84,12 @@ async function captureSource(url, fetcher, now) {
   }
 }
 
+async function captureEvent(event, fetcher, now) {
+  if (event.leagueKey !== 'formula-1') return captureSource(event.sourceUrl, fetcher, now);
+  const bytes = await captureF1dbEvidence(event, fetcher);
+  return bytes === null ? { status: 'pending' } : { bytes, capturedAt: now() };
+}
+
 export async function collectUpcomingEvidence(archiveDir, {
   events,
   fetcher = fetch,
@@ -129,8 +136,9 @@ export async function collectUpcomingEvidence(archiveDir, {
       }
 
       phase = 'source request';
-      if (!captures.has(event.sourceUrl)) captures.set(event.sourceUrl, await captureSource(event.sourceUrl, fetcher, now));
-      const capture = captures.get(event.sourceUrl);
+      const cacheKey = event.leagueKey === 'formula-1' ? event.id : event.sourceUrl;
+      if (!captures.has(cacheKey)) captures.set(cacheKey, await captureEvent(event, fetcher, now));
+      const capture = captures.get(cacheKey);
       if (capture.status) {
         outcomes.push({ id, ...capture });
         continue;

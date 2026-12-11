@@ -86,6 +86,7 @@ const copyField = document.getElementById('pick-share-link');
 const url = new URL(window.location.href);
 const openedId = url.searchParams.get('pick');
 const weatherView = document.getElementById('weather-state');
+const leagueView = document.getElementById('sports-league');
 for (const { state, stateName, city } of stateWeatherCities) {
   const option = element('option', `${stateName} · ${city}`);
   option.value = state;
@@ -93,8 +94,11 @@ for (const { state, stateName, city } of stateWeatherCities) {
 }
 const requestedView = url.searchParams.get('state');
 if ([...weatherView.options].some(option => option.value === requestedView)) weatherView.value = requestedView;
-let activeCategory = requestedView && weatherView.value !== 'featured' ? 'Weather' : 'All';
 const categoryOrder = ['Weather', 'Space weather', 'Sports', 'Earth science', 'Economy', 'Politics', 'Community'];
+const categoryKeyOf = category => category.toLowerCase().replaceAll(' ', '-');
+const requestedCategory = ['All', ...categoryOrder].find(category => categoryKeyOf(category) === url.searchParams.get('category'));
+let activeCategory = requestedCategory ?? (requestedView && weatherView.value !== 'featured' ? 'Weather' : 'All');
+let activeLeague = url.searchParams.get('league') ?? '';
 const firstPageSize = 8;
 let showAllRows = false;
 const incomingSide = url.searchParams.get('side');
@@ -332,13 +336,29 @@ function pickCard(headline) {
   link.rel = 'noopener noreferrer';
   resolution.append(element('summary', 'Rules & evidence'),
     element('p', `${temperature ? temperatureRuleText(headline.event) : rule} If the source publishes no clear result, the pick stays unresolved.`), link);
+  const scheduleUrl = headline.event?.ruleData.scheduleSnapshotUrl;
+  if (scheduleUrl) {
+    const schedule = element('a', 'Pinned schedule', 'headline-source-link');
+    schedule.href = scheduleUrl;
+    schedule.target = '_blank';
+    schedule.rel = 'noopener noreferrer';
+    resolution.append(schedule);
+  }
+  const { sourceLicense, sourceLicenseUrl } = headline.event?.ruleData ?? {};
+  if (sourceLicense && sourceLicenseUrl) {
+    const license = element('a', sourceLicense, 'headline-source-link');
+    license.href = sourceLicenseUrl;
+    license.target = '_blank';
+    license.rel = 'noopener noreferrer';
+    resolution.append(license);
+  }
   if (!headline.event && headline.replay) resolution.append(evidenceReplayForm(headline.replay));
   const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256, labels);
   if (upcomingReplay) resolution.append(upcomingReplay.section);
   const state = headline.event?.ruleData.state;
   const copy = element('div', '', 'board-event-copy');
-  const label = state ? `${category} · ${state}` : category === 'Sports' && headline.event?.ruleData.league
-    ? 'Sports · Premier League' : category;
+  const qualifier = state ?? headline.event?.leagueLabel;
+  const label = qualifier ? `${category} · ${qualifier}` : category;
   copy.append(element('p', label, 'headline-category'), heading);
   copy.append(element('p', source, 'board-feature-source'));
   if (temperature) {
@@ -410,6 +430,7 @@ if (openedId && topic && topic.length <= 1_600) {
 const cards = new Map();
 let renderedKey = '';
 let categoryKey;
+let leagueKey;
 let renderRequest = 0;
 let firstHiddenId;
 let focusMore = false;
@@ -432,10 +453,28 @@ function setCategories(topics) {
     button.setAttribute('aria-pressed', String(button.dataset.category === activeCategory));
   }
   document.getElementById('weather-filter').hidden = !['All', 'Weather'].includes(activeCategory);
+  document.getElementById('sports-filter').hidden = activeCategory !== 'Sports';
+}
+
+function setLeagues(topics) {
+  const leagues = new Map(topics.filter(topic => topic.event?.leagueKey)
+    .map(({ event }) => [event.leagueKey, event.leagueLabel]));
+  const entries = [...leagues].sort((left, right) => left[1].localeCompare(right[1]));
+  const key = entries.map(([key]) => key).join(',');
+  if (leagueKey === key) return;
+  const options = [['', 'All leagues'], ...entries].map(([value, label]) => {
+    const option = element('option', label);
+    option.value = value;
+    return option;
+  });
+  leagueView.replaceChildren(...options);
+  leagueView.value = leagues.has(activeLeague) ? activeLeague : '';
+  leagueKey = key;
 }
 
 function matchesFilters(topic, featuredStates) {
   if (activeCategory !== 'All' && categoryOf(topic) !== activeCategory) return false;
+  if (activeCategory === 'Sports' && leagueView.value && topic.event?.leagueKey !== leagueView.value) return false;
   if (statusView.value === 'open' && !pickIsOpen(topic)) return false;
   if (statusView.value === 'closed' && pickIsOpen(topic)) return false;
   const state = topic.event?.ruleData.state;
@@ -480,6 +519,7 @@ async function renderPicks() {
   const opened = preceding.find(headline => headline.id === openedId) ?? community;
   const topics = community ? [...preceding, community] : preceding;
   setCategories(topics);
+  setLeagues(topics);
   const active = new Set(topics.map(topic => topic.id));
   for (const [id, entry] of cards) {
     if (active.has(id)) continue;
@@ -499,7 +539,7 @@ async function renderPicks() {
   const rows = [...new Set([...leading, ...remaining])];
   firstHiddenId = rows[firstPageSize]?.id;
   const visibleRows = showAllRows ? rows : rows.slice(0, firstPageSize);
-  const nextKey = JSON.stringify([activeCategory, statusView.value, lead?.id, rows.length,
+  const nextKey = JSON.stringify([activeCategory, leagueView.value, statusView.value, lead?.id, rows.length,
     visibleRows.map(topic => topic.id), soon.map(topic => topic.id)]);
   if (nextKey === renderedKey) return;
   if (openedId && !opened) status.textContent = 'This pick link is invalid.';
@@ -526,7 +566,7 @@ async function renderPicks() {
   if (rowNodes.length !== board.children.length || rowNodes.some((card, index) => card !== board.children[index])) {
     board.replaceChildren(...rowNodes);
   }
-  const qualifier = activeCategory === 'Sports' ? ' sports' : '';
+  const qualifier = activeCategory === 'Sports' ? ` ${leagueView.value ? leagueView.selectedOptions[0].text : 'sports'}` : '';
   pickListTitle.textContent = ({ open: 'Upcoming', closed: 'Closed', all: 'All' }[statusView.value]) + qualifier + ' picks';
   pickCount.textContent = `${rows.length} ${rows.length === 1 ? 'pick' : 'picks'}`;
   pickEmpty.hidden = rows.length !== 0;
@@ -547,11 +587,23 @@ async function renderPicks() {
 await renderPicks();
 watchOfferQuotes(() => { for (const { updateQuote } of cards.values()) updateQuote(); },
   () => !board.closest('[data-board-view]').hidden);
+
+function saveFilters() {
+  const next = new URL(location.href);
+  next.searchParams.set('category', categoryKeyOf(activeCategory));
+  if (weatherView.value === 'featured') next.searchParams.delete('state');
+  else next.searchParams.set('state', weatherView.value);
+  if (activeCategory === 'Sports' && leagueView.value) next.searchParams.set('league', leagueView.value);
+  else next.searchParams.delete('league');
+  history.replaceState(history.state, '', next);
+}
+
 categories.addEventListener('click', event => {
   const category = event.target.closest('button[data-category]')?.dataset.category;
   if (!category || category === activeCategory) return;
   activeCategory = category;
   showAllRows = false;
+  saveFilters();
   renderPicks().catch(() => {});
 });
 statusView.addEventListener('change', () => {
@@ -564,10 +616,13 @@ showMore.addEventListener('click', () => {
   renderPicks().catch(() => {});
 });
 weatherView.addEventListener('change', () => {
-  const next = new URL(window.location.href);
-  if (weatherView.value === 'featured') next.searchParams.delete('state');
-  else next.searchParams.set('state', weatherView.value);
-  history.replaceState(history.state, '', next);
+  saveFilters();
+  showAllRows = false;
+  renderPicks().catch(() => {});
+});
+leagueView.addEventListener('change', () => {
+  activeLeague = leagueView.value;
+  saveFilters();
   showAllRows = false;
   renderPicks().catch(() => {});
 });

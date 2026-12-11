@@ -1,4 +1,5 @@
 import { openFootballFixtures, openFootballSchedule } from './aura-openfootball-fixtures.mjs';
+import { additionalOpenFootballLeagues } from './aura-openfootball-leagues.mjs';
 
 const ruleData = Object.freeze({
   parser: 'openfootball-full-time-v1',
@@ -60,6 +61,8 @@ function replay(bytes) {
 export const sportsEvent = Object.freeze({
   id: 'liverpool-leeds-2026-12-12',
   category: 'Sports',
+  leagueKey: 'epl',
+  leagueLabel: 'Premier League',
   question: 'Will Liverpool beat Leeds United in their December 12 Premier League match?',
   sourceLabel: 'OpenFootball community dataset · Premier League 2026/27',
   sourceUrl: 'https://raw.githubusercontent.com/openfootball/football.json/master/2026-27/en.1.json',
@@ -77,39 +80,44 @@ const clubName = name => name.replace(/ (?:AFC|FC)$/u, '');
 const clubSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/gu, '-');
 const utcTimestamp = time => new Date(time).toISOString().replace('.000Z', 'Z');
 
-function createFootballEvent(fixture) {
+function createFootballEvent(fixture, { prefix, label, timezone, schedule }) {
   const { round, date, home, away } = fixture;
   const homeName = clubName(home);
   const awayName = clubName(away);
   const dayStart = Date.parse(`${date}T00:00:00Z`);
-  // These months are on GMT throughout. For other months close before local midnight under GMT and BST.
-  const closesAt = utcTimestamp(dayStart - (['01', '02', '11', '12'].includes(date.slice(5, 7)) ? 0 : 90 * minutesMs));
+  // The fixture snapshots commit the local date only, so keep entry ahead of local midnight year-round.
+  const english = prefix === 'epl';
+  const leadMinutes = english ? (['01', '02', '11', '12'].includes(date.slice(5, 7)) ? 0 : 90) : 150;
+  const closesAt = utcTimestamp(dayStart - leadMinutes * minutesMs);
+  const dateBasis = english ? 'London' : timezone;
   const rule = Object.freeze({
     parser: 'openfootball-dated-full-time-v1',
-    league: openFootballSchedule.league,
+    league: schedule.league,
     stage: round,
     date,
-    timezone: 'Europe/London',
+    timezone,
     home,
     away,
     resultField: 'score.ft',
     criterion: ruleData.criterion,
-    scheduleSnapshotUrl: openFootballSchedule.snapshotUrl,
-    scheduleSnapshotSha256: openFootballSchedule.snapshotSha256,
-    sourceLicense: openFootballSchedule.license,
-    sourceLicenseUrl: openFootballSchedule.licenseUrl,
+    scheduleSnapshotUrl: schedule.snapshotUrl,
+    scheduleSnapshotSha256: schedule.snapshotSha256,
+    sourceLicense: schedule.license,
+    sourceLicenseUrl: schedule.licenseUrl,
     maxArchiveBytes: ruleData.maxArchiveBytes,
   });
   return Object.freeze({
-    id: `epl-${date}-${clubSlug(home)}-${clubSlug(away)}`,
+    id: `${prefix}-${date}-${clubSlug(home)}-${clubSlug(away)}`,
     category: 'Sports',
+    leagueKey: prefix,
+    leagueLabel: label,
     question: `Will ${homeName} beat ${awayName} on ${date}?`,
-    sourceLabel: 'OpenFootball community dataset · Premier League 2026/27',
-    sourceUrl: openFootballSchedule.resultsUrl,
+    sourceLabel: `OpenFootball community dataset · ${label} 2026/27`,
+    sourceUrl: schedule.resultsUrl,
     closesAt,
     resolvesAfter: utcTimestamp(dayStart + dayMs),
     captureThrough: utcTimestamp(dayStart + 8 * dayMs),
-    rule: `Yes if ${homeName} wins the full-time score. A draw or ${awayName} win gives No. Use OpenFootball’s score for the exact ${round} fixture dated ${date} in London. Picks close before the day’s play. A changed date, missing or ambiguous score, or nonfinal status stays unresolved.`,
+    rule: `Yes if ${homeName} wins the full-time score. A draw or ${awayName} win gives No. Use OpenFootball’s score for the exact ${round} fixture dated ${date} in ${dateBasis}. Picks close before the day’s play. A changed date, missing or ambiguous score, or nonfinal status stays unresolved.`,
     ruleData: rule,
     replay(bytes) {
       const result = replayFullTime(bytes, rule);
@@ -120,4 +128,8 @@ function createFootballEvent(fixture) {
   });
 }
 
-export const openFootballEvents = Object.freeze(openFootballFixtures.map(createFootballEvent));
+const premierLeague = { prefix: 'epl', label: 'Premier League', timezone: 'Europe/London',
+  schedule: openFootballSchedule, fixtures: openFootballFixtures };
+
+export const openFootballEvents = Object.freeze([premierLeague, ...additionalOpenFootballLeagues]
+  .flatMap(league => league.fixtures.map(fixture => createFootballEvent(fixture, league))));
