@@ -1,6 +1,6 @@
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
-import { serveUpcomingEvidence, upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
+import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 
 let gateway;
 
@@ -44,6 +44,7 @@ export default {
   async fetch(request, env) {
     const { pathname: path, search } = new URL(request.url);
     if (path === upcomingEvidencePath) return serveUpcomingEvidence(request);
+    if (path === upcomingFeedPath) return serveUpcomingFeed(request);
     if (isRetiredAuraLinkPath(path)) return response({ error: 'Not found.' }, 404);
     if (path === '/api/x-post') return readXPost(request, env);
     if (marketFeedPaths.has(path)) {

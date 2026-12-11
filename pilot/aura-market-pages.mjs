@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { retiredAuraLinkRoutes } from './aura-link-disabled.mjs';
-import { upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
+import { upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 
 const zone = 'foundraaura.com';
 const hostname = `markets.${zone}`;
@@ -129,7 +129,7 @@ async function configurePages(step) {
 const [step] = process.argv.slice(2);
 if (step === 'routes') {
   await writeFile(new URL('../build/direct-site/_routes.json', import.meta.url), JSON.stringify({
-    version: 1, include: ['/api/x-post', upcomingEvidencePath, ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
+    version: 1, include: ['/api/x-post', upcomingEvidencePath, upcomingFeedPath, ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
   }));
 } else if (step === 'verify') {
   await checkPagesSite();
