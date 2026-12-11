@@ -7,17 +7,19 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { marketTerms, templates } from './pilot/aura-market-catalog.js';
+import { measureBlockObservation } from './range-block-observation.mjs';
 
 const executable = fileURLToPath(new URL('./.lake/build/bin/aura-block-publisher', import.meta.url));
 const capture = JSON.parse(readFileSync(new URL('./fixtures/aura-market-example-devnet.json', import.meta.url), 'utf8'));
 const cutoff = 530292566;
+const devnetGenesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const sha256 = value => createHash('sha256').update(value, 'utf8').digest('hex');
 const captures = () => ({ ...structuredClone(capture), records: [
-  { method: 'getGenesisHash', params: [], result: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' },
+  { method: 'getGenesisHash', params: [], result: devnetGenesis },
   ...structuredClone(capture.records),
 ] });
 
-function setup(t) {
+function setup(t, cutoffSlot = cutoff) {
   const directory = mkdtempSync(join(tmpdir(), 'aura-block-publisher-test-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const termsPath = join(directory, 'terms.json');
@@ -28,7 +30,7 @@ function setup(t) {
     writeFileSync(fixturePath, JSON.stringify(fixture));
     const input = inputMode === 'file' ? 'ignore' : openSync(fixturePath, 'r');
     try {
-      const result = spawnSync(executable, [termsPath, String(cutoff), '--fixture', inputMode === 'file' ? fixturePath : '-'],
+      const result = spawnSync(executable, [termsPath, String(cutoffSlot), '--fixture', inputMode === 'file' ? fixturePath : '-'],
         { stdio: [input, 'pipe', 'pipe'], encoding: 'utf8', timeout: 5000 });
       assert.ifError(result.error);
       return { ...result, terms };
@@ -60,6 +62,62 @@ test('independent publishers reproduce browser-native Yes and No evidence from t
     }
     assert.equal(inputs[0].stdout, inputs[1].stdout);
   }
+});
+
+function windowFixture(start, tip, slots, parentSlot) {
+  const end = start + 63;
+  return { format: capture.format, records: [
+    { method: 'getGenesisHash', params: [], result: devnetGenesis },
+    { method: 'getSlot', params: [{ commitment: 'finalized' }], result: tip },
+    { method: 'getBlocks', params: [start, end, { commitment: 'finalized', minContextSlot: end }], result: slots },
+    { method: 'getBlock', params: [slots[0], {
+      commitment: 'finalized', encoding: 'json', transactionDetails: 'signatures', rewards: false,
+      maxSupportedTransactionVersion: 0,
+    }], result: { parentSlot, blockhash: '1'.repeat(32), signatures: [] } },
+  ] };
+}
+
+for (const start of [100, 104]) {
+  test('block observation boundaries for the 64-slot window beginning at ' + start, async () => {
+    const end = start + 63;
+    for (const tip of [end - 1, end, end + 7]) {
+      for (const first of [start, start + 4, end]) {
+        for (const slots of [[first], [first, first + 3]]) {
+          for (const parentSlot of [start - 3, start - 1, start, 0]) {
+            const { records } = windowFixture(start, tip, slots, parentSlot);
+            const rpc = async (method, params) => {
+              const record = records.find(r => r.method === method);
+              assert.ok(record, 'Unexpected RPC method ' + method);
+              assert.deepEqual(params, record.params);
+              return record.result;
+            };
+            const label = JSON.stringify({ start, tip, slots, parentSlot });
+            const observation = measureBlockObservation(rpc, start);
+            if (tip < end || slots.at(-1) > end || parentSlot >= start) {
+              await assert.rejects(observation, /still finalizing|invalid block list|parent before the window/, label);
+            } else {
+              const value = await observation;
+              assert.equal(value.windowEnd, String(end), label);
+              assert.equal(value.blockSlot, String(first), label);
+              assert.equal(value.parentSlot, String(parentSlot), label);
+              assert.deepEqual(value.bounds, ['0', '0'], label);
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+test('the Lean publisher accepts parent slot zero across skipped slots', t => {
+  const run = setup(t, 100);
+  const published = run(1, windowFixture(100, 163, [100], 0));
+  assert.equal(published.status, 0, published.stderr);
+  const document = JSON.parse(JSON.parse(published.stdout).document);
+  assert.equal(document.slot, 100);
+  assert.equal(document.parentSlot, 0);
+  assert.equal(document.count, 0);
+  assert.equal(document.verdict, 'no');
 });
 
 test('the publisher fails closed on invalid RPC window, duplicates, or genesis', t => {
