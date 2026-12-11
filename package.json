@@ -28,7 +28,7 @@
     "test:aura-feeds": "node pilot/market-feed-smoke.mjs",
     "test:aura-replay": "node --test aura-market-example-fixture.test.mjs",
     "test:aura-replay-board": "node --test pilot/aura-historical-oracles.test.mjs pilot/aura-treasury-oracles.test.mjs pilot/aura-prediction-request.test.mjs",
-    "test:aura-upcoming": "node --test pilot/aura-upcoming-*.test.mjs scripts/collect-upcoming-evidence.test.mjs",
+    "test:aura-upcoming": "node --test pilot/aura-upcoming-*.test.mjs pilot/aura-rolling-*.test.mjs scripts/collect-upcoming-evidence.test.mjs",
     "test:aura-link": "node --test pilot/aura-link-smoke.mjs",
     "test:official-sources": "node --test pilot/official-bls-cpi.test.mjs pilot/official-nyfed-sofr.test.mjs pilot/capture-official-source.test.mjs pilot/aura-cpi-pick.test.mjs pilot/aura-fed-pick.test.mjs",
     "capture:official-source": "node --use-env-proxy pilot/capture-official-source.mjs",

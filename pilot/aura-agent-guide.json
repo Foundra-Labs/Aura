@@ -32,6 +32,8 @@
   },
   "venueAvailability": { "path": "/api/market-feeds", "pausedExactRead": { "status": 503, "code": "source_disabled" } },
   "readEndpoints": [
+    { "path": "/api/aura-upcoming", "query": [], "format": "foundra-aura/upcoming-feed/v1",
+      "verification": "Approved event rules, exact source URLs, lock and capture windows, and SHA-256 fingerprints. Picks are device-local and free." },
     { "path": "/api/aura-upcoming-evidence", "query": ["id"], "format": "foundra-aura/upcoming-evidence/v1",
       "verification": "Replay the exact source bytes against the committed event terms and compare the displayed verdict. HTTP 404 while pending or unresolved." },
     { "path": "/api/aura-wagers", "query": [], "format": "foundra-aura/wager-board/v1", "pollSeconds": 30,

@@ -1,14 +1,16 @@
 import { cpiPickArchiveLimit, cpiPickRule, replayCpiPick } from './aura-cpi-pick.mjs';
 import { fedPickArchiveLimit, fedPickRule, replayFedPick } from './aura-fed-pick.mjs';
 import { replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
-import { upcomingEvents } from './aura-upcoming-events.mjs';
+import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 
-const scheduled = await Promise.all(upcomingEvents.map(async event => ({
-  ...event,
-  source: event.sourceLabel,
-  event,
-  termsSha256: await upcomingTermsSha256(event),
-})));
+async function scheduledHeadlines() {
+  const scheduled = upcomingPickEvents();
+  const sharedEvent = findUpcomingEvent(openedId);
+  if (sharedEvent && !scheduled.some(event => event.id === sharedEvent.id)) scheduled.push(sharedEvent);
+  return Promise.all(scheduled.map(async event => ({
+    ...event, source: event.sourceLabel, event, termsSha256: await upcomingTermsSha256(event),
+  })));
+}
 const headlines = [
   {
     id: 'goty-gta-vi-2026', category: 'Gaming', question: 'Will GTA VI win Game of the Year?',
@@ -309,22 +311,37 @@ function pickCard(headline) {
   return { card, update };
 }
 
-const preceding = [...scheduled, ...headlines];
-let opened = preceding.find(headline => headline.id === openedId);
 const topic = url.searchParams.get('topic');
-if (!opened && openedId && topic && topic.length <= 1_600) {
+let community;
+if (openedId && topic && topic.length <= 1_600) {
   try {
     const candidate = await communityTopic(JSON.parse(topic));
-    if (candidate.id === openedId) opened = candidate;
+    if (candidate.id === openedId) community = candidate;
   } catch { /* Invalid shared terms leave the regular board available. */ }
 }
-if (openedId && !opened) status.textContent = 'This pick link is invalid.';
-if (opened?.event && sharedSide && url.searchParams.get('terms') !== opened.termsSha256) {
-  status.textContent = 'This shared pick uses a different rule fingerprint.';
+let cards = [];
+let renderedIds = '';
+async function renderPicks() {
+  const preceding = [...await scheduledHeadlines(), ...headlines];
+  const opened = preceding.find(headline => headline.id === openedId) ?? community;
+  const topics = opened ? [opened, ...preceding.filter(headline => headline !== opened)] : preceding;
+  const nextIds = topics.map(headline => headline.id).join(',');
+  if (nextIds === renderedIds) return;
+  if (openedId && !opened) status.textContent = 'This pick link is invalid.';
+  if (opened?.event && sharedSide && url.searchParams.get('terms') !== opened.termsSha256) {
+    status.textContent = 'This shared pick uses a different rule fingerprint.';
+  }
+  const expanded = new Set(cards.filter(({ card }) => card.querySelector('details')?.open).map(({ card }) => card.id));
+  cards = topics.map(pickCard);
+  for (const { card } of cards) {
+    if (expanded.has(card.id)) card.querySelector('details').open = true;
+  }
+  board.replaceChildren(...cards.map(({ card }) => card));
+  renderedIds = nextIds;
 }
-const cards = (opened ? [opened, ...preceding.filter(headline => headline !== opened)] : preceding).map(pickCard);
-board.replaceChildren(...cards.map(({ card }) => card));
+await renderPicks();
 window.setInterval(() => { for (const { update } of cards) update(); }, 15_000);
+window.setInterval(() => { renderPicks().catch(() => {}); }, 60_000);
 
 const creator = document.getElementById('pick-create-form');
 const createStatus = document.getElementById('pick-create-status');
