@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0D0F14">
-  <meta name="description" content="Peer-to-peer predictions on Solana. Two named wallets agree on terms and evidence before funding a wager with test SOL on devnet.">
-  <title>Aura | Peer-to-peer predictions on Solana</title>
+  <meta name="description" content="Make free predictions on real events with Aura. See the decision rules and replay published results from public records.">
+  <title>Prediction board | Aura</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/markets/aura-mark.png">
@@ -13,7 +13,9 @@
   <link rel="stylesheet" href="/direct/style.css">
   <link rel="stylesheet" href="/markets/style.css">
   <link rel="stylesheet" href="/markets/terminal.css">
+  <link rel="stylesheet" href="/markets/board.css">
   <script src="/direct/kit.js"></script>
+  <script type="module" src="/markets/board-navigation.js"></script>
   <script type="module" src="/markets/app.js"></script>
   <script type="module" src="/markets/headline-picks.js"></script>
   <script type="module" src="/markets/terminal.js"></script>
@@ -22,75 +24,83 @@
   <script type="module" src="/markets/replay-board.mjs"></script>
   <script type="module" src="/markets/prediction-request-form.mjs"></script>
 </head>
-<body class="aura-terminal-page">
+<body class="aura-terminal-page aura-board">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="bar" id="top">
     <div class="bar-inner wrap">
       <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
-      <nav aria-label="Main navigation">
-        <a href="#wagers" aria-current="page">Wager board</a><a href="#picks">Picks</a><a href="/oracle/">Oracle</a><a href="#terminal">Practice</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
+      <nav class="board-navigation" aria-label="Main navigation">
+        <a href="#picks" data-board-link="picks" aria-current="page">Picks</a>
+        <a href="#evidence" data-board-link="evidence">Evidence</a>
+        <a href="#devnet" data-board-link="devnet">Devnet</a>
       </nav>
-      <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span><button class="button quiet" id="wallet-button" type="button">Connect wallet</button></div>
+      <a class="board-suggest" href="#request-prediction">Suggest a pick</a>
     </div>
   </header>
 
-  <main class="wrap" id="main-content">
-    <section class="market-masthead" aria-labelledby="page-title">
-      <div class="masthead-copy">
-        <h1 id="page-title">Take the other side.</h1>
-        <p class="masthead-tagline">Peer-to-peer predictions on Solana</p>
-        <p>Pick a side on a real event and send it to a friend. Try a two-wallet wager on devnet when you want to test the wallet flow.</p>
-        <div class="masthead-actions"><a class="button primary" href="#wagers">Open wager board <span class="aura-arrow" aria-hidden="true"></span></a><a class="button quiet" href="#picks">Make a pick</a></div>
-      </div>
-      <p class="masthead-network"><span aria-hidden="true"></span> Solana devnet · Test SOL only · No cash value or prizes</p>
-    </section>
-
-    <section class="site-section wager-board" id="wagers" aria-labelledby="wagers-title">
-      <div class="section-head wager-board-header">
-        <div><h2 id="wagers-title">Aura wager board</h2><p>Publicly listed wagers and verified settlements on Solana devnet.</p></div>
-        <div class="controls wager-board-actions">
-          <a class="button quiet" href="#picks">Upcoming picks</a>
-          <a class="button quiet" href="#replay-demos">Replay demos</a>
-          <a class="button quiet" href="#request-prediction">Request a prediction</a>
-          <button class="button quiet" type="button" id="wagers-refresh">Refresh board</button>
-        </div>
-      </div>
-      <div class="wager-columns">
-        <section class="wager-column" aria-labelledby="wagers-open-title">
-          <div class="wager-column-head"><h3 id="wagers-open-title">Open wagers</h3><span id="wagers-count" hidden></span></div>
-          <p class="feed-status" id="wagers-status" role="status">Checking public wagers…</p>
-          <ul class="wager-list" id="wagers-open" hidden></ul>
-          <div class="wager-empty" id="wagers-empty" hidden>
-            <p>No public wagers are open right now.</p>
-            <a class="button quiet" href="#catalog">Draft a test wager</a>
+  <main class="wrap" id="main-content" tabindex="-1">
+    <div data-board-view="picks">
+      <section id="picks" aria-labelledby="picks-title">
+        <header class="board-intro">
+          <div>
+            <h1 id="picks-title" tabindex="-1">Prediction board</h1>
+            <p>Make free picks on real events and replay published results.</p>
           </div>
-          <p class="wager-note">Both named wallets fund a wager before it can appear here. Invite links stay with the participants.</p>
-        </section>
-        <section class="wager-column" aria-labelledby="wagers-activity-title">
-          <div class="wager-column-head"><h3 id="wagers-activity-title">Verified activity</h3><a href="/api/aura-feed">Settlement feed</a></div>
-          <p class="feed-status" id="wagers-activity-status" role="status">Checking finalized settlements…</p>
-          <ul class="wager-list" id="wagers-activity" hidden></ul>
-          <a class="button quiet" href="/oracle/">Replay a devnet settlement</a>
-        </section>
-      </div>
-      <noscript><p class="inline-message">Enable JavaScript to read the current board, or open the <a href="/api/aura-wagers">wager board feed</a>.</p></noscript>
-    </section>
+          <a class="board-text-link" href="#replay-demos">Explore past results</a>
+        </header>
+        <section class="board-feature" id="featured-pick" aria-label="Featured prediction" hidden></section>
 
-    <section class="site-section" id="replay-demos" aria-labelledby="replay-demos-title">
-      <div class="section-head"><div>
-        <h2 id="replay-demos-title">Replay demo predictions</h2>
-        <p>Pick a side, then check the result against an archived public record. No wallet needed.</p>
-      </div></div>
-      <div class="headline-grid" id="replay-demo-cards"></div>
-      <noscript><p class="inline-message">Enable JavaScript to replay the outcomes in your browser.</p></noscript>
-      <details class="replay-note">
-        <summary>How the replay works</summary>
-        <p>Aura checks the SHA-256 hash of each saved capture, then applies the published decision rule. The hash confirms the saved bytes. The result still depends on the original publisher’s record.</p>
+        <div class="board-toolbar">
+          <div class="board-categories" id="pick-categories" role="group" aria-label="Filter by category"></div>
+          <div class="board-selectors">
+            <div class="field" id="weather-filter">
+              <label for="weather-state">Weather location</label>
+              <select id="weather-state">
+                <option value="featured">Featured states</option>
+                <option value="all">All 50 states</option>
+              </select>
+            </div>
+            <div class="field" id="pick-status-filter">
+              <label for="pick-status-view">Status</label>
+              <select id="pick-status-view">
+                <option value="open">Open picks</option>
+                <option value="closed">Closed picks</option>
+                <option value="all">All picks</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <section class="board-list-section" aria-labelledby="pick-list-title">
+          <div class="board-list-heading">
+            <h2 id="pick-list-title" tabindex="-1">Upcoming picks</h2>
+            <p class="board-results" id="pick-count" role="status"></p>
+          </div>
+          <p id="pick-empty" class="board-empty" hidden></p>
+          <div class="board-event-list" id="headline-picks"></div>
+          <div class="board-more">
+            <button id="pick-show-more" class="button quiet" type="button" hidden>Show more</button>
+          </div>
+          <p id="pick-share-status" role="status" class="board-results"></p>
+          <input id="pick-share-link" aria-label="Shareable pick link" readonly hidden>
+        </section>
+      <details class="board-disclosure" id="pick-creator">
+        <summary>Create a practice challenge</summary>
+        <form id="pick-create-form">
+          <div class="field"><label for="pick-question">Yes or No question</label><input id="pick-question" name="question" minlength="10" maxlength="160" required></div>
+          <div class="field"><label for="pick-rule">What result means Yes or No?</label><textarea id="pick-rule" name="rule" rows="2" maxlength="350" required></textarea></div>
+          <div class="form-grid">
+            <div class="field"><label for="pick-source">Decision source URL</label><input id="pick-source" name="sourceUrl" type="url" maxlength="250" placeholder="https://" required></div>
+            <div class="field"><label for="pick-close">Close picks at your local time</label><input id="pick-close" name="closesAt" type="datetime-local" required></div>
+          </div>
+          <button type="submit" class="button primary">Create pick link</button>
+          <p id="pick-create-status" role="status"></p>
+        </form>
       </details>
+      <noscript><p class="inline-message">Enable JavaScript to make and share a pick.</p></noscript>
     </section>
 
     <section class="site-section" id="request-prediction" aria-labelledby="request-prediction-title">
-      <details class="panel">
+      <details class="board-disclosure">
         <summary id="request-prediction-title">Request a prediction</summary>
         <p class="muted">Propose a Yes or No question with public evidence someone else can replay. Open an email draft to Foundra and send it for review.</p>
         <form id="prediction-request" aria-describedby="prediction-request-help" hidden>
@@ -116,47 +126,25 @@
       </details>
     </section>
 
-    <section class="site-section" id="picks" aria-labelledby="picks-title">
-      <div class="section-head"><div><h2 id="picks-title">Pick upcoming events</h2><p>Pick Yes or No before the deadline and replay the outcome when evidence is available. Picks are saved on this device. Free to play, with no wallet or prizes.</p></div><a class="button quiet" href="/api/aura-upcoming">Upcoming picks feed</a></div>
-      <div class="field" id="weather-filter">
-        <label for="weather-state">Weather in all 50 states</label>
-        <select id="weather-state">
-          <option value="featured">Featured cities</option>
-          <option value="all">All 50 states</option>
-        </select>
-      </div>
-      <div class="headline-grid" id="headline-picks"></div>
-      <p id="pick-share-status" role="status"></p>
-      <input id="pick-share-link" aria-label="Shareable pick link" readonly hidden>
-      <details class="panel" id="pick-creator">
-        <summary>Create a practice challenge</summary>
-        <form id="pick-create-form">
-          <div class="field"><label for="pick-question">Yes or No question</label><input id="pick-question" name="question" minlength="10" maxlength="160" required></div>
-          <div class="field"><label for="pick-rule">What result means Yes or No?</label><textarea id="pick-rule" name="rule" rows="2" maxlength="350" required></textarea></div>
-          <div class="form-grid">
-            <div class="field"><label for="pick-source">Decision source URL</label><input id="pick-source" name="sourceUrl" type="url" maxlength="250" placeholder="https://" required></div>
-            <div class="field"><label for="pick-close">Close picks at your local time</label><input id="pick-close" name="closesAt" type="datetime-local" required></div>
-          </div>
-          <button type="submit" class="button primary">Create pick link</button>
-          <p id="pick-create-status" role="status"></p>
-        </form>
-      </details>
-      <noscript><p class="inline-message">Enable JavaScript to make and share a pick.</p></noscript>
-    </section>
+    </div>
 
-    <details class="panel" id="test-tools">
-      <summary>Wallet test tools</summary>
-    <section id="challenges" aria-labelledby="challenge-title">
-      <div class="section-head feed-heading">
-        <div><h2 id="challenge-title">Solana block-count fixtures</h2><p>Exercise two-wallet funding, publishing, and settlement with test SOL.</p></div>
-        <button type="button" class="button quiet" id="challenge-refresh">Refresh slot</button>
-      </div>
-      <p class="feed-status" id="challenge-status" role="status">Checking the finalized Solana devnet slot…</p>
-      <div class="challenge-grid" id="challenge-grid"></div>
-      <p id="challenge-share-status" role="status"></p>
-      <input id="challenge-share-link" aria-label="Shareable challenge link" readonly hidden>
+    <div data-board-view="evidence">
+      <header class="board-intro" id="evidence">
+        <div><h1 tabindex="-1">Evidence</h1><p>Replay public records and check Solana devnet settlements.</p></div>
+        <a class="board-text-link" href="/methodology/">Methodology</a>
+      </header>
+    <section class="site-section" id="replay-demos" aria-labelledby="replay-demos-title">
+      <div class="section-head"><div>
+        <h2 id="replay-demos-title">Replay predictions</h2>
+        <p>Pick a side, then check the result against an archived public record. No wallet needed.</p>
+      </div></div>
+      <div class="board-replay-list" id="replay-demo-cards"></div>
+      <noscript><p class="inline-message">Enable JavaScript to replay the outcomes in your browser.</p></noscript>
+      <details class="replay-note">
+        <summary>How the replay works</summary>
+        <p>Aura checks the SHA-256 hash of each saved capture, then applies the published decision rule. The hash confirms the saved bytes. The result still depends on the original publisher’s record.</p>
+      </details>
     </section>
-    </details>
 
     <section class="site-section" id="official-releases" aria-labelledby="official-release-title">
       <div class="section-head feed-heading">
@@ -164,6 +152,88 @@
       </div>
       <div class="official-release-grid" id="official-release-records"></div>
       <noscript><p>Enable JavaScript to replay the captured records.</p></noscript>
+    </section>
+    <section class="site-section board-workspace" aria-label="Verify a settlement">
+      <article class="panel editor" id="verify">
+        <h2>Verify a settlement</h2>
+        <p class="muted">Follow finalized reports, evidence, and payouts on Solana.</p>
+        <form id="audit-form"><div class="field"><label for="audit-market">Aura v3 market address</label><input id="audit-market" required maxlength="44" spellcheck="false" autocomplete="off" placeholder="Solana market address"></div><button type="submit" class="button quiet">Read finalized record</button></form>
+        <div class="controls"><button id="load-proof-example" type="button" class="button quiet">Verify the devnet example</button><button id="watch-market" type="button" class="button quiet" aria-pressed="false">Follow market</button></div>
+        <p class="inline-message" id="watch-notice" role="status" hidden></p>
+        <details class="sources"><summary>Open a saved proof bundle</summary><div class="field"><label for="proof-bundle">Aura proof JSON</label><input id="proof-bundle" type="file" accept="application/json,.json"></div><button id="load-proof-bundle" type="button" class="button quiet">Verify bundle on devnet</button></details>
+        <p class="inline-message" id="audit-notice" role="status" hidden></p>
+        <div id="audit-market-summary" class="market-review" hidden>
+          <p id="audit-result" class="payout" role="status"></p><dl class="terms" id="audit-market-data"></dl>
+          <div class="form-grid">
+            <div class="field"><label for="terms-file">Exact terms file</label><input id="terms-file" type="file"></div>
+            <div class="field"><label for="evidence-file">Exact evidence file</label><input id="evidence-file" type="file"></div>
+          </div>
+          <div class="controls">
+            <button id="fetch-market-evidence" type="button" class="button quiet" hidden>Read finalized block evidence</button>
+            <button id="save-market-evidence" type="button" class="button quiet" hidden>Download source evidence</button>
+          </div>
+          <p class="inline-message" id="proof-status" role="status"></p>
+          <p class="muted">The account records publisher agreements. Checking whether external evidence answers the question requires the agreed source.</p>
+          <details class="sources" id="publish-report" hidden><summary>Submit a publisher report</summary><div class="field"><label for="report-outcome">Verdict</label><select id="report-outcome"><option value="yes">Yes</option><option value="no">No</option><option value="void">Void</option></select></div><button id="publish-proof" type="button" class="button quiet">Sign report with reviewed evidence</button></details>
+          <div class="controls"><button id="close-market" type="button" class="button quiet">Close after reporting ends</button><button id="download-proof" type="button" class="button quiet" disabled>Download matching proof bundle</button></div>
+        </div>
+      </article>
+    </section>
+    </div>
+    <div data-board-view="devnet">
+      <header class="board-intro" id="devnet">
+        <div><h1 tabindex="-1">Devnet lab</h1><p>Test SOL only · No cash value or prizes</p></div>
+        <button class="button primary" id="wallet-button" type="button">Connect wallet</button>
+      </header>
+      <nav class="board-local-nav" aria-label="Devnet tools">
+        <a href="#wagers">Public wagers</a>
+        <a href="#catalog">Create</a>
+        <a href="#invite">Open an invite</a>
+        <a href="#terminal">Practice trading</a>
+        <a href="#verify">Verify</a>
+      </nav>
+    <section class="site-section wager-board" id="wagers" aria-labelledby="wagers-title">
+      <div class="section-head wager-board-header">
+        <div><h2 id="wagers-title">Public devnet wagers</h2><p>Publicly listed wagers and verified settlements on Solana devnet.</p></div>
+        <div class="controls wager-board-actions">
+          <button class="button quiet" type="button" id="wagers-refresh">Refresh board</button>
+        </div>
+      </div>
+      <div class="wager-columns">
+        <section class="wager-column" aria-labelledby="wagers-open-title">
+          <div class="wager-column-head"><h3 id="wagers-open-title">Open wagers</h3><span id="wagers-count" hidden></span></div>
+          <p class="feed-status" id="wagers-status" role="status">Checking public wagers…</p>
+          <ul class="wager-list" id="wagers-open" hidden></ul>
+          <div class="wager-empty" id="wagers-empty" hidden>
+            <p>No public wagers are open right now.</p>
+            <a class="button quiet" href="#catalog">Draft a test wager</a>
+          </div>
+          <p class="wager-note">Both named wallets fund a wager before it can appear here. Invite links stay with the participants.</p>
+        </section>
+        <section class="wager-column" aria-labelledby="wagers-activity-title">
+          <div class="wager-column-head"><h3 id="wagers-activity-title">Verified activity</h3><a href="/api/aura-feed">Settlement feed</a></div>
+          <p class="feed-status" id="wagers-activity-status" role="status">Checking finalized settlements…</p>
+          <ul class="wager-list" id="wagers-activity" hidden></ul>
+          <a class="button quiet" href="/oracle/">Replay a devnet settlement</a>
+        </section>
+      </div>
+      <noscript><p class="inline-message">Enable JavaScript to read the current board, or open the <a href="/api/aura-wagers">wager board feed</a>.</p></noscript>
+    </section>
+
+    <section class="site-section board-workspace" aria-label="Open a signed invite">
+      <article class="panel editor" id="invite">
+        <h2>Open an invite</h2>
+        <p class="muted">Review the signed terms and exact stakes before funding.</p>
+        <form id="invite-form"><div class="field"><label for="incoming-invite">Aura market invite link</label><input id="incoming-invite" required maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Paste a link from the Yes wallet"></div><button type="submit" class="button quiet">Review invite</button></form>
+        <div id="invite-review" class="market-review" hidden>
+          <dl class="terms" id="invite-commitments"></dl><details class="sources"><summary>Exact terms document</summary><pre id="invite-document"></pre></details>
+          <label id="invite-odds-confirmation" class="odds-consent" hidden><input id="invite-odds-agreed" type="checkbox"> <span>I agree to the exact wager odds and stakes shown above.</span></label>
+          <button id="accept-market" class="button primary" type="button">Connect No wallet</button>
+        </div>
+        <p class="inline-message" id="invite-notice" role="status" hidden></p>
+        <div class="controls" id="funding-links" hidden><a id="funding-transaction" class="button quiet" target="_blank" rel="noopener noreferrer">View funding transaction</a> <a id="funding-record" class="button primary" href="#verify">Follow settlement</a></div>
+      </article>
+
     </section>
       <article class="panel editor" id="create" hidden>
         <div class="section-head"><h2>Wager ticket</h2><a class="button quiet" href="#picks">Back to picks</a></div>
@@ -335,45 +405,21 @@
       </details>
     </section>
 
-    <section class="market-workspace site-section" aria-label="Invites and settlements">
-      <article class="panel editor" id="invite">
-        <h2>Open an invite</h2>
-        <p class="muted">Review the signed terms and exact stakes before funding.</p>
-        <form id="invite-form"><div class="field"><label for="incoming-invite">Aura market invite link</label><input id="incoming-invite" required maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Paste a link from the Yes wallet"></div><button type="submit" class="button quiet">Review invite</button></form>
-        <div id="invite-review" class="market-review" hidden>
-          <dl class="terms" id="invite-commitments"></dl><details class="sources"><summary>Exact terms document</summary><pre id="invite-document"></pre></details>
-          <label id="invite-odds-confirmation" class="odds-consent" hidden><input id="invite-odds-agreed" type="checkbox"> <span>I agree to the exact wager odds and stakes shown above.</span></label>
-          <button id="accept-market" class="button primary" type="button">Connect No wallet</button>
-        </div>
-        <p class="inline-message" id="invite-notice" role="status" hidden></p>
-        <div class="controls" id="funding-links" hidden><a id="funding-transaction" class="button quiet" target="_blank" rel="noopener noreferrer">View funding transaction</a> <a id="funding-record" class="button primary" href="#verify">Follow settlement</a></div>
-      </article>
-
-      <article class="panel editor" id="verify">
-        <h2>Verify a settlement</h2>
-        <p class="muted">Follow finalized reports, evidence, and payouts on Solana.</p>
-        <form id="audit-form"><div class="field"><label for="audit-market">Aura v3 market address</label><input id="audit-market" required maxlength="44" spellcheck="false" autocomplete="off" placeholder="Solana market address"></div><button type="submit" class="button quiet">Read finalized record</button></form>
-        <div class="controls"><button id="load-proof-example" type="button" class="button quiet">Verify the devnet example</button><button id="watch-market" type="button" class="button quiet" aria-pressed="false">Follow market</button></div>
-        <p class="inline-message" id="watch-notice" role="status" hidden></p>
-        <details class="sources"><summary>Open a saved proof bundle</summary><div class="field"><label for="proof-bundle">Aura proof JSON</label><input id="proof-bundle" type="file" accept="application/json,.json"></div><button id="load-proof-bundle" type="button" class="button quiet">Verify bundle on devnet</button></details>
-        <p class="inline-message" id="audit-notice" role="status" hidden></p>
-        <div id="audit-market-summary" class="market-review" hidden>
-          <p id="audit-result" class="payout" role="status"></p><dl class="terms" id="audit-market-data"></dl>
-          <div class="form-grid">
-            <div class="field"><label for="terms-file">Exact terms file</label><input id="terms-file" type="file"></div>
-            <div class="field"><label for="evidence-file">Exact evidence file</label><input id="evidence-file" type="file"></div>
-          </div>
-          <div class="controls">
-            <button id="fetch-market-evidence" type="button" class="button quiet" hidden>Read finalized block evidence</button>
-            <button id="save-market-evidence" type="button" class="button quiet" hidden>Download source evidence</button>
-          </div>
-          <p class="inline-message" id="proof-status" role="status"></p>
-          <p class="muted">The account records publisher agreements. Checking whether external evidence answers the question requires the agreed source.</p>
-          <details class="sources" id="publish-report" hidden><summary>Submit a publisher report</summary><div class="field"><label for="report-outcome">Verdict</label><select id="report-outcome"><option value="yes">Yes</option><option value="no">No</option><option value="void">Void</option></select></div><button id="publish-proof" type="button" class="button quiet">Sign report with reviewed evidence</button></details>
-          <div class="controls"><button id="close-market" type="button" class="button quiet">Close after reporting ends</button><button id="download-proof" type="button" class="button quiet" disabled>Download matching proof bundle</button></div>
-        </div>
-      </article>
+    <details class="panel" id="test-tools">
+      <summary>Wallet test tools</summary>
+    <section id="challenges" aria-labelledby="challenge-title">
+      <div class="section-head feed-heading">
+        <div><h2 id="challenge-title">Solana block-count fixtures</h2><p>Exercise two-wallet funding, publishing, and settlement with test SOL.</p></div>
+        <button type="button" class="button quiet" id="challenge-refresh">Refresh slot</button>
+      </div>
+      <p class="feed-status" id="challenge-status" role="status">Checking the finalized Solana devnet slot…</p>
+      <div class="challenge-grid" id="challenge-grid"></div>
+      <p id="challenge-share-status" role="status"></p>
+      <input id="challenge-share-link" aria-label="Shareable challenge link" readonly hidden>
     </section>
+    </details>
+
+    </div>
   </main>
 
   <footer class="wrap footer">

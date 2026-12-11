@@ -13,11 +13,15 @@ For the current free board the collector saves the first valid capture in the st
 | Two eligible reports conflict, the source row is malformed, or the fixed window is incomplete | Leave the event unresolved until a qualifying capture arrives. |
 | The deadline passes before the required evidence is available | Record an unresolved outcome. |
 
-## Decentralized review for a future release
+## Evidence-first dispute design
 
-Name three independently operated publishers in the terms along with the report deadline and a two-of-three threshold. Each publisher checks the locked rule, captures the authorized source, and reruns the same verifier. Each should sign a canonical record that includes the rule fingerprint, source edition, normalized observation, and outcome. Their raw evidence captures remain available with individual hashes and provenance. Canonicalization must define exactly which source fields can vary between equivalent captures.
+Two colluding reviewers can sign a false record. Reviewers who agree can also share the same faulty source. Their signatures establish who endorsed a record. An event should only settle through the evidence and verifier it committed to before the first pick.
 
-Require two matching signatures over one decision record. Conflicting observations can reach consensus only through the rule's precommitted correction or fallback procedure. Where a record cannot reach quorum by the deadline, the outcome remains unresolved. For an escrow contract, make the refund rule explicit. The Aura devnet contract already demonstrates two matching reports and no-quorum refunds. The current free board uses the hosted public archive. Independent publisher operation, signed normalization and authority coordination would be a separate release. [Aura contract and proof scope](AURA-PROOF-MARKET.md)
+1. Commit the permitted sources, evidence formats, cutoffs, deterministic verifier, and any correction or fallback order before opening. Where a source supplies a verifiable signature or an on-chain proof, check that proof against the committed identity or chain.
+2. Let anyone publish or challenge a proposed outcome by supplying the original evidence, hashes, and a reproducible check against the same rule. Fix the challenge window and evidence deadline in advance. Use signatures as attributed attestations about particular records.
+3. Accept a result only when admissible evidence produces a unique verdict under the locked rule. A conflict may be resolved through the committed correction or fallback procedure. If evidence still conflicts at the deadline, mark the outcome unresolved and apply any precommitted refund rule.
+
+The current free board uses a hosted archive of publisher responses and a replayable verifier. Verifying an archive hash establishes the captured bytes. Its underlying observation depends on the named publisher. The existing Aura devnet contract demonstrates two matching reports and no-quorum refunds. A future challenge mechanism would need source-specific proof checks and adversarial review before use with funds. [Aura contract and proof scope](AURA-PROOF-MARKET.md)
 
 ## Release cadence
 
