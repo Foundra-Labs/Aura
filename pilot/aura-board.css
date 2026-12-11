@@ -347,11 +347,26 @@
 .ticket-deadlines #draft-template-settings:has(> #relative-deadlines[hidden]) { display: none; }
 .ticket-deadlines #relative-deadlines { padding-top: 6px; }
 .ticket-invite-lifetime { margin-top: 9px; }
+.aura-markets-page #market-question {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  font: inherit;
+  line-height: 1.35;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
 .aura-markets-page #market-target[readonly] {
   min-height: 5rem;
   max-height: 15rem;
   field-sizing: content;
   resize: vertical;
+}
+@supports not (field-sizing: content) {
+  @media (max-width: 545px) {
+    .aura-markets-page #market-question[readonly] { min-height: 4.75rem; }
+  }
 }
 .board-draft-funding {
   display: flex;
