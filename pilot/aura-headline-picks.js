@@ -3,6 +3,7 @@ import { fedPickArchiveLimit, fedPickRule, replayFedPick } from './aura-fed-pick
 import { replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { stateWeatherCities } from './aura-state-weather-cities.mjs';
+import { boardEventOpen } from './aura-board-wager.mjs';
 
 async function scheduledHeadlines() {
   const scheduled = upcomingPickEvents();
@@ -330,6 +331,16 @@ function pickCard(headline) {
   if (shared) copy.append(shared);
   const footer = element('div', '', 'board-event-footer');
   footer.append(resolution, actions);
+  let devnet;
+  if (headline.event) {
+    const ticket = new URL('/markets/', url.origin);
+    ticket.searchParams.set('event', id);
+    ticket.hash = 'create';
+    devnet = element('a', 'Test wager', 'board-devnet-link');
+    devnet.href = ticket.href;
+    devnet.setAttribute('aria-label', 'Draft a test SOL wager for ' + question);
+    footer.append(devnet);
+  }
   card.append(copy, deadline, options, footer);
 
   function update() {
@@ -337,6 +348,7 @@ function pickCard(headline) {
     const side = pick;
     deadline.textContent = `${open ? 'Closes' : 'Closed'} ${dateFormat.format(closeTime)}`;
     actions.hidden = !side;
+    if (devnet) devnet.hidden = !boardEventOpen(headline.event);
     for (const [choice, button] of choices) {
       button.disabled = !open;
       button.setAttribute('aria-pressed', String(choice === side));

@@ -7,12 +7,16 @@ import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-
 import { validSourcePin, sourceScheduleFields } from './market-source-pin.js';
 import { matchStakeCaps } from './aura-stake-match.js';
 import { americanOdds, readWagerPricing, wagerPricing } from './aura-moneyline.js';
+import { boardEventOpen, getBoardWagerEvent, makeBoardWagerTerms, readBoardWagerTerms,
+  replayBoardWagerEvidence } from './aura-board-wager.mjs';
+import { readUpcomingBytes, upcomingEvidenceLimit } from './aura-upcoming-evidence.mjs';
 
 const el = id => document.getElementById(id);
 const value = id => el(id).value.trim();
 const chain = createMarketChain(PROOF_MARKET_PROGRAM, undefined, PROOF_MARKET_BINARY_SHA256);
 let template;
 let liveChallenge;
+let boardEvent;
 let draftRevision = 0;
 let outgoing;
 let incoming;
@@ -26,6 +30,8 @@ let checkRevision = 0;
 let watchedMarket;
 let watchTimer;
 let watchRevision = 0;
+const archiveLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
+const maxProofBundle = 4 * Math.ceil(archiveLimit / 3) + 32_768;
 
 function notice(id, message = '', error = false) {
   const target = el(id);
@@ -105,7 +111,9 @@ function updateDraftPayoff() {
 function selectTemplate(selected, question = selected.question) {
   template = selected;
   liveChallenge = undefined;
+  boardEvent = undefined;
   el('challenge-deadlines').hidden = true;
+  el('board-wager-deadlines').hidden = true;
   el('relative-deadlines').hidden = false;
   const nativeBlock = selected.id === 'block';
   discardDraftReview();
@@ -128,6 +136,32 @@ function selectTemplate(selected, question = selected.question) {
   el('create').scrollIntoView({ block: 'start' });
   el(nativeBlock ? 'market-target' : 'market-question').focus({ preventScroll: true });
   notice('draft-notice');
+}
+
+function selectBoardEvent(event) {
+  selectTemplate({ id: 'board-pick', question: event.question, target: 'Locked decision rule',
+    hint: 'Registry rule', source: event.sourceLabel, rule: event.rule });
+  boardEvent = event;
+  el('market-question').readOnly = true;
+  el('market-target').readOnly = true;
+  el('market-target').value = event.rule;
+  el('draft-source').textContent = event.sourceLabel + ' · Test SOL';
+  el('relative-deadlines').hidden = true;
+  const deadlines = el('board-wager-deadlines');
+  deadlines.textContent = `Pick closes ${event.closesAt}. The ticket quotes an earlier funding slot and a reporting window for the official archive. The program closes after the report slot.`;
+  deadlines.hidden = false;
+  el('market-yes-stake').value = '0.0002';
+  el('market-no-stake').value = '0.0002';
+  updateDraftPayoff();
+  const focusTicket = () => requestAnimationFrame(() => {
+    if (boardEvent !== event || el('create').closest('[data-board-view]').hidden) return;
+    if ([document.body, el('market-question')].includes(document.activeElement)) {
+      el('market-opponent').focus({ preventScroll: true });
+    }
+  });
+  if (document.readyState === 'complete') focusTicket();
+  else window.addEventListener('load', focusTicket, { once: true });
+  if (!boardEventOpen(event)) notice('draft-notice', 'This pick is too close to its deadline or already closed. Choose a new pick.', true);
 }
 
 el('draft-from-solana').addEventListener('click', () => selectTemplate(templates[0]));
@@ -211,7 +245,12 @@ function scheduleDetails(pin) {
 function readableTerms(document) {
   if (!document) return [];
   try {
-    const { question, source, target, rule, marketSource } = JSON.parse(document);
+    const { question, source, target, rule, marketSource, event, eventTermsSha256, format } = JSON.parse(document);
+    if (format === 'foundra-aura/board-wager/v1') {
+      return [['Question', event.question], ['Evidence source', event.sourceLabel], ['Source URL', event.sourceUrl],
+        ['Pick closes UTC', event.closesAt], ['Evidence opens UTC', event.resolvesAfter], ['Capture deadline UTC', event.captureThrough],
+        ['Event terms SHA-256', eventTermsSha256], ['Result rule', event.rule]];
+    }
     const block = readBlockTerms(document);
     const blockCondition = block && blockMarketQuestion(block.minimumTransactions);
     return [['Question', question], ['Native block condition', blockCondition === question ? undefined : blockCondition],
@@ -272,7 +311,10 @@ el('market-form').addEventListener('submit', event => {
     const yesStake = stake('market-yes-stake');
     const noStake = stake('market-no-stake');
     const pricing = wagerPricing(undefined, undefined, yesStake, noStake);
-    const termsDocument = marketTerms(template, value('market-question'), value('market-target'), undefined, undefined, pricing);
+    requireValue(!boardEvent || boardEventOpen(boardEvent), 'This pick is too close to its deadline or already closed.');
+    const termsDocument = boardEvent ? await makeBoardWagerTerms(boardEvent) :
+      marketTerms(template, value('market-question'), value('market-target'), undefined, undefined, pricing);
+    if (revision !== draftRevision) return;
     el('market-document').textContent = termsDocument;
     details(el('market-commitments'), [...readableTerms(termsDocument), ...pricingFields(termsDocument, yesStake, noStake),
       ...(liveChallenge ? [['Accept by slot', String(liveChallenge.acceptBy)], ['Observation cutoff slot', String(liveChallenge.cutoff)],
@@ -429,12 +471,47 @@ el('funding-record').addEventListener('click', () => {
   startWatch(market, Date.now() + 90_000);
 });
 
-async function fileBytes(id) {
+async function fileBytes(id, limit = 32 * 1024) {
   const file = el(id).files[0];
   if (!file) return undefined;
-  requireValue(file.size <= 32 * 1024, 'Upload a document of at most 32 KiB.');
+  requireValue(file.size <= limit, 'This proof file exceeds its size limit.');
   return new Uint8Array(await file.arrayBuffer());
 }
+
+function setBoardAudit(board, market) {
+  const share = el('share-event-settlement');
+  const guidance = el('board-report-guidance');
+  const report = el('report-outcome');
+  share.hidden = guidance.hidden = !board;
+  report.disabled = Boolean(board);
+  if (!board) {
+    share.removeAttribute('href');
+    return;
+  }
+  const link = new URL('/markets/', location.origin);
+  link.searchParams.set('market', market);
+  link.searchParams.set('event', board.event.id);
+  link.hash = 'verify';
+  share.href = link.href;
+  guidance.textContent = 'Replay the official archive to fill the verdict. Two named publishers must sign matching reports on devnet.';
+}
+
+el('share-event-settlement').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const url = event.currentTarget.href;
+  void (async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: 'Aura devnet event settlement', url });
+      else {
+        await navigator.clipboard.writeText(url);
+        notice('audit-notice', 'Settlement link copied.');
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') location.assign(url);
+    }
+  })();
+});
 
 async function checkProofFiles() {
   const revision = ++checkRevision;
@@ -442,18 +519,35 @@ async function checkProofFiles() {
   proofFiles = undefined;
   el('download-proof').disabled = true;
   if (!snapshot) return;
-  const [uploadedTerms, uploadedEvidence] = await Promise.all([fileBytes('terms-file'), fileBytes('evidence-file')]);
+  const [uploadedTerms, uploadedEvidence] = await Promise.all([fileBytes('terms-file'), fileBytes('evidence-file', archiveLimit)]);
   const terms = uploadedTerms ?? suppliedDocuments?.terms;
   const evidence = uploadedEvidence ?? suppliedDocuments?.evidence;
   const checks = await documentChecks(snapshot.record, terms, evidence);
+  const board = checks.terms === 'matched' && await readBoardWagerTerms(terms);
+  let replay;
+  let replayError;
+  if (board && evidence && (checks.evidence === 'matched' || snapshot.record.status === 'funded')) {
+    try {
+      replay = await replayBoardWagerEvidence(board, evidence);
+      requireValue(checks.evidence !== 'matched' || replay.verdict === snapshot.record.quorum?.outcome,
+        'The publisher verdict differs from the official replay.');
+    } catch (error) {
+      replayError = error.message;
+    }
+  }
   if (revision !== checkRevision || snapshot !== settlement) return;
+  setBoardAudit(board, snapshot.market);
+  if (replay && !replayError) el('report-outcome').value = replay.verdict;
   const block = checks.terms === 'matched' && readBlockTerms(terms);
-  el('fetch-market-evidence').hidden = !block;
+  el('fetch-market-evidence').hidden = !block && !board;
+  el('fetch-market-evidence').textContent = board ? 'Replay official archive' : 'Read finalized block evidence';
   el('save-market-evidence').hidden = checks.terms !== 'matched' || sourceEvidence?.market !== snapshot.market;
-  el('proof-status').textContent = checks.complete ?
-    'The settlement amounts and document hashes match the finalized market account.' :
-    `Terms: ${checks.terms}. Evidence: ${checks.evidence}.`;
-  if (checks.complete) {
+  el('proof-status').textContent = replayError || (checks.complete ?
+    (replay ? `Official replay matched the finalized verdict. ${replay.displayValue}.` :
+      'The settlement amounts and document hashes match the finalized market account.') :
+    (replay ? `Official replay ${replay.verdict.toUpperCase()} · ${replay.displayValue}.` :
+      `Terms: ${checks.terms}. Evidence: ${checks.evidence}.`));
+  if (checks.complete && !replayError) {
     proofFiles = { terms, evidence: checks.evidence === 'matched' ? evidence : undefined };
     el('download-proof').disabled = false;
   }
@@ -557,6 +651,7 @@ el('audit-market').addEventListener('input', () => {
   proofFiles = undefined;
   suppliedDocuments = undefined;
   sourceEvidence = undefined;
+  setBoardAudit(null);
   el('terms-file').value = '';
   el('evidence-file').value = '';
   el('audit-market-summary').hidden = true;
@@ -589,29 +684,44 @@ el('load-proof-example').addEventListener('click', event => void action(event.cu
 
 el('load-proof-bundle').addEventListener('click', event => void action(event.currentTarget, 'audit-notice', async () => {
   const file = el('proof-bundle').files[0];
-  requireValue(file && file.size <= 128 * 1024, 'Choose an Aura proof bundle of at most 128 KiB.');
+  requireValue(file && file.size <= maxProofBundle, 'Choose a proof bundle within the capture size limit.');
   const proof = JSON.parse(await file.text());
   requireValue(proof?.format === 'foundra-aura/audit/v1' && proof.program === PROOF_MARKET_PROGRAM,
     'This proof uses a different Aura program or format.');
   const decode = raw => Uint8Array.from(atob(raw), char => char.charCodeAt(0));
   await inspectBundle(proof.market, { terms: decode(proof.terms), evidence: proof.evidence ? decode(proof.evidence) : undefined });
 }));
+
+async function readBoardArchive(board) {
+  requireValue(Date.now() >= Date.parse(board.event.resolvesAfter), 'The official evidence window has not opened yet.');
+  const path = '/api/aura-upcoming-evidence?' + new URLSearchParams({ id: board.event.id });
+  const response = await fetch(path, { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10_000) });
+  if (response.status === 404) {
+    throw new Error(Date.now() > Date.parse(board.event.captureThrough) ?
+      'The window ended without a usable archive. Follow the market for its no-quorum refund after the report slot.' :
+      'The official archive is still pending. Check again after a capture is published.');
+  }
+  requireValue(response.ok, 'The official archive could not be read.');
+  const document = await readUpcomingBytes(response, archiveLimit);
+  return { ...(await replayBoardWagerEvidence(board, document)), document };
+}
+
 el('fetch-market-evidence').addEventListener('click', event => void action(event.currentTarget, 'audit-notice', async () => {
   const snapshot = settlement;
   const revision = checkRevision;
   const terms = await fileBytes('terms-file') ?? suppliedDocuments?.terms;
-  const block = readBlockTerms(terms);
-  requireValue(snapshot && block && (await documentChecks(snapshot.record, terms)).terms === 'matched',
-    'Provide the exact committed terms for this market.');
-  const result = await chain.observeFinalizedBlock(snapshot.record, terms);
+  requireValue(snapshot && (await documentChecks(snapshot.record, terms)).terms === 'matched', 'Provide the exact committed terms for this market.');
+  const board = await readBoardWagerTerms(terms);
+  const result = board ? await readBoardArchive(board) : await chain.observeFinalizedBlock(snapshot.record, terms);
   if (settlement?.market !== snapshot.market || revision !== checkRevision) return;
   sourceEvidence = { market: snapshot.market, ...result };
   el('evidence-file').value = '';
   el('report-outcome').value = result.verdict;
-  suppliedDocuments = { terms, evidence: new TextEncoder().encode(result.document) };
+  suppliedDocuments = { terms, evidence: board ? result.document : new TextEncoder().encode(result.document) };
   await checkProofFiles();
   const outcome = result.verdict.toUpperCase();
-  notice('audit-notice', `Finalized block ${result.slot} contained ${result.count} transactions. Verdict ${outcome}.`);
+  notice('audit-notice', board ? `Official replay ${outcome} · ${result.displayValue}` :
+    `Finalized block ${result.slot} contained ${result.count} transactions. Verdict ${outcome}.`);
 }));
 
 function downloadJson(contents, filename) {
@@ -633,12 +743,21 @@ el('publish-proof').addEventListener('click', event => void action(event.current
   if (!payer) return;
   const market = settlement?.market;
   requireValue(market, 'Read a finalized record first.');
-  const uploaded = await fileBytes('evidence-file');
+  const snapshot = settlement;
+  const revision = checkRevision;
+  const terms = await fileBytes('terms-file') ?? suppliedDocuments?.terms;
+  const board = await readBoardWagerTerms(terms) ?? await readBoardWagerTerms(suppliedDocuments?.terms);
+  const uploaded = await fileBytes('evidence-file', archiveLimit);
   const usesSource = !uploaded && sourceEvidence?.market === market;
   const evidence = uploaded ?? (usesSource ? suppliedDocuments?.evidence : undefined);
   requireValue(evidence, 'Choose the exact evidence file.');
-  requireValue(!usesSource || value('report-outcome') === sourceEvidence.verdict, 'Use the verdict recorded in the fetched source evidence.');
-  const signature = await chain.report(market, payer, value('report-outcome'), evidence, wallet.sign);
+  if (board) requireValue((await documentChecks(snapshot.record, terms)).terms === 'matched', 'The board terms do not match this market.');
+  const outcome = board ? (await replayBoardWagerEvidence(board, evidence)).verdict : value('report-outcome');
+  requireValue(!usesSource || outcome === sourceEvidence.verdict, 'Use the verdict recorded in the fetched source evidence.');
+  const signature = await chain.report(market, payer, outcome, evidence, (transaction, signer) => {
+    requireValue(market === value('audit-market') && revision === checkRevision, 'The market or proof files changed. Review the report again.');
+    return wallet.sign(transaction, signer);
+  }, board ? terms : undefined);
   notice('audit-notice', `Report submitted. Refresh the record after finalization. Transaction ${signature}`);
 }));
 el('close-market').addEventListener('click', event => void action(event.currentTarget, 'audit-notice', async () => {
@@ -668,7 +787,14 @@ openLinkedInvite();
 
 const pageParams = new URL(location.href).searchParams;
 const linkedMarket = pageParams.get('market');
+const eventId = pageParams.get('event');
+const linkedEvent = getBoardWagerEvent(eventId);
 if (linkedMarket && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(linkedMarket)) {
-  selectAuditMarket(linkedMarket);
+  if (linkedEvent) {
+    const draft = await makeBoardWagerTerms(linkedEvent);
+    selectAuditMarket(linkedMarket, { terms: new TextEncoder().encode(draft) });
+  } else selectAuditMarket(linkedMarket);
   el('audit-form').requestSubmit(el('audit-form').querySelector('button[type="submit"]'));
+} else if (linkedEvent && !new URLSearchParams(location.hash.slice(1)).has('invite')) {
+  selectBoardEvent(linkedEvent);
 }

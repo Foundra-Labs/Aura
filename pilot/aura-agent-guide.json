@@ -42,6 +42,15 @@
     "options": ["own text", "Solana block activity"],
     "replay": "Use the original signed invite to review its terms. For an existing funded market, look up its address and select the original terms and evidence files in the browser to compare their hashes with the finalized commitments."
   },
+  "boardWagers": {
+    "pickBoard": "/markets/#picks",
+    "draft": "/markets/?event={eventId}#create",
+    "settlement": "/markets/?market={marketAddress}&event={eventId}#verify",
+    "faucet": "https://faucet.foundralabs.com/",
+    "termsFormat": "foundra-aura/board-wager/v1",
+    "evidence": "The exact published upcoming-evidence JSON. Each reporter replays the embedded source bytes against the committed event rule and signs the verdict and SHA-256 of the entire archive file.",
+    "settlementRule": "Two named bettors choose three distinct publisher wallets. Two matching reports pay at close. A missing quorum refunds both stakes after the report slot on Solana devnet. UTC-to-slot conversion is an estimate."
+  },
   "readEndpoints": [
     { "path": "/api/aura-upcoming", "query": [], "format": "foundra-aura/upcoming-feed/v1",
       "verification": "Approved event rules, exact source URLs, lock and capture windows, and SHA-256 fingerprints. Picks are device-local and free." },

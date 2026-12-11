@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as sdk from '@solana/kit';
 import { FailedTransactionMetadata, LiteSVM } from 'litesvm';
+import { createAuraProofMarketCodec } from '../aura-proof-market-codec.mjs';
 import worker from './aura-market-worker.mjs';
 import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
 import { draftFromPost, marketTerms, previewBlockQuestion, readBlockTerms, templates } from './aura-market-catalog.js';
 import { quoteSettlementStep, runSettlementStep } from './aura-settlement-step.mjs';
 import { wagerPricing } from './aura-moneyline.js';
+import { boardWagerDeadlines, getBoardWagerEvent, makeBoardWagerTerms } from './aura-board-wager.mjs';
+import { createUpcomingEvidence } from './aura-upcoming-evidence.mjs';
 
 const builtOracle = readFileSync(new URL('../build/direct-site/oracle/index.html', import.meta.url), 'utf8');
 const builtOracleStyle = readFileSync(new URL('../build/direct-site/oracle/style.css', import.meta.url), 'utf8');
@@ -287,6 +291,124 @@ assert.equal(paidBlock.status, 'paid-yes');
 assert.deepEqual(paidBlock.reports.map(report => report.publisher), publishers.map(publisher => publisher.address));
 assert.equal((await documentChecks(paidBlock, blockTerms, nativeEvidence.document)).complete, true);
 console.log('Three distinct local test signers reproduced finalized block evidence and signed reports before a verified LiteSVM payout.');
+
+const weather = getBoardWagerEvent('anchorage-panc-temperature-2026-12-14');
+const closesAt = Date.parse(weather.closesAt);
+const resolvesAt = Date.parse(weather.resolvesAfter);
+const invitationTime = closesAt - 15 * 60_000;
+let weatherNow = invitationTime;
+const weatherChain = createMarketChain(program.address, request, undefined, { now: () => weatherNow });
+const weatherTerms = await makeBoardWagerTerms(weather);
+const weatherInput = { termsDocument: weatherTerms, yesWallet: yes.address, noWallet: no.address,
+  publishers: publishers.map(publisher => publisher.address), yesStake: 120_000n, noStake: 280_000n };
+await assert.rejects(() => weatherChain.makeInvite({ ...weatherInput, challengeId: challenge.id }), /fixed chain challenge/);
+const weatherDeadlines = boardWagerDeadlines(weather, svm.getClock().slot, weatherNow);
+const weatherInvite = await weatherChain.makeInvite({ ...weatherInput, acceptSlots: '1', observeSlots: '2', reportSlots: '3' });
+const weatherMarket = await weatherChain.review(weatherInvite);
+assert.equal(weatherMarket.boardWager.event.id, weather.id);
+assert.equal(weatherMarket.acceptBy, weatherDeadlines.acceptBy);
+assert.equal(weatherMarket.cutoff, weatherDeadlines.cutoff);
+assert.equal(weatherMarket.reportBy, weatherDeadlines.reportBy);
+const changedWeatherTerms = weatherTerms.replace(weather.sourceUrl, 'https://example.org');
+await assert.rejects(() => weatherChain.makeInvite({ ...weatherInput, termsDocument: changedWeatherTerms }), /canonical public event/);
+const forgedMarket = await createAuraProofMarketCodec(sdk).prepare({ ...weatherInput, ...weatherDeadlines,
+  program: program.address, termsDocument: changedWeatherTerms });
+await assert.rejects(() => weatherChain.review({ ...weatherInvite, market: forgedMarket.market,
+  nonce: Buffer.from(forgedMarket.nonce).toString('base64'), termsDocument: changedWeatherTerms }), /canonical public event/);
+
+const weatherQuote = await weatherChain.quote(weatherMarket);
+const noWalletPrompt = () => assert.fail('Invalid board actions must not reach a wallet prompt.');
+await assert.rejects(() => weatherChain.approve(weatherMarket, weatherQuote, async (...args) => {
+  const signed = await signerFor(yes)(...args);
+  weatherNow = closesAt;
+  return signed;
+}, true), /board pick is closed/);
+await assert.rejects(() => weatherChain.quote(weatherMarket), /board pick is closed/);
+await assert.rejects(() => weatherChain.approve(weatherMarket, weatherQuote, noWalletPrompt, true), /board pick is closed/);
+weatherNow = invitationTime;
+const weatherApproval = await weatherChain.approve(weatherMarket, weatherQuote, signerFor(yes), true);
+const sendsBeforeWeather = calls.filter(method => method === 'sendTransaction').length;
+await assert.rejects(() => weatherChain.fund(weatherMarket, weatherApproval, async (...args) => {
+  const signed = await signerFor(no)(...args);
+  weatherNow = closesAt;
+  return signed;
+}, true), /board pick is closed/);
+await assert.rejects(() => weatherChain.fund(weatherMarket, weatherApproval, noWalletPrompt, true), /board pick is closed/);
+assert.equal(calls.filter(method => method === 'sendTransaction').length, sendsBeforeWeather);
+assert.equal(await weatherChain.exportRecord(weatherInvite.market, { allowMissing: true }), null);
+
+weatherNow = invitationTime;
+await weatherChain.fund(weatherMarket, weatherApproval, signerFor(no), true);
+assert.equal(svm.getBalance(weatherInvite.market), BigInt(weatherQuote.rent) + 400_000n);
+const refundInvite = await weatherChain.makeInvite(weatherInput);
+const refundMarket = await weatherChain.review(refundInvite);
+const refundApproval = await weatherChain.approve(refundMarket, await weatherChain.quote(refundMarket), signerFor(yes), true);
+await weatherChain.fund(refundMarket, refundApproval, signerFor(no), true);
+weatherNow = closesAt;
+const reopened = await weatherChain.review(readMarketInvite(shareMarketInvite('https://aura.example/markets/',
+  weatherInvite, weatherApproval)).invite);
+assert.equal(reopened.termsDocument, weatherTerms);
+assert.equal((await weatherChain.inspectOffer(reopened, weatherApproval)).status, 'funded');
+
+// Synthetic source bytes exercise the published Anchorage event without claiming a real observation.
+const syntheticWeather = encoder.encode(JSON.stringify({ type: 'Feature', id: weather.sourceUrl, properties: {
+  station: weather.ruleData.stationUrl, timestamp: weather.ruleData.sourceTimestamp,
+  rawMessage: 'PANC 142053Z M05/M07 RMK AO2 T10501072',
+} }));
+const weatherArchive = await createUpcomingEvidence(weather, syntheticWeather, new Date(resolvesAt).toISOString());
+const originalReceipt = encoder.encode(JSON.stringify(weatherArchive, null, 2) + '\n');
+const originalReceiptSha256 = createHash('sha256').update(originalReceipt).digest('hex');
+assert.notEqual(originalReceiptSha256, weatherArchive.evidenceSha256);
+weatherNow = resolvesAt;
+await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
+  noWalletPrompt, weatherTerms), /outside its reporting window/);
+svm.warpToSlot(weatherMarket.cutoff);
+weatherNow = resolvesAt - 1;
+await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
+  noWalletPrompt, weatherTerms), /waiting for its evidence window/);
+weatherNow = resolvesAt;
+await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
+  noWalletPrompt), /exact committed board wager terms/);
+await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
+  noWalletPrompt, weatherTerms + '\n'), /exact committed market terms/);
+await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'no', originalReceipt,
+  noWalletPrompt, weatherTerms), /verdict must match/);
+const alteredReceipt = encoder.encode(JSON.stringify({ ...weatherArchive, verdict: 'no' }));
+await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', alteredReceipt,
+  noWalletPrompt, weatherTerms), /independent replay/);
+const beforeReports = await weatherChain.read(weatherInvite.market);
+assert.deepEqual(beforeReports.reports, []);
+const exactTermsBytes = encoder.encode(weatherTerms);
+for (const publisher of publishers.slice(0, 2)) {
+  await weatherChain.report(weatherInvite.market, publisher.address, 'yes', originalReceipt, signerFor(publisher), exactTermsBytes);
+}
+const beforeWeatherClose = await weatherChain.read(weatherInvite.market);
+assert.deepEqual(beforeWeatherClose.quorum.publishers, publishers.slice(0, 2).map(publisher => publisher.address));
+assert.equal(Buffer.from(beforeWeatherClose.quorum.evidenceHash).toString('hex'), originalReceiptSha256);
+weatherNow = Date.parse(weather.captureThrough) + 60 * 60_000;
+svm.warpToSlot(weatherMarket.reportBy);
+const yesBeforeClose = svm.getBalance(yes.address);
+const noBeforeClose = svm.getBalance(no.address);
+await weatherChain.close(weatherInvite.market, relayer.address, signerFor(relayer));
+const settledWeather = await weatherChain.read(weatherInvite.market);
+assert.equal(settledWeather.status, 'paid-yes');
+assert.equal(svm.getBalance(yes.address) - yesBeforeClose, 400_000n);
+assert.equal(svm.getBalance(no.address), noBeforeClose);
+assert.equal(svm.getBalance(weatherInvite.market), BigInt(weatherQuote.rent));
+assert.deepEqual(await documentChecks(settledWeather, exactTermsBytes, originalReceipt),
+  { terms: 'matched', evidence: 'matched', complete: true });
+
+svm.warpToSlot(refundMarket.reportBy);
+const yesBeforeRefund = svm.getBalance(yes.address);
+const noBeforeRefund = svm.getBalance(no.address);
+await weatherChain.close(refundInvite.market, relayer.address, signerFor(relayer));
+const refundedWeather = await weatherChain.read(refundInvite.market);
+assert.equal(refundedWeather.status, 'refunded-no-quorum');
+assert.equal(svm.getBalance(yes.address) - yesBeforeRefund, 120_000n);
+assert.equal(svm.getBalance(no.address) - noBeforeRefund, 280_000n);
+assert.equal(svm.getBalance(refundInvite.market), BigInt(refundApproval.quote.rent));
+assert.deepEqual(await documentChecks(refundedWeather, exactTermsBytes), { terms: 'matched', evidence: 'no-quorum', complete: true });
+console.log('The Anchorage board event used synthetic source bytes for typed invites, two signed reports, and verified LiteSVM payout and refund.');
 
 const env = {
   ASSETS: { fetch: async () => new Response('market assets') },
