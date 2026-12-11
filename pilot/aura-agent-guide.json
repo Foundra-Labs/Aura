@@ -13,6 +13,8 @@
   },
   "baseUrl": "https://markets.foundraaura.com",
   "marketDesk": "/markets/",
+  "replayDemos": "/markets/#replay-demos",
+  "requestPrediction": "/markets/#request-prediction",
   "methodology": "/methodology/",
   "oracleExplorer": "/oracle/",
   "sourceRepository": { "url": "https://github.com/Foundra-Labs/Aura", "visibility": "public" },

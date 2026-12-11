@@ -1,7 +1,7 @@
 Foundra Aura source and asset notices
 
 Foundra Labs LLC’s Aura source code and documentation use the MIT License.
-The publisher captures below retain their source terms. Both are historical
+The publisher captures below retain their source terms. They are historical
 examples for independent replay.
 
 Bureau of Labor Statistics CPI
@@ -47,6 +47,24 @@ Clearing Corporation. Solutions, its affiliates, and third parties from
 which they obtained data have no liability for the content of this material.
 The New York Fed Terms of Use describe the applicable terms and limitations:
 https://www.newyorkfed.org/privacy/termsofuse
+
+NASA/JPL, NOAA, USGS and U.S. Treasury
+
+The demo board serves frozen records supplied by the NASA/JPL Center for
+Near-Earth Object Studies, NOAA Center for Operational Oceanographic Products
+and Services, the U.S. Geological Survey, and U.S. Treasury Fiscal Data. The
+board links each capture to the original source and describes its exact rule.
+The fireball energy is an estimate reported in the CNEOS catalog. The NOAA
+example measures water level above Mean Lower Low Water in a fixed observation
+window. The USGS example uses a reviewed catalog edition. The Treasury examples
+use one Debt to the Penny record date. These captures do not carry signatures
+from their publishers.
+
+NASA/JPL CNEOS: https://cneos.jpl.nasa.gov/fireballs/
+NASA/JPL API documentation and use policy: https://ssd-api.jpl.nasa.gov/doc/
+NOAA CO-OPS API: https://api.tidesandcurrents.noaa.gov/api/prod/
+USGS Earthquake Catalog API: https://earthquake.usgs.gov/fdsnws/event/1/
+U.S. Treasury Fiscal Data: https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny
 
 Manrope and Solana Kit
 

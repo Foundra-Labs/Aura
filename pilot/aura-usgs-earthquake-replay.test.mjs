@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { sourceUrl, verifiedLeanInput } from './aura-usgs-earthquake-replay.mjs';
+import { sourceUrl, verifiedLeanInput } from './aura-usgs-archive.mjs';
 
 const capture = await readFile(new URL('../fixtures/usgs-ridgecrest-2019/ci38457511.csv', import.meta.url));
 
-test('USGS capture supplies the exact reviewed edition and integer magnitude to Lean', () => {
-  assert.deepEqual(verifiedLeanInput(capture), {
+test('USGS capture supplies the exact reviewed edition and integer magnitude to Lean', async () => {
+  assert.deepEqual(await verifiedLeanInput(capture), {
     observation: {
       source: sourceUrl,
       eventId: 'ci38457511',
@@ -23,7 +23,7 @@ test('USGS capture supplies the exact reviewed edition and integer magnitude to 
   });
 });
 
-test('the pinned archive rejects a modified magnitude, record, review status, or revision', () => {
+test('the pinned archive rejects a modified magnitude, record, review status, or revision', async () => {
   const original = capture.toString('utf8');
   for (const [field, replacement] of [
     [',7.1,', ',7.0,'],
@@ -34,7 +34,7 @@ test('the pinned archive rejects a modified magnitude, record, review status, or
     assert.ok(original.includes(field));
     const changed = Buffer.from(original.replace(field, replacement));
     assert.equal(changed.length, capture.length);
-    assert.throws(() => verifiedLeanInput(changed), /byte pin does not match/);
+    await assert.rejects(() => verifiedLeanInput(changed), /byte pin does not match/);
   }
-  assert.throws(() => verifiedLeanInput(capture.subarray(0, -1)), /byte pin does not match/);
+  await assert.rejects(() => verifiedLeanInput(capture.subarray(0, -1)), /byte pin does not match/);
 });
