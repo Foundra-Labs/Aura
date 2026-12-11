@@ -1,15 +1,12 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
-import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
+import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 
-import { serveSportsSchedule, sportsSchedulePath } from './aura-sports-schedule-route.mjs';
-
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
 const marketFeed = createMarketFeedRoutes({
-  enabledSources: enabledMarketSources(process.env.AURA_ENABLED_VENUES),
   heliusApiKey: process.env.AURA_HELIUS_API_KEY,
   publicWagers: process.env.AURA_PUBLIC_WAGERS,
 });
@@ -23,14 +20,6 @@ createServer(async (request, response) => {
       const handler = path === upcomingEvidencePath ? serveUpcomingEvidence : serveUpcomingFeed;
       const result = await handler(new Request(url, { method: request.method }));
       response.writeHead(result.status, Object.fromEntries(result.headers)).end(Buffer.from(await result.arrayBuffer()));
-      return;
-    }
-    if (path === sportsSchedulePath) {
-      const isLocal = ['127.0.0.1', '::1', 'localhost'].includes(process.env.AURA_DIRECT_BIND ?? '127.0.0.1');
-      const result = await serveSportsSchedule(new Request(url, { method: request.method }), async () =>
-        JSON.parse(await readFile(process.env.AURA_SPORTS_SCHEDULE_FILE ??
-          new URL('../build/sports-schedule.json', import.meta.url), 'utf8')), { allowDevelopment: isLocal });
-      response.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text());
       return;
     }
     if (isRetiredAuraLinkPath(path)) {
@@ -47,7 +36,7 @@ createServer(async (request, response) => {
       response.writeHead(405, { ...directHeaders, Allow: 'GET' }).end();
       return;
     }
-    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle' || path === '/sports') {
+    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle') {
       response.writeHead(302, { ...directHeaders, Location: path === '/' ? '/markets/' : path + '/' }).end();
       return;
     }

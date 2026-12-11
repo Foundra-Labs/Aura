@@ -4,7 +4,7 @@ import * as sdk from '@solana/kit';
 import { FailedTransactionMetadata, LiteSVM } from 'litesvm';
 import worker from './aura-market-worker.mjs';
 import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
-import { draftFromPost, marketTerms, parseXPostId, previewBlockQuestion, readBlockTerms, templates } from './aura-market-catalog.js';
+import { draftFromPost, marketTerms, previewBlockQuestion, readBlockTerms, templates } from './aura-market-catalog.js';
 import { quoteSettlementStep, runSettlementStep } from './aura-settlement-step.mjs';
 import { wagerPricing } from './aura-moneyline.js';
 
@@ -37,18 +37,16 @@ const { createDirectChain } = await import('../build/direct-site/direct/direct-c
 const original = 'I’ll bet you that the first finalized block has at least two transactions.';
 const xPost = draftFromPost(original);
 assert.deepEqual(xPost, { original, question: 'The first finalized block has at least two transactions?' });
-assert.equal(parseXPostId('https://x.com/example/status/2129588331365150905?s=46'), '2129588331365150905');
-assert.throws(() => parseXPostId('https://x.com.evil.example/example/status/2129588331365150905'), /public X post/);
 assert.equal(templates.length, 7);
-const pin = { version: 1, source: 'polymarket', id: '101', rulesSha256: '01'.repeat(32) };
+const pin = { version: 1, source: 'legacy-source', id: '101', rulesSha256: '01'.repeat(32) };
 const pricing = wagerPricing(pin, { kind: 'indication', yesBps: 6000, observedAt: '2026-12-07T10:00:00.000Z' }, 120_000n, 280_000n);
 assert.equal(pricing.mode, 'override');
 const terms = marketTerms(templates[0], xPost.question, 'Two transactions in the first finalized block', xPost, pin, pricing);
 assert.equal(JSON.parse(terms).xPost.original, original);
 assert.equal(JSON.parse(terms).question, xPost.question);
-const postTerms = marketTerms(templates.at(-1), xPost.question, 'The evidence both wallets agreed to', xPost);
+const postTerms = marketTerms(templates.at(-1), xPost.question, 'The evidence both wallets agreed to');
 assert.equal(JSON.parse(postTerms).question, xPost.question);
-assert.equal(JSON.parse(postTerms).xPost.original, original);
+assert.equal(JSON.parse(postTerms).xPost, undefined);
 
 const [program, yes, no, relayer, ...publishers] = await Promise.all(Array.from({ length: 7 }, () => sdk.generateKeyPairSigner()));
 const svm = new LiteSVM().withSigverify(true);
@@ -290,35 +288,23 @@ assert.deepEqual(paidBlock.reports.map(report => report.publisher), publishers.m
 assert.equal((await documentChecks(paidBlock, blockTerms, nativeEvidence.document)).complete, true);
 console.log('Three distinct local test signers reproduced finalized block evidence and signed reports before a verified LiteSVM payout.');
 
-const env = { ASSETS: { fetch: async () => new Response('market assets') } };
+const env = {
+  ASSETS: { fetch: async () => new Response('market assets') },
+  AURA_ENABLED_VENUES: 'legacy-source',
+  X_BEARER_TOKEN: 'legacy-token',
+  X_LOOKUP_LIMIT: { limit: () => assert.fail('Retired lookup cannot access a limiter.') },
+  AURA_SPORTS_SCHEDULE: { get: () => assert.fail('Retired schedule cannot access a listing.') },
+};
 const base = 'https://aura.example';
-const postId = '2129588331365150905';
-const lookup = () => new Request(`${base}/api/x-post?id=${postId}`);
 assert.equal(await (await worker.fetch(new Request(`${base}/markets/`), env)).text(), 'market assets');
-assert.equal((await worker.fetch(lookup(), env)).status, 503);
-assert.equal((await worker.fetch(new Request(`${base}/api/x-post?id=other`), env)).status, 400);
-const lookupEnv = { ...env, X_BEARER_TOKEN: 'test-token', X_LOOKUP_LIMIT: { limit: async () => ({ success: false }) } };
-assert.equal((await worker.fetch(lookup(), lookupEnv)).status, 429);
 const oldFetch = globalThis.fetch;
-const oldCaches = globalThis.caches;
 try {
-  let cached;
-  let count = 0;
-  globalThis.caches = { default: { match: async () => cached?.clone(), put: async (_, response) => { cached = response; } } };
-  globalThis.fetch = async (url, options) => {
-    count += 1;
-    assert.equal(url, `https://api.x.com/2/tweets/${postId}?tweet.fields=note_tweet`);
-    assert.equal(options.headers.authorization, 'Bearer test-token');
-    return Response.json({ data: { id: postId, text: 'short', note_tweet: { text: original } } });
-  };
-  lookupEnv.X_LOOKUP_LIMIT.limit = async () => ({ success: true });
-  for (let index = 0; index < 2; index += 1) {
-    const response = await worker.fetch(lookup(), lookupEnv);
-    assert.deepEqual(await response.json(), { id: postId, text: original });
+  globalThis.fetch = () => assert.fail('Retired routes cannot fetch.');
+  for (const path of ['/api/market-feeds', '/api/market-evidence?source=legacy-source&id=101',
+    '/api/x-post?id=12345', '/api/sports-schedule']) {
+    assert.equal((await worker.fetch(new Request(base + path), env)).status, 410);
   }
-  assert.equal(count, 1);
 } finally {
   globalThis.fetch = oldFetch;
-  globalThis.caches = oldCaches;
 }
-console.log('X post drafts, input validation, cached lookup, and rate limits passed.');
+console.log('Written drafts and retired public endpoints passed.');

@@ -100,6 +100,22 @@ test('waits for the inclusive collection window and both kinds of pending respon
   }), [{ id: eligible.id, status: 'captured' }]);
 });
 
+test('stations that share the exact batch URL reuse one original capture', async t => {
+  const directory = await scratch(t);
+  const one = event('station-one');
+  const two = event('station-two', { sourceUrl: one.sourceUrl, ruleData: { station: 'station-two' } });
+  const fetcher = t.mock.fn(async () => new Response(final(21)));
+  assert.deepEqual(await collectUpcomingEvidence(directory, {
+    events: [one, two], now: clock(), fetcher,
+  }), [one, two].map(({ id }) => ({ id, status: 'captured' })));
+  assert.equal(fetcher.mock.callCount(), 1);
+  const [first, second] = await Promise.all([one, two].map(async ({ id }) =>
+    JSON.parse(await readFile(archivePath(directory, id), 'utf8'))));
+  assert.equal(first.capturedAt, second.capturedAt);
+  assert.equal(first.evidenceSha256, second.evidenceSha256);
+  assert.notEqual(first.termsSha256, second.termsSha256);
+});
+
 test('rejects unsafe configuration and transport or validation failures independently', async t => {
   const directory = await scratch(t);
   const input = [

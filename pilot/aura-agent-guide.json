@@ -26,11 +26,11 @@
     "accountBytes": 432,
     "pdaTag": "AUR3"
   },
-  "sources": {
-    "polymarket": { "id": "market ID", "defaultPrice": "published Yes indication" },
-    "kalshi": { "id": "market ticker", "defaultPrice": "published Yes last trade" }
+  "drafts": {
+    "path": "/markets/#catalog",
+    "options": ["own text", "Solana block activity"],
+    "replay": "Use the original signed invite to review its terms. For an existing funded market, look up its address and select the original terms and evidence files in the browser to compare their hashes with the finalized commitments."
   },
-  "venueAvailability": { "path": "/api/market-feeds", "pausedExactRead": { "status": 503, "code": "source_disabled" } },
   "readEndpoints": [
     { "path": "/api/aura-upcoming", "query": [], "format": "foundra-aura/upcoming-feed/v1",
       "verification": "Approved event rules, exact source URLs, lock and capture windows, and SHA-256 fingerprints. Picks are device-local and free." },
@@ -41,9 +41,6 @@
     { "path": "/api/aura-challenges", "query": [], "format": "foundra-aura/devnet-challenges/v1", "pollSeconds": 30,
       "fields": ["status", "observedAt", "finalizedSlot", "challenges"],
       "challenge": "Public draft with a minimum transaction count and fixed integer acceptBy, cutoff, and reportBy slots. Fresh snapshots can start drafts. Two designated wallets still have to fund each wager." },
-    { "path": "/api/market-feeds", "query": [], "format": "foundra-aura/market-feeds/v1", "pollSeconds": 30 },
-    { "path": "/api/market-feeds", "query": ["source", "id"], "format": "foundra-aura/market-quote/v1" },
-    { "path": "/api/market-evidence", "query": ["source", "id", "rulesSha256"], "fields": ["document", "verdict", "evidenceSha256", "observedAt"], "evidenceEncoding": "SHA-256 of the exact UTF-8 document string" },
     {
       "path": "/api/aura-feed",
       "optionalQuery": ["market"],
@@ -58,9 +55,7 @@
       }
     }
   ],
-  "amounts": { "quote": "integer basis points", "payoutLamports": "decimal strings", "slots": "decimal strings" },
-  "snapshotStatuses": { "fresh": "usable current quote", "stale": "cached quote with drafting paused", "disabled": "operator has paused this venue source", "unavailable": "source read is unavailable", "archived": "example was verified at observedAt during release" },
-  "evidenceErrors": { "invalid_pin": 400, "pending": 409, "market_mismatch": 409, "rules_changed": 409, "source_disabled": 503, "unavailable": 503 },
+  "amounts": { "payoutLamports": "decimal strings", "slots": "decimal strings" },
   "example": {
     "market": "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
     "proofPackage": "/markets/example.json",

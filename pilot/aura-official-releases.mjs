@@ -1,9 +1,4 @@
 import { blsCpiExample, replayBlsCpiExample } from './official-bls-cpi.mjs';
-import { nyFedSofrExample, replayNyFedSofrExample } from './official-nyfed-sofr.mjs';
-
-const examples = [[blsCpiExample, replayBlsCpiExample], [nyFedSofrExample, replayNyFedSofrExample]];
-const nyFedReferenceRateNotice = 'The Secured Overnight Financing Rate (SOFR) data is subject to the Terms of Use posted at newyorkfed.org. The New York Fed is not responsible for publication of the Secured Overnight Financing Rate (SOFR) data by Foundra Labs LLC, does not sanction or endorse any particular republication, and has no liability for your use.';
-const nyFedAffiliationNotice = 'Foundra Labs LLC is not affiliated with the New York Fed. The New York Fed does not sanction, endorse, or recommend any products or services offered by Foundra Labs LLC.';
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -71,13 +66,7 @@ function recordCard(example, replay) {
 
   controls.append(verify, original, capture, notices);
   card.append(publisher, title, controls, status, fingerprint);
-  if (example.sourceId === nyFedSofrExample.sourceId) {
-    const terms = element('a', 'New York Fed Terms of Use');
-    terms.href = 'https://www.newyorkfed.org/privacy/termsofuse';
-    card.append(element('p', nyFedReferenceRateNotice, 'muted'),
-      element('p', nyFedAffiliationNotice, 'muted'), terms);
-  }
   return card;
 }
 
-document.getElementById('official-release-records').replaceChildren(...examples.map(([example, replay]) => recordCard(example, replay)));
+document.getElementById('official-release-records').replaceChildren(recordCard(blsCpiExample, replayBlsCpiExample));

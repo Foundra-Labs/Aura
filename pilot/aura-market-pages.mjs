@@ -4,8 +4,6 @@ import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mj
 import { retiredAuraLinkRoutes } from './aura-link-disabled.mjs';
 import { upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 
-import { sportsSchedulePath } from './aura-sports-schedule-route.mjs';
-
 const zone = 'foundraaura.com';
 const hostname = `markets.${zone}`;
 const project = 'foundra-aura-markets';
@@ -35,9 +33,8 @@ async function checkPagesSite() {
   };
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
-      const [page, venues, aura, guide, board, oracleResponse, oracleStyle, rehearsalResponse] = await Promise.all([
+      const [page, aura, guide, board, oracleResponse, oracleStyle, rehearsalResponse] = await Promise.all([
         request('/markets/').then(response => response.text()),
-        request('/api/market-feeds').then(response => response.json()),
         request('/api/aura-feed').then(response => response.json()),
         request('/methodology/agent-guide.json').then(response => response.json()),
         request('/api/aura-wagers').then(response => response.json()),
@@ -46,10 +43,8 @@ async function checkPagesSite() {
         request('/oracle/rehearsal-proof.json'),
       ]);
       const [oracle, rehearsal] = await Promise.all([oracleResponse.text(), rehearsalResponse.text()]);
-      if (!page.includes('id="wagers-title"') || !page.includes('id="feed-title"') || guide.format !== 'foundra-aura/agent-guide/v1' ||
-          guide.network !== 'solana:devnet' || venues.format !== 'foundra-aura/market-feeds/v1' ||
-          !['polymarket', 'kalshi'].every(source => venues.providers?.some(provider => provider.source === source &&
-            ['fresh', 'disabled'].includes(provider.status))) ||
+      if (!page.includes('id="wagers-title"') || !page.includes('id="picks-title"') || guide.format !== 'foundra-aura/agent-guide/v1' ||
+          guide.network !== 'solana:devnet' ||
           aura.format !== 'foundra-aura/verified-market-feed/v1' || aura.network !== 'solana:devnet' ||
           !['fresh', 'archived'].includes(aura.status) || !aura.markets?.length ||
           board.format !== 'foundra-aura/wager-board/v1' || board.network !== 'solana:devnet' ||
@@ -61,7 +56,7 @@ async function checkPagesSite() {
           !oracle.includes("href='/oracle/style.css'") ||
           !oracleResponse.headers.get('Content-Security-Policy')?.includes("script-src 'none'") ||
           oracleStyle !== expectedOracleStyle) {
-        throw new Error('The desk, venue feeds, or verified devnet export did not pass verification.');
+        throw new Error('The desk or verified devnet export did not pass verification.');
       }
       console.log(`Verified the Aura terminal and feed endpoints at ${origin}/markets/.`);
       return;
@@ -131,7 +126,7 @@ async function configurePages(step) {
 const [step] = process.argv.slice(2);
 if (step === 'routes') {
   await writeFile(new URL('../build/direct-site/_routes.json', import.meta.url), JSON.stringify({
-    version: 1, include: ['/api/x-post', sportsSchedulePath, upcomingEvidencePath, upcomingFeedPath, ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
+    version: 1, include: [upcomingEvidencePath, upcomingFeedPath, ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
   }));
 } else if (step === 'verify') {
   await checkPagesSite();

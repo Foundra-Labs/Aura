@@ -56,6 +56,33 @@ async function addEvidence(directory, destination, bundle) {
   }
 }
 
+async function captureSource(url, fetcher, now) {
+  let response;
+  try {
+    response = await fetcher(url, {
+      method: 'GET',
+      redirect: 'error',
+      credentials: 'omit',
+      headers: { 'user-agent': userAgent, 'accept-encoding': 'identity' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    return { status: 'failed', phase: 'source request' };
+  }
+  const exactSource = !response.redirected && (!response.url || response.url === url);
+  if (!exactSource || response.status !== 200) {
+    await response.body?.cancel().catch(() => {});
+    if (exactSource && response.status === 404) return { status: 'pending' };
+    return { status: 'failed', phase: 'source request', httpStatus: response.status };
+  }
+  try {
+    return { bytes: await readUpcomingBytes(response, maxBytes), capturedAt: now() };
+  } catch {
+    await response.body?.cancel().catch(() => {});
+    return { status: 'failed', phase: 'read source bytes' };
+  }
+}
+
 export async function collectUpcomingEvidence(archiveDir, {
   events,
   fetcher = fetch,
@@ -72,6 +99,7 @@ export async function collectUpcomingEvidence(archiveDir, {
   for (const event of events) {
     if (safeId(event?.id)) ids.set(event.id, (ids.get(event.id) ?? 0) + 1);
   }
+  const captures = new Map();
   const outcomes = [];
   for (const event of events) {
     const id = safeId(event?.id) ? event.id : null;
@@ -101,30 +129,15 @@ export async function collectUpcomingEvidence(archiveDir, {
       }
 
       phase = 'source request';
-      const response = await fetcher(event.sourceUrl, {
-        method: 'GET',
-        redirect: 'error',
-        credentials: 'omit',
-        headers: { 'user-agent': userAgent, 'accept-encoding': 'identity' },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      const exactSource = !response.redirected && (!response.url || response.url === event.sourceUrl);
-      if (!exactSource || response.status !== 200) {
-        await response.body?.cancel().catch(() => {});
-        if (exactSource && response.status === 404) {
-          outcomes.push({ id, status: 'pending' });
-        } else {
-          outcomes.push({ id, status: 'failed', phase, httpStatus: response.status });
-        }
+      if (!captures.has(event.sourceUrl)) captures.set(event.sourceUrl, await captureSource(event.sourceUrl, fetcher, now));
+      const capture = captures.get(event.sourceUrl);
+      if (capture.status) {
+        outcomes.push({ id, ...capture });
         continue;
       }
 
-      phase = 'read source bytes';
-      const bytes = await readUpcomingBytes(response, maxBytes).catch(async error => {
-        await response.body?.cancel().catch(() => {});
-        throw error;
-      });
-      const capturedAt = now();
+      phase = 'capture clock';
+      const { bytes, capturedAt } = capture;
       const finished = capturedAt.getTime();
       if (!Number.isFinite(finished)) throw new Error('Invalid capture clock.');
       if (finished < start || finished > end) {

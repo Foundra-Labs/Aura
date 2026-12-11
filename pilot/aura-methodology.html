@@ -20,7 +20,7 @@
   <header class="bar" id="top">
     <div class="bar-inner wrap">
       <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
-      <nav aria-label="Main navigation"><a href="/markets/#feeds">Markets</a><a href="/oracle/">Oracle</a><a href="/markets/#terminal">Practice</a><a href="/markets/#catalog">Create</a><a href="/markets/#invite">Invites</a><a href="/markets/#verify">Verify</a><a href="/methodology/" aria-current="page">Methodology</a></nav>
+      <nav aria-label="Main navigation"><a href="/markets/">Markets</a><a href="/oracle/">Oracle</a><a href="/markets/#terminal">Practice</a><a href="/markets/#catalog">Create</a><a href="/markets/#invite">Invites</a><a href="/markets/#verify">Verify</a><a href="/methodology/" aria-current="page">Methodology</a></nav>
       <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span><a class="button quiet" href="/markets/">Open desk</a></div>
     </div>
   </header>
@@ -45,8 +45,8 @@
             <div><dt>Account</dt><dd>432-byte market PDA with the <code>AUR3</code> tag and schema version 3</dd></div>
           </dl>
           <ol class="protocol-flow">
-            <li><strong>Quote.</strong> With an enabled venue adapter, select an open binary market. Aura commits to the venue, market ID, rules SHA-256, available schedule, moneyline, and retrieval time. Polymarket uses its published Yes indication. Kalshi uses its Yes last trade and displays the bid and ask separately.</li>
-            <li><strong>Deadlines.</strong> Keep the venue’s published UTC dates with the signed terms. The wager sets its own Solana slot deadlines and uses the venue schedule to suggest an observation slot.</li>
+            <li><strong>Draft.</strong> Write your own question and settlement terms or start with the Solana block activity template. Set the stakes and the evidence both parties will use.</li>
+            <li><strong>Deadlines.</strong> Agree on the evidence window and set the Solana slot deadlines for funding, observation, and reporting.</li>
             <li><strong>Fund.</strong> Review the payout and wallet debits. Changes to odds require both wallets’ agreement. The Yes wallet pays the rent deposit and funding fee. Fund before <code>acceptBy</code> and while the recent blockhash is valid.</li>
             <li><strong>Report.</strong> Each named publisher can sign one verdict and evidence SHA-256 when <code>cutoff ≤ slot &lt; reportBy</code>.</li>
             <li><strong>Close.</strong> A relayer can close when <code>slot ≥ reportBy</code>. Two matching reports pay the winning wallet. A Void quorum or a missing quorum returns each wallet’s stake.</li>
@@ -55,18 +55,18 @@
         <section class="methodology-section" id="lean">
           <h2>What Lean verifies</h2>
           <dl class="method-proofs">
-            <div><dt>Moneyline arithmetic</dt><dd>For a total of <code>T</code> lamports and a published Yes price of <code>p</code> basis points, the default Yes stake is <code>floor((T × p + 5000) / 10000)</code>. No receives the remainder. The proof covers pot conservation, positive accepted stakes, and the exact rounding that classifies a split as published.</dd></div>
+            <div><dt>Moneyline arithmetic</dt><dd>For a total of <code>T</code> lamports and a Yes price of <code>p</code> basis points, the quote rounds the Yes stake to <code>floor((T × p + 5000) / 10000)</code>. The No stake is the remainder. The proof covers pot conservation, positive accepted stakes, and exact rounding.</dd></div>
             <div><dt>Program invariants</dt><dd>The Lean settlement model proves that two quorums among three reports cannot disagree. The program compares the full verdict and evidence digest and rejects missing signatures, duplicate reports, and out-of-window reports at its guards.</dd></div>
             <div><dt>Certified build and runtime tests</dt><dd>LeanSVM checks program lowering, validated optimization, and executable refinement within its model. A hash check matches the compiled binary to the pinned devnet deployment. LiteSVM tests signed funding, reporting, payouts, and refunds. Browser odds are compared with 100,010 Lean-generated cases, including the u64 boundary.</dd></div>
           </dl>
-          <p>Each proof applies to the specified model or binary. A signed wager keeps its original stake split while the venue reference can move. The settlement record attests to publisher agreement over the committed evidence. Each party should review the exact terms and choose publishers whose evidence they can verify independently.</p>
+          <p>Each proof applies to the specified model or binary. The funding transaction commits the stake split. The settlement record attests to publisher agreement over the committed evidence. Each party should review the exact terms and choose publishers whose evidence they can verify independently.</p>
         </section>
         <section class="methodology-section" id="evidence">
           <h2>Evidence and settlement</h2>
           <p>The address lookup checks the devnet genesis, deployed program hash, and finalized market account. It returns the terms and evidence commitments and reconstructs the payout from the recorded stakes and publisher quorum. The bundled example also matches its terms and evidence bytes to those commitments.</p>
           <p>For a Solana block activity wager, load its committed terms in the verifier and select <strong>Read finalized block evidence</strong> once the 64-slot window finalizes. Aura counts one signature per transaction and prepares the observation and verdict for publishers to review and sign.</p>
           <p>To decode an account, use byte offsets 0–55 for status, deadlines, stakes, and closing slot, 56–119 for the wallets, 120–151 for the terms hash, and 152–183 for the nonce. Three publisher keys start at 184, the schema version is at 280, and three 48-byte report records start at 288. The PDA commits the opening instruction and wallet addresses with the <code>AUR3</code> seed and bump 255.</p>
-          <p>Venue evidence uses the market ID and rules hash already committed in the invite. Kalshi must publish a finalized Yes or No result. Polymarket must publish a resolved market and one explicit winning token. The evidence endpoint also returns the exact bytes of the canonical document as a string. Hash that string after UTF-8 encoding, preserving its whitespace.</p>
+          <p>To replay an existing signed offer, open the original invite to review the terms. After reading the finalized account by address, select the original terms and evidence files in <strong>Verify a settlement</strong>. The browser compares their SHA-256 digests with the recorded commitments.</p>
           <p>Read the recorded 400,000-test-lamport Yes payout or open the same market in the in-app verifier. The independent replay uses finalized transaction history to check the funding, report and close instructions, signers, and balance changes, then reconstructs the Solana block evidence.</p>
           <div class="method-actions"><a class="button quiet" href="/markets/example.json">Download example package</a><a class="button quiet" href="/markets/#verify">Open settlement verifier</a></div>
         </section>
@@ -75,18 +75,16 @@
           <p>Fetch the public JSON with an HTTP client such as curl. Use a 30-second polling interval for snapshot reads. Treat publishers, terms and market identity as pinned inputs when routing any follow-up action.</p>
           <div class="method-table">
             <table><thead><tr><th>GET path</th><th>Inputs</th><th>Output</th></tr></thead><tbody>
-              <tr><td><a href="/api/market-feeds"><code>/api/market-feeds</code></a></td><td>None</td><td>Per-venue status and available open binary markets.</td></tr>
+              <tr><td><a href="/api/aura-upcoming"><code>/api/aura-upcoming</code></a></td><td>None</td><td>Free practice picks with exact event terms and source links.</td></tr>
+              <tr><td><code>/api/aura-upcoming-evidence</code></td><td><code>id</code></td><td>Archived source bytes and verdict for a resolved practice pick.</td></tr>
               <tr><td><a href="/api/aura-wagers"><code>/api/aura-wagers</code></a></td><td>None</td><td>Publicly listed devnet wagers and their finalized account state. Funded rows are already paired.</td></tr>
-              <tr><td><code>/api/market-feeds</code></td><td><code>source</code>, <code>id</code></td><td>Exact open market, current quote, and rules hash.</td></tr>
-              <tr><td><code>/api/market-evidence</code></td><td><code>source</code>, <code>id</code>, <code>rulesSha256</code></td><td><code>document</code>, <code>evidenceSha256</code>, <code>verdict</code>.</td></tr>
+              <tr><td><a href="/api/aura-challenges"><code>/api/aura-challenges</code></a></td><td>None</td><td>Devnet block activity challenges and their slot deadlines.</td></tr>
               <tr><td><a href="/api/aura-feed"><code>/api/aura-feed</code></a></td><td>None</td><td>Published example with verified document commitments and a proof package link.</td></tr>
               <tr><td><code>/api/aura-feed</code></td><td><code>market</code> PDA</td><td>Finalized account state, commitments, and reconstructed payout for the requested address.</td></tr>
             </tbody></table>
           </div>
-          <p>Venue identifiers are <code>polymarket</code> and <code>kalshi</code>. Use a Polymarket market ID or a Kalshi market ticker. Prices are integer basis points. Lamports and slots in settlement responses are decimal strings.</p>
-          <p>Venue snapshots report <code>fresh</code>, <code>stale</code>, <code>disabled</code>, or <code>unavailable</code>. Check the current snapshot for venue availability. Only fresh quotes can start a venue draft. Exact reads from a paused venue return HTTP 503 with <code>source_disabled</code>. For enabled venues, evidence requests return <code>pending</code> while the supported result is unpublished or <code>rules_changed</code> when the latest rules differ from the commitment.</p>
+          <p>Lamports and slots in settlement responses are decimal strings.</p>
           <p>Aura address lookups return <code>fresh</code> on a successful finalized read. HTTP 400 <code>invalid_market</code> identifies an invalid query, 404 <code>not_found</code> means the address has no Aura market account, 409 <code>pending</code> means the market awaits settlement, and 503 <code>unavailable</code> means the record could not be checked. The bundled example can also return a cached <code>stale</code> snapshot on the unfiltered route. If RPC reads fail, the hosted fallback can return the exact bundled example as <code>archived</code>. Its <code>observedAt</code> records release-time verification.</p>
-          <div class="method-code"><div><span>Read venue snapshots</span><button class="button quiet" type="button" data-copy="agent-quote-command">Copy command</button></div><pre><code id="agent-quote-command">curl -fsS https://markets.foundraaura.com/api/market-feeds</code></pre></div>
           <div class="method-code"><div><span>Read the known devnet settlement</span><button class="button quiet" type="button" data-copy="agent-settlement-command">Copy command</button></div><pre><code id="agent-settlement-command">curl -fsS --get https://markets.foundraaura.com/api/aura-feed \
   --data-urlencode 'market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj'</code></pre></div>
           <p id="copy-status" class="method-copy-status" role="status"></p>
