@@ -87,6 +87,31 @@ test('the Sports feed exposes the next three pinned races and waits to collect u
   assert.ok(!get(collectableUpcomingEvents(time(event.captureThrough) + 1), event.id));
 });
 
+test('selected NFL, NBA, NHL and MMA fixtures use one reproducible schedule pin and withhold early results', async () => {
+  const now = time('2026-12-11T14:00:00Z');
+  const response = await serveUpcomingFeed(feedRequest(), now);
+  const rows = (await response.json()).events.filter(row =>
+    row.status === 'open' && row.terms.ruleData.sourceAttribution === 'English Wikipedia contributors');
+  const bySport = Object.groupBy(rows, ({ terms }) => findUpcomingEvent(terms.id).leagueKey);
+  assert.deepEqual(Object.fromEntries(Object.entries(bySport).map(([sport, events]) => [sport, events.length])),
+    { nba: 3, mma: 4, nfl: 5, nhl: 3 });
+  for (const { terms, termsSha256, evidencePath } of rows) {
+    const event = findUpcomingEvent(terms.id);
+    assert.equal(await upcomingTermsSha256(event), termsSha256);
+    assert.equal(terms.ruleData.sourceLicense, 'CC BY-SA 4.0');
+    assert.match(terms.ruleData.scheduleSnapshotUrl, /^https:\/\/en\.wikipedia\.org\/w\/rest\.php\/v1\/revision\/\d+$/u);
+    assert.match(terms.ruleData.scheduleSnapshotSha256, /^[a-f0-9]{64}$/u);
+    const start = time(event.resolvesAfter);
+    assert.ok(!get(collectableUpcomingEvents(start - 1), event.id));
+    assert.ok(get(collectableUpcomingEvents(start), event.id));
+    const pending = await serveUpcomingEvidence(new Request('https://aura.example' + evidencePath), {
+      now: start - 1, requestArchive: () => assert.fail('Early requests may not fetch an archive.'),
+    });
+    assert.equal(pending.status, 404);
+    assert.deepEqual(await pending.json(), { status: 'pending' });
+  }
+});
+
 test('a past rolling ID retains an archive URL after it leaves the visible feed', async () => {
   const now = time('2027-02-01T13:00:00Z');
   const id = 'panc-daily-2026-12-18';

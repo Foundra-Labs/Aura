@@ -20,6 +20,17 @@ in an Aura replay bundle. Data by F1DB contributors under CC BY 4.0.
 Project and source: https://github.com/f1db/f1db
 Data license: https://creativecommons.org/licenses/by/4.0/
 
+English Wikipedia sports records
+
+Aura uses selected game logs and event records by English Wikipedia
+contributors under CC BY-SA 4.0. The original article, pinned schedule
+revision, and data license are linked in each event's terms. Aura extracts
+fixture facts and wraps the original licensed wikitext API response in a
+replay bundle. The Wikipedia captures and any derivatives of the licensed
+article material remain under CC BY-SA 4.0.
+Attribution and reuse: https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use
+Data license: https://creativecommons.org/licenses/by-sa/4.0/
+
 Bureau of Labor Statistics CPI
 
 bls-cpi-2024-12.html.gz preserves the archived December 2024 CPI news release

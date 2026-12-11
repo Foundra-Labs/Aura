@@ -1,6 +1,10 @@
 import { civicsEvent } from './aura-upcoming-civics.mjs';
 import { openFootballEvents, sportsEvent } from './aura-upcoming-sports.mjs';
 import { formulaOneEvents } from './aura-f1db-events.mjs';
+import { nflEvents } from './aura-upcoming-nfl.mjs';
+import { nbaEvents } from './aura-upcoming-nba.mjs';
+import { nhlEvents } from './aura-upcoming-nhl.mjs';
+import { mmaEvents } from './aura-upcoming-mma.mjs';
 import { weatherEvent } from './aura-upcoming-weather.mjs';
 import { pancEventForDate } from './aura-rolling-weather.mjs';
 import { usgsEventForDate } from './aura-rolling-usgs.mjs';
@@ -13,7 +17,9 @@ export const upcomingEvents = [sportsEvent, weatherEvent, civicsEvent];
 const dayMs = 86_400_000;
 const sportsWindowMs = 14 * dayMs;
 const motorWindowMs = 120 * dayMs;
-const scheduledSports = [...openFootballEvents, ...formulaOneEvents];
+const mmaWindowMs = 60 * dayMs;
+const scheduledSports = [...openFootballEvents, ...formulaOneEvents, ...nflEvents, ...nbaEvents, ...nhlEvents, ...mmaEvents];
+const sportsLookAhead = new Map([['formula-1', motorWindowMs], ['mma', mmaWindowMs]]);
 const leagueFixtureById = new Map(scheduledSports.map(event => [event.id, event]));
 const families = [
   { prefix: 'panc-daily-', first: '2026-12-15', last: '2026-12-19', ahead: 6, history: 7, build: pancEventForDate },
@@ -67,7 +73,7 @@ export function upcomingPickEvents(now = Date.now()) {
   });
   const leaguePicks = scheduledSports.filter(event => {
     const distance = Date.parse(event.closesAt) - now;
-    const lookAhead = event.leagueKey === 'formula-1' ? motorWindowMs : sportsWindowMs;
+    const lookAhead = sportsLookAhead.get(event.leagueKey) ?? sportsWindowMs;
     return distance >= -sportsWindowMs && distance <= lookAhead;
   });
   const events = [...upcomingEvents, ...leaguePicks, ...rolling, ...stateWeatherPicks(now)];
