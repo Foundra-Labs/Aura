@@ -23,7 +23,6 @@ export const directAssets = [
   ['markets/headline-picks.js', 'aura-headline-picks.js', 'text/javascript'],
   ['markets/aura-cpi-pick.mjs', 'aura-cpi-pick.mjs', 'text/javascript'],
   ['markets/aura-fed-pick.mjs', 'aura-fed-pick.mjs', 'text/javascript'],
-  ['markets/aura-link-ui.js', 'aura-link-ui.js', 'text/javascript'],
   ['markets/terminal.css', 'aura-terminal.css', 'text/css'],
   ['markets/terminal.js', 'aura-terminal.js', 'text/javascript'],
   ['markets/aura-rehearsal.js', 'aura-rehearsal.js', 'text/javascript'],

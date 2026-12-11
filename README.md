@@ -76,23 +76,6 @@ The collector saves the response body bytes returned by Fetch and a manifest wit
 
 Set `AURA_HELIUS_API_KEY` as a server-side secret to use Helius devnet for finalized `/api/aura-feed` reads. In Cloudflare, add it to the `foundra-aura-markets` Pages project’s production secrets. The service falls back to public devnet RPCs when Helius is unavailable. Wallet transactions continue through the browser’s devnet RPC.
 
-## Connect Foundra LINK
-
-The optional **Connect LINK** control on Markets opens Foundra LINK to approve an Aura-specific account identity. The Aura session lasts up to five minutes and can be ended with **Disconnect LINK**. Your wallet signs each Solana transaction.
-
-In the production Aura Pages project, set the server-only secret `AURA_LINK_SESSION_KEY` to a new 32-byte random value encoded as base64url. For example, generate it with `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. Register `FOUNDRA_LINK_AURA_CALLBACK=https://markets.foundraaura.com/api/link/callback` on the LINK server. The Pages worker pins `https://foundralink.com` as the issuer and `https://markets.foundraaura.com` as the Aura origin. When the secret is unset, the Markets desk has its regular wallet flow.
-
-For a local rehearsal, start LINK on `http://localhost:4173` with `FOUNDRA_LINK_AURA_CALLBACK=http://localhost:3000/api/link/callback`. Use a separate session key for the local Aura process.
-
-```sh
-AURA_LINK_ORIGIN=http://localhost:3000 \
-AURA_LINK_ISSUER=http://localhost:4173 \
-AURA_LINK_SESSION_KEY="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")" \
-npm run pilot:direct
-```
-
-Open `http://localhost:3000/markets/` in a browser that supports Secure cookies on loopback. For a TLS proxy rehearsal, configure the two HTTPS origins explicitly on the Node processes and forward Aura's public `Host`. Run `npm run test:aura-link` for the authorization, token verification, session expiry, and disconnect checks.
-
 ## Verify the market code
 
 Install Elan and run `npm ci` with Node.js 24. Run `npm run verify:aura-release` to build the certified program, compare its hash with the devnet deployment, and replay the finalized example. The replay reads Solana devnet without signing a transaction. [Proofs and verification commands](AURA-PROOF-MARKET.md)

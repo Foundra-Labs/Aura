@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createAuraLinkRoute } from './aura-link-routes.mjs';
 import worker from './aura-market-worker.mjs';
+import { directAssets } from './direct-assets.mjs';
 
 const marketOrigin = 'https://markets.foundraaura.com';
 const linkOrigin = 'https://foundralink.com';
@@ -144,20 +146,28 @@ test('hosted LINK accepts only the canonical markets origin and uses the pinned 
   assert.equal(foreign.headers.getSetCookie().length, 0);
 });
 
-test('the Pages worker binds LINK only on the canonical markets host', async () => {
-  const session = await worker.fetch(new Request(marketOrigin + '/api/link/session'), {});
-  assert.deepEqual(await session.json(), { enabled: false, connected: false });
+test('the public Aura release omits LINK even when an old session key is bound', async () => {
+  const page = await readFile(new URL('./aura-markets.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /aura-link|Connect LINK|\/api\/link/i);
+  assert.ok(directAssets.every(([route]) => !route.includes('aura-link')));
 
-  const bindings = { AURA_LINK_SESSION_KEY: randomBytes(32).toString('base64url') };
-  const start = await worker.fetch(new Request(marketOrigin + '/api/link/start'), bindings);
-  const destination = new URL(start.headers.get('location'));
-  assert.equal(destination.origin, linkOrigin);
-  assert.equal(destination.searchParams.get('redirect_uri'), marketOrigin + callbackPath);
-  activeCookie(start);
-
-  const alias = await worker.fetch(new Request('https://foundra-aura-markets.pages.dev/api/link/start'), bindings);
-  assert.equal(alias.status, 403);
-  assert.equal(alias.headers.getSetCookie().length, 0);
+  const bindings = {
+    AURA_LINK_SESSION_KEY: randomBytes(32).toString('base64url'),
+    ASSETS: { fetch: () => assert.fail('Retired routes must not fall through to static assets.') },
+  };
+  for (const origin of [marketOrigin, 'https://foundra-aura-markets.pages.dev']) {
+    for (const [path, method] of [
+      ['/api/link', 'GET'], ['/api/link/session', 'GET'], ['/api/link/start', 'GET'],
+      [callbackPath + '?code=fixture&state=fixture', 'GET'], ['/api/link/disconnect', 'POST'],
+      ['/api/link/start/', 'GET'], ['/markets/aura-link-ui.js', 'GET'],
+    ]) {
+      const result = await worker.fetch(new Request(origin + path, { method }), bindings);
+      assert.equal(result.status, 404);
+      assert.equal(result.headers.get('cache-control'), 'no-store');
+      assert.equal(result.headers.get('location'), null);
+      assert.deepEqual(result.headers.getSetCookie(), []);
+    }
+  }
 });
 
 test('LINK validates state and discloses only a generic callback result', async () => {
