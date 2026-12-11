@@ -11,9 +11,9 @@ export const templates = [
     question: 'Will an address on the committed list spend Bitcoin?',
     target: 'Address-list digest, block-height interval, and minimum confirmations', hint: 'Pin the address set and inclusive start/end heights',
     rule: 'Use the exact address list committed at funding. Yes requires a transaction spending a matching previous output in the agreed block interval with the required confirmation count. Include the list bytes, transaction ID, input, previous output, and block proof. Later wallet labels do not change the list.' },
-  { id: 'price', category: 'Markets', name: 'SOL price target', source: 'Pyth SOL/USD price feed',
+  { id: 'price', category: 'Markets', name: 'SOL price target', source: 'Agreed open SOL/USD price feed',
     question: 'Will SOL meet the agreed price target?', target: 'USD threshold, UTC observation time, feed ID, and maximum staleness',
-    hint: 'Pin the Pyth feed ID and exact UTC time',
+    hint: 'Pin an openly licensed feed ID and the exact UTC time',
     rule: 'Use the first signed price update at or after the observation time and within the maximum staleness window. Compare its price to the USD threshold using the update exponent. Include the signed update, feed ID, and publish time. Yes means at or above the threshold.' },
   { id: 'sports', category: 'Sports', name: 'Match winner', source: 'Official competition result',
     question: 'Will the selected team win the match?', target: 'Competition, fixture ID, selected team, and official result URL',
@@ -57,24 +57,15 @@ export function readBlockTerms(document) {
   } catch { return null; }
 }
 
-export function parseXPostId(input) {
-  const url = new URL(input.trim());
-  if (url.protocol !== 'https:' || !['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'].includes(url.hostname) ||
-      url.port || url.username || url.password) throw new Error('Use a public X post link.');
-  const match = /^\/(?:[A-Za-z0-9_]{1,30}|i\/web)\/status\/(\d{5,22})(?:\/(?:photo|video)\/\d+)?\/?$/.exec(url.pathname);
-  if (!match) throw new Error('Use a link to one specific X post.');
-  return match[1];
-}
-
 export function draftFromPost(text) {
   const original = text.trim();
   if (!original || new TextEncoder().encode(original).length > 1500) {
-    throw new Error('Paste up to 1,500 bytes of the relevant post text.');
+    throw new Error('Enter up to 1,500 bytes of text.');
   }
   const match = /\b(?:i[’']ll|i will|i)\s+bet\s+(?:you\b\s*)?/i.exec(original);
   const proposed = (match ? original.slice(match.index + match[0].length) : original).trim()
     .replace(/^[\s:,…–—-]+/, '').replace(/^that\s+/i, '').trim();
-  if (!proposed) throw new Error('The post needs a prediction after the wager phrase.');
+  if (!proposed) throw new Error('Enter a prediction after the wager phrase.');
   const question = (proposed[0].toUpperCase() + proposed.slice(1)).replace(/[.!?]+$/, '') + '?';
   return { original, question };
 }

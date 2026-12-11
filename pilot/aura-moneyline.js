@@ -2,22 +2,11 @@ import { validSourcePin } from './market-source-pin.js';
 
 const scale = 10000n;
 const maximum = (1n << 64n) - 1n;
-const kinds = { polymarket: 'indication', kalshi: 'last-trade' };
+const originalLineKinds = new Set(['indication', 'last-trade']);
 const validBps = value => Number.isInteger(value) && value > 0 && value < Number(scale);
 const validTime = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) &&
   new Date(value).toISOString() === value;
 const rounded = (numerator, denominator) => (numerator + denominator / 2n) / denominator;
-
-export function publishedYesBps(source, quote) {
-  const yesBps = source === 'polymarket' && quote?.kind === 'indication' ? quote.yesBps :
-    source === 'kalshi' && quote?.kind === 'book' ? quote.lastBps : null;
-  return validBps(yesBps) ? yesBps : null;
-}
-
-export function publishedLine(source, quote, observedAt) {
-  const yesBps = publishedYesBps(source, quote);
-  return yesBps !== null && validTime(observedAt) ? { kind: kinds[source], yesBps, observedAt } : null;
-}
 
 export function splitMoneyline(pot, yesBps) {
   if (typeof pot !== 'bigint' || pot < 2n || pot > maximum || !validBps(yesBps)) return null;
@@ -33,8 +22,8 @@ export function americanOdds(stake, profit) {
 export function wagerPricing(marketSource, line, yes, no) {
   if (yes <= 0n || no <= 0n || yes + no > maximum) throw new Error('Enter two positive stakes within the supported total.');
   if (!marketSource) return { version: 1, mode: 'custom' };
-  if (!validSourcePin(marketSource) || line?.kind !== kinds[marketSource.source] ||
-      !validBps(line.yesBps) || !validTime(line.observedAt)) throw new Error('Get a current published moneyline for the exact venue market.');
+  if (!validSourcePin(marketSource) || !originalLineKinds.has(line?.kind) ||
+      !validBps(line.yesBps) || !validTime(line.observedAt)) throw new Error('The signed offer does not contain a valid original quote.');
   const published = splitMoneyline(yes + no, line.yesBps);
   return { version: 1, mode: published?.yes === yes ? 'published' : 'override', line };
 }

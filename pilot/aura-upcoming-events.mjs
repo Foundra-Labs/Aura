@@ -4,14 +4,17 @@ import { weatherEvent } from './aura-upcoming-weather.mjs';
 import { pancEventForDate } from './aura-rolling-weather.mjs';
 import { usgsEventForDate } from './aura-rolling-usgs.mjs';
 import { blsEventForDate } from './aura-rolling-bls.mjs';
+import { spaceEventForDate } from './aura-rolling-space.mjs';
+import { findStateWeatherEvent, stateWeatherDue, stateWeatherPicks } from './aura-state-weather.mjs';
 
 export const upcomingEvents = [sportsEvent, weatherEvent, civicsEvent];
 
 const dayMs = 86_400_000;
 const families = [
-  { prefix: 'panc-daily-', first: '2026-12-15', ahead: 6, history: 7, build: pancEventForDate },
+  { prefix: 'panc-daily-', first: '2026-12-15', last: '2026-12-19', ahead: 6, history: 7, build: pancEventForDate },
   { prefix: 'usgs-weekly-', first: '2026-12-21', ahead: 15, history: 23, weekday: 1, build: usgsEventForDate },
   { prefix: 'bls-cpi-', first: '2027-01-13', ahead: 45, history: 10, build: blsEventForDate },
+  { prefix: 'space-kp-', first: '2026-12-13', ahead: 4, history: 5, build: spaceEventForDate },
 ];
 
 function utcDate(time) {
@@ -19,7 +22,8 @@ function utcDate(time) {
 }
 
 function eventForDate(family, day) {
-  return day >= family.first && (family.weekday === undefined || new Date(day).getUTCDay() === family.weekday)
+  return day >= family.first && (!family.last || day <= family.last) &&
+    (family.weekday === undefined || new Date(day).getUTCDay() === family.weekday)
     ? family.build(day) : null;
 }
 
@@ -27,6 +31,7 @@ export function findUpcomingEvent(id) {
   const known = upcomingEvents.find(event => event.id === id);
   if (known) return known;
   if (typeof id !== 'string') return null;
+  if (id.startsWith('weather-us-')) return findStateWeatherEvent(id);
   for (const family of families) {
     if (!id.startsWith(family.prefix)) continue;
     const day = id.slice(family.prefix.length);
@@ -55,7 +60,7 @@ export function upcomingPickEvents(now = Date.now()) {
     const recent = events.filter(event => now >= Date.parse(event.closesAt)).slice(-1);
     return [...open, ...recent];
   });
-  const events = [...upcomingEvents, ...rolling];
+  const events = [...upcomingEvents, ...rolling, ...stateWeatherPicks(now)];
   const open = events.filter(event => now < Date.parse(event.closesAt)).sort((left, right) =>
     Date.parse(left.closesAt) - Date.parse(right.closesAt));
   const closed = events.filter(event => now >= Date.parse(event.closesAt)).sort((left, right) =>
@@ -66,5 +71,5 @@ export function upcomingPickEvents(now = Date.now()) {
 export function collectableUpcomingEvents(now = Date.now()) {
   const due = families.flatMap(family => windowEvents(family, now, -family.history, 0))
     .filter(event => now >= Date.parse(event.resolvesAfter) && now <= Date.parse(event.captureThrough));
-  return [...upcomingEvents, ...due];
+  return [...upcomingEvents, ...due, ...stateWeatherDue(now)];
 }

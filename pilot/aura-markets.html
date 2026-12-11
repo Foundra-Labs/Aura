@@ -17,7 +17,6 @@
   <script type="module" src="/markets/app.js"></script>
   <script type="module" src="/markets/headline-picks.js"></script>
   <script type="module" src="/markets/terminal.js"></script>
-  <script type="module" src="/markets/feeds.js"></script>
   <script type="module" src="/markets/wager-board.js"></script>
   <script type="module" src="/markets/official-releases.mjs"></script>
   <script type="module" src="/markets/replay-board.mjs"></script>
@@ -29,7 +28,7 @@
     <div class="bar-inner wrap">
       <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
       <nav aria-label="Main navigation">
-        <a href="#wagers" aria-current="page">Wager board</a><a href="#picks">Picks</a><a href="#feeds">Market feeds</a><a href="/oracle/">Oracle</a><a href="/sports/">Sports schedule</a><a href="#terminal">Practice</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
+        <a href="#wagers" aria-current="page">Wager board</a><a href="#picks">Picks</a><a href="/oracle/">Oracle</a><a href="#terminal">Practice</a><a href="#catalog">Create</a><a href="#invite">Invites</a><a href="#verify">Verify</a><a href="/methodology/">Methodology</a>
       </nav>
       <div class="bar-actions"><span class="environment"><i></i> Solana devnet</span><button class="button quiet" id="wallet-button" type="button">Connect wallet</button></div>
     </div>
@@ -102,7 +101,7 @@
           </div>
           <div class="field"><label for="request-rule">Decision rule</label><textarea id="request-rule" name="rule" rows="2" maxlength="320" required placeholder="Which value gives Yes or No? When should the result stay unresolved?"></textarea></div>
           <div class="field"><label for="request-replay">How to replay the evidence</label><textarea id="request-replay" name="replay" rows="2" maxlength="500" required placeholder="Link to a public capture or give exact retrieval steps, the data field and the expected edition. Include a SHA-256 if you have one."></textarea></div>
-          <p class="muted" id="prediction-request-help">Use only public data. Requests are reviewed before they can appear on the board.</p>
+          <p class="muted" id="prediction-request-help">Use a public-domain or openly licensed source. Foundra reviews requests before adding them to the board.</p>
           <div class="controls">
             <button type="submit" class="button primary">Open email draft</button>
             <button type="submit" class="button quiet" name="action" value="copy">Copy request</button>
@@ -119,6 +118,13 @@
 
     <section class="site-section" id="picks" aria-labelledby="picks-title">
       <div class="section-head"><div><h2 id="picks-title">Pick upcoming events</h2><p>Pick Yes or No before the deadline and replay the outcome when evidence is available. Picks are saved on this device. Free to play, with no wallet or prizes.</p></div><a class="button quiet" href="/api/aura-upcoming">Upcoming picks feed</a></div>
+      <div class="field" id="weather-filter">
+        <label for="weather-state">Weather in all 50 states</label>
+        <select id="weather-state">
+          <option value="featured">Featured cities</option>
+          <option value="all">All 50 states</option>
+        </select>
+      </div>
       <div class="headline-grid" id="headline-picks"></div>
       <p id="pick-share-status" role="status"></p>
       <input id="pick-share-link" aria-label="Shareable pick link" readonly hidden>
@@ -152,31 +158,6 @@
     </section>
     </details>
 
-    <section class="market-feeds site-section" id="feeds" aria-labelledby="feed-title">
-      <div class="section-head feed-heading">
-        <div><h2 id="feed-title">Market feeds</h2><p>External venue prices and rules for drafting an Aura test wager.</p></div>
-        <p class="feed-status" id="feed-status" role="status">Checking venue availability…</p>
-      </div>
-      <div class="feed-controls">
-        <div class="source-tabs" role="group" aria-label="Market venue">
-          <button type="button" data-feed-source="all" aria-pressed="true">All markets</button>
-          <button type="button" data-feed-source="polymarket" aria-pressed="false">Polymarket</button>
-          <button type="button" data-feed-source="kalshi" aria-pressed="false">Kalshi</button>
-        </div>
-        <div class="feed-actions">
-          <label class="market-search"><span aria-hidden="true"></span><span class="sr-only">Search markets</span><input id="feed-search" type="search" placeholder="Search markets" autocomplete="off"></label>
-          <button type="button" class="button quiet feed-refresh" id="feed-refresh" aria-label="Refresh market quotes" title="Refresh market quotes"><span aria-hidden="true">↻</span></button>
-        </div>
-      </div>
-      <div class="feed-grid" id="feed-markets" aria-label="Venue markets"></div>
-      <p class="feed-empty" id="feed-empty" hidden></p>
-      <div class="feed-bottom"><p id="feed-count"></p><button type="button" class="button quiet" id="feed-more" hidden>Show more markets</button></div>
-      <div class="venue-destinations" aria-label="Browse original venue markets">
-        <a class="button quiet" href="https://polymarket.com/" target="_blank" rel="noopener noreferrer">Browse Polymarket</a>
-        <a class="button quiet" href="https://kalshi.com/markets" target="_blank" rel="noopener noreferrer">Browse Kalshi</a>
-      </div>
-      <noscript><p class="inline-message">Enable JavaScript to load venue quotes.</p></noscript>
-    </section>
     <section class="site-section" id="official-releases" aria-labelledby="official-release-title">
       <div class="section-head feed-heading">
         <div><h2 id="official-release-title">Official release examples</h2><p>Replay historical data from the original publisher. Read-only examples.</p></div>
@@ -191,21 +172,6 @@
           <div class="wager-fields">
           <div class="field"><label for="market-question">Yes or No question</label><input required id="market-question" maxlength="280"></div>
           <div class="field"><label for="market-target" id="market-target-label">Event details</label><textarea required id="market-target" rows="2" maxlength="700"></textarea></div>
-          <details class="sources" id="link-market">
-            <summary>Link a published market</summary>
-            <div class="form-grid">
-              <div class="field"><label for="market-venue">Venue</label><select id="market-venue"><option value="polymarket">Polymarket</option><option value="kalshi">Kalshi</option></select></div>
-              <div class="field"><label for="market-venue-id">Market ID or ticker</label><input id="market-venue-id" maxlength="100" autocomplete="off" spellcheck="false"></div>
-            </div>
-            <button class="button quiet" id="attach-market" type="button">Use published market</button>
-          </details>
-          <p id="market-moneyline" class="muted" role="status"></p>
-          <div id="market-published-odds" hidden>
-            <dl class="terms" id="venue-schedule" aria-label="Published market schedule" hidden></dl>
-            <p class="muted"><a id="venue-rules" target="_blank" rel="noopener noreferrer">Read the official market rules</a></p>
-            <div class="field"><label for="market-pot">Total wager <small>Test SOL</small></label><input id="market-pot" inputmode="decimal" value="0.002"></div>
-            <label class="odds-consent"><input id="market-alternate-odds" type="checkbox"> Propose different odds</label>
-          </div>
           <div class="form-grid">
             <div class="field"><label for="market-yes-stake">Your Yes stake <small>Test SOL</small></label><input id="market-yes-stake" inputmode="decimal"></div>
             <div class="field"><label for="market-no-stake">Their No stake <small>Test SOL</small></label><input id="market-no-stake" inputmode="decimal"></div>
@@ -251,8 +217,6 @@
             <label for="outgoing-invite">Send this invite to the No wallet</label>
             <textarea id="outgoing-invite" readonly rows="2" spellcheck="false"></textarea>
             <p class="muted">Anyone with this link can read the terms. Only the designated No wallet can fund it.</p>
-            <p id="offer-live-moneyline" class="muted" role="status" hidden></p>
-            <button id="offer-refresh-line" class="button quiet" type="button" hidden>Refresh venue line</button>
             <div class="controls"><button id="share-invite" class="button primary" type="button" hidden>Share invite</button><button id="copy-offer" class="button quiet" type="button">Copy invite</button></div>
           </div>
         </div>
@@ -347,17 +311,7 @@
 
     <section class="site-section" id="catalog" aria-labelledby="catalog-title">
       <div class="section-head"><div><h2 id="catalog-title">Create a wager</h2><p>Start with a source and review the exact settlement terms before signing.</p></div></div>
-      <div class="creation-grid source-drafts">
-        <form id="venue-draft-form" class="panel editor">
-          <h3>Published market</h3>
-          <p class="muted">Draft from an enabled source’s question, rules, and published odds.</p>
-          <div class="form-grid">
-            <div class="field"><label for="venue-draft-source">Venue</label><select id="venue-draft-source"><option value="polymarket">Polymarket</option><option value="kalshi">Kalshi</option></select></div>
-            <div class="field"><label for="venue-draft-id">Market ID or ticker</label><input id="venue-draft-id" required maxlength="100" autocomplete="off" spellcheck="false"></div>
-          </div>
-          <button class="button primary" type="submit">Load published market</button>
-          <p class="inline-message" id="venue-draft-notice" role="status" hidden></p>
-        </form>
+      <div class="source-drafts">
         <div class="panel editor x-draft">
           <h3>Solana block activity</h3>
           <p class="muted">Set a transaction count target and verify the result against a finalized devnet block.</p>
@@ -365,18 +319,17 @@
         </div>
       </div>
       <details id="custom-drafts" class="sources">
-        <summary>Custom templates and post drafts</summary>
+        <summary>Custom templates and written drafts</summary>
       <div class="creation-grid">
         <div class="creation-catalog">
           <div class="market-filters" id="market-filters" role="group" aria-label="Filter market templates"></div>
           <div class="market-grid" id="market-grid"></div>
         </div>
-      <form id="x-form" class="panel editor x-draft">
-        <h2>Draft from a post</h2>
-        <div class="field"><label for="x-link">X post link <small>Optional</small></label><input id="x-link" type="url" autocomplete="off" maxlength="300" placeholder="https://x.com/…/status/…"></div>
-        <div class="field"><label for="x-text">Post text</label><textarea id="x-text" rows="2" maxlength="1500" placeholder="I'll bet you Solana hits the target…"></textarea></div>
+      <form id="written-draft-form" class="panel editor x-draft">
+        <h2>Draft from your own words</h2>
+        <div class="field"><label for="draft-text">Proposed question</label><textarea id="draft-text" required rows="2" maxlength="280" placeholder="Will Solana hit the target?"></textarea></div>
         <button class="button quiet" type="submit">Start draft</button>
-        <p class="inline-message" id="x-notice" role="status" hidden></p>
+        <p class="inline-message" id="written-draft-notice" role="status" hidden></p>
       </form>
       </div>
       </details>
@@ -389,8 +342,6 @@
         <form id="invite-form"><div class="field"><label for="incoming-invite">Aura market invite link</label><input id="incoming-invite" required maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Paste a link from the Yes wallet"></div><button type="submit" class="button quiet">Review invite</button></form>
         <div id="invite-review" class="market-review" hidden>
           <dl class="terms" id="invite-commitments"></dl><details class="sources"><summary>Exact terms document</summary><pre id="invite-document"></pre></details>
-          <p id="invite-live-moneyline" class="muted" role="status" hidden></p>
-          <button id="invite-refresh-line" class="button quiet" type="button" hidden>Refresh venue line</button>
           <label id="invite-odds-confirmation" class="odds-consent" hidden><input id="invite-odds-agreed" type="checkbox"> <span>I agree to the exact wager odds and stakes shown above.</span></label>
           <button id="accept-market" class="button primary" type="button">Connect No wallet</button>
         </div>
@@ -413,7 +364,7 @@
             <div class="field"><label for="evidence-file">Exact evidence file</label><input id="evidence-file" type="file"></div>
           </div>
           <div class="controls">
-            <button id="fetch-market-evidence" type="button" class="button quiet" hidden>Fetch the committed result</button>
+            <button id="fetch-market-evidence" type="button" class="button quiet" hidden>Read finalized block evidence</button>
             <button id="save-market-evidence" type="button" class="button quiet" hidden>Download source evidence</button>
           </div>
           <p class="inline-message" id="proof-status" role="status"></p>

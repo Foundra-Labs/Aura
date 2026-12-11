@@ -16,8 +16,10 @@ test('the public feed uses stable terms and adds future dates as the window roll
   const prior = get(initialList, 'panc-daily-2026-12-16');
   const fresh = get(laterList, prior.id);
   assert.equal(await upcomingTermsSha256(prior), await upcomingTermsSha256(fresh));
-  assert.ok(!get(initialList, 'panc-daily-2026-12-21'));
-  assert.ok(get(laterList, 'panc-daily-2026-12-21'));
+  assert.ok(get(initialList, 'weather-us-ak-2026-12-14'));
+  assert.ok(!get(laterList, 'weather-us-ak-2026-12-14'));
+  assert.ok(get(laterList, 'weather-us-ak-2026-12-15'));
+  assert.ok(get(laterList, 'space-kp-2026-12-15'));
   assert.ok(get(laterList, 'bls-cpi-2027-01-13'));
   assert.ok(get(laterList, 'usgs-weekly-2026-12-21'));
   assert.ok(!findUpcomingEvent('panc-daily-2026-12-14'));
@@ -40,7 +42,8 @@ test('the public feed uses stable terms and adds future dates as the window roll
 });
 
 test('the collector only adds due generated events and uses the same locked terms', async () => {
-  for (const id of ['panc-daily-2026-12-24', 'usgs-weekly-2026-12-21', 'bls-cpi-2027-01-13']) {
+  for (const id of ['panc-daily-2026-12-18', 'weather-us-ca-2026-12-24',
+    'space-kp-2026-12-20', 'usgs-weekly-2026-12-21', 'bls-cpi-2027-01-13']) {
     const event = findUpcomingEvent(id);
     assert.ok(event);
     const start = time(event.resolvesAfter);

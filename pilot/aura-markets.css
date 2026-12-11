@@ -8,6 +8,7 @@
 .official-release-digest { overflow-wrap: anywhere; }
 .wager-board-actions, .replay-card .headline-actions, #prediction-request .controls { flex-wrap: wrap; }
 #replay-demos, #request-prediction { scroll-margin-top: 100px; }
+#weather-filter { max-width: 28rem; margin-bottom: 14px; }
 .replay-card .inline-message, .replay-card .official-release-digest { overflow-wrap: anywhere; }
 .replay-card .sources { margin-block: 0; }
 .replay-note { margin-top: 12px; color: var(--muted); font-size: .82rem; }

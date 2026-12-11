@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { splitMoneyline, wagerPricing } from './aura-moneyline.js';
 
 const vectors = readFileSync(new URL('../build/aura-moneyline-vectors.txt', import.meta.url), 'utf8').trim().split('\n');
-const market = { version: 1, source: 'polymarket', id: '101', rulesSha256: '01'.repeat(32) };
+const market = { version: 1, source: 'legacy-source', id: '101', rulesSha256: '01'.repeat(32) };
 const observedAt = '2026-12-07T12:00:00.000Z';
 let checkedOverrides = 0;
 for (const vector of vectors) {

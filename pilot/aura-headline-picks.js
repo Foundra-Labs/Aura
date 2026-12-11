@@ -2,9 +2,17 @@ import { cpiPickArchiveLimit, cpiPickRule, replayCpiPick } from './aura-cpi-pick
 import { fedPickArchiveLimit, fedPickRule, replayFedPick } from './aura-fed-pick.mjs';
 import { replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
+import { stateWeatherCities } from './aura-state-weather-cities.mjs';
 
 async function scheduledHeadlines() {
-  const scheduled = upcomingPickEvents();
+  const now = Date.now();
+  const first = (Math.floor(now / 86_400_000) * 6) % stateWeatherCities.length;
+  const featured = new Set([...stateWeatherCities, ...stateWeatherCities].slice(first, first + 6).map(city => city.state));
+  const scheduled = upcomingPickEvents(now).filter(event => {
+    const state = event.ruleData.state;
+    return !state || weatherView.value === 'all' || weatherView.value === state ||
+      (weatherView.value === 'featured' && featured.has(state));
+  });
   const sharedEvent = findUpcomingEvent(openedId);
   if (sharedEvent && !scheduled.some(event => event.id === sharedEvent.id)) scheduled.push(sharedEvent);
   return Promise.all(scheduled.map(async event => ({
@@ -12,18 +20,6 @@ async function scheduledHeadlines() {
   })));
 }
 const headlines = [
-  {
-    id: 'goty-gta-vi-2026', category: 'Gaming', question: 'Will GTA VI win Game of the Year?',
-    closesAt: '2026-12-11T00:15:00Z', source: 'The Game Awards',
-    sourceUrl: 'https://thegameawards.com/categories/game-of-the-year',
-    rule: 'Yes if The Game Awards names Grand Theft Auto VI the winner in its 2026 Game of the Year category. No if it names another game. The Players’ Voice award is separate.',
-  },
-  {
-    id: 'heisman-smith-2026', category: 'Sports', question: 'Will Jeremiah Smith win the Heisman?',
-    closesAt: '2026-12-12T23:45:00Z', source: 'Heisman Trophy Trust',
-    sourceUrl: 'https://www.heisman.com/heisman-winners/',
-    rule: 'Yes if the Heisman Trophy Trust names Ohio State wide receiver Jeremiah Smith as its 2026 winner. No if the trust names another winner.',
-  },
   {
     id: fedPickRule.id, category: 'Markets', question: 'Will the Fed’s rate ceiling fall below 4%?',
     closesAt: fedPickRule.closesAt, source: 'Federal Reserve',
@@ -83,6 +79,14 @@ const status = document.getElementById('pick-share-status');
 const copyField = document.getElementById('pick-share-link');
 const url = new URL(window.location.href);
 const openedId = url.searchParams.get('pick');
+const weatherView = document.getElementById('weather-state');
+for (const { state, stateName, city } of stateWeatherCities) {
+  const option = element('option', `${stateName} · ${city}`);
+  option.value = state;
+  weatherView.append(option);
+}
+const requestedView = url.searchParams.get('state');
+if ([...weatherView.options].some(option => option.value === requestedView)) weatherView.value = requestedView;
 const incomingSide = url.searchParams.get('side');
 const sharedSide = incomingSide === 'yes' || incomingSide === 'no' ? incomingSide : null;
 const dateFormat = new Intl.DateTimeFormat(undefined,
@@ -286,7 +290,8 @@ function pickCard(headline) {
   if (headline.replay) resolution.append(evidenceReplayForm(headline.replay));
   const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256);
   if (upcomingReplay) resolution.append(upcomingReplay.section);
-  card.append(element('p', category, 'headline-category'), heading);
+  const state = headline.event?.ruleData.state;
+  card.append(element('p', state ? `${category} · ${state}` : category, 'headline-category'), heading);
   if (shared) card.append(shared);
   card.append(deadline, options, actions, resolution);
 
@@ -321,8 +326,11 @@ if (openedId && topic && topic.length <= 1_600) {
 }
 let cards = [];
 let renderedIds = '';
+let renderRequest = 0;
 async function renderPicks() {
+  const request = ++renderRequest;
   const preceding = [...await scheduledHeadlines(), ...headlines];
+  if (request !== renderRequest) return;
   const opened = preceding.find(headline => headline.id === openedId) ?? community;
   const topics = opened ? [opened, ...preceding.filter(headline => headline !== opened)] : preceding;
   const nextIds = topics.map(headline => headline.id).join(',');
@@ -340,6 +348,13 @@ async function renderPicks() {
   renderedIds = nextIds;
 }
 await renderPicks();
+weatherView.addEventListener('change', () => {
+  const next = new URL(window.location.href);
+  if (weatherView.value === 'featured') next.searchParams.delete('state');
+  else next.searchParams.set('state', weatherView.value);
+  history.replaceState(history.state, '', next);
+  renderPicks().catch(() => {});
+});
 window.setInterval(() => { for (const { update } of cards) update(); }, 15_000);
 window.setInterval(() => { renderPicks().catch(() => {}); }, 60_000);
 

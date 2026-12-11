@@ -1,9 +1,14 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { directAssetHeaders, directAssets, directHeaders, directPagePolicy } from './direct-assets.mjs';
 
 const output = new URL('../build/direct-site/', import.meta.url);
+const retiredAssets = [
+  'markets/feeds.js', 'sports/index.html', 'sports/app.js', 'sports/style.css',
+  'markets/official-nyfed-sofr.mjs', 'markets/sources/nyfed-sofr-2025-01-02.json',
+];
+await Promise.all(retiredAssets.map(asset => rm(new URL(asset, output), { force: true })));
 for (const [name, source, mime] of directAssets) {
   const file = new URL(name, output);
   const input = new URL(source, import.meta.url);
