@@ -329,6 +329,7 @@ export async function openApproval(challenge, envelope) {
 
 export async function signInWallet(wallet, account, tx, signer) {
   requireValue(account?.address === signer, 'Connect the wallet named on this side of the invitation.');
+  requireValue(account.chains?.includes(CHAIN), 'Enable Solana devnet in this wallet and reconnect.');
   const feature = wallet.features['solana:signTransaction'];
   requireValue(feature?.supportedTransactionVersions?.includes(0), 'This wallet needs support for Solana versioned transactions.');
   const bytes = Uint8Array.from(atob(sdk.getBase64EncodedWireTransaction(tx)), ch => ch.charCodeAt(0));
