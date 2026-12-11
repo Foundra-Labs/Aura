@@ -1,7 +1,7 @@
 import { link, lstat, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { upcomingEvents } from '../pilot/aura-upcoming-events.mjs';
+import { collectableUpcomingEvents } from '../pilot/aura-upcoming-events.mjs';
 import { createUpcomingEvidence, readUpcomingBytes } from '../pilot/aura-upcoming-evidence.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
@@ -57,10 +57,11 @@ async function addEvidence(directory, destination, bundle) {
 }
 
 export async function collectUpcomingEvidence(archiveDir, {
-  events = upcomingEvents,
+  events,
   fetcher = fetch,
   now = () => new Date(),
 } = {}) {
+  events ??= collectableUpcomingEvents(now().getTime());
   const directory = join(archiveDir, 'evidence');
   const existingDirectory = await statIfPresent(directory);
   if (existingDirectory && !existingDirectory.isDirectory()) {

@@ -1,7 +1,8 @@
-import { upcomingEvidenceLimit, readUpcomingBytes } from './aura-upcoming-evidence.mjs';
-import { upcomingEvents } from './aura-upcoming-events.mjs';
+import { upcomingEvidenceLimit, readUpcomingBytes, upcomingTerms, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 
 export const upcomingEvidencePath = '/api/aura-upcoming-evidence';
+export const upcomingFeedPath = '/api/aura-upcoming';
 const archiveBase = 'https://raw.githubusercontent.com/Foundra-Labs/Aura/aura-event-evidence/evidence/';
 const archiveLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
 
@@ -11,12 +12,28 @@ function statusResponse(status, http, cacheSeconds = 0) {
   } });
 }
 
+export async function serveUpcomingFeed(request, now = Date.now()) {
+  if (request.method !== 'GET') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
+  }
+  if (new URL(request.url).search) return statusResponse('unexpected_query', 400);
+  const events = await Promise.all(upcomingPickEvents(now).map(async event => ({
+    terms: upcomingTerms(event),
+    termsSha256: await upcomingTermsSha256(event),
+    status: now < Date.parse(event.closesAt) ? 'open' : 'closed',
+    evidencePath: upcomingEvidencePath + '?' + new URLSearchParams({ id: event.id }),
+  })));
+  return Response.json({ format: 'foundra-aura/upcoming-feed/v1', generatedAt: new Date(now).toISOString(), events }, {
+    headers: { 'Cache-Control': 'public, max-age=60' },
+  });
+}
+
 export async function serveUpcomingEvidence(request, { requestArchive = fetch, now = Date.now() } = {}) {
   if (request.method !== 'GET') {
     return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
   }
   const parameters = new URL(request.url).searchParams;
-  const event = parameters.size === 1 && upcomingEvents.find(item => item.id === parameters.get('id'));
+  const event = parameters.size === 1 && findUpcomingEvent(parameters.get('id'));
   if (!event) return statusResponse('unknown_event', 404);
   if (now < Date.parse(event.resolvesAfter)) return statusResponse('pending', 404, 60);
 

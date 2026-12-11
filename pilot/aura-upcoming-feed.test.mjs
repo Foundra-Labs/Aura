@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { collectableUpcomingEvents, findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
+import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
+import { upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+
+const time = value => Date.parse(value);
+const feedRequest = (query = '', method = 'GET') => new Request('https://aura.example' + upcomingFeedPath + query, { method });
+const get = (events, id) => events.find(event => event.id === id);
+
+test('the public feed uses stable terms and adds future dates as the window rolls', async () => {
+  const initial = time('2026-12-14T12:00:00Z');
+  const later = time('2026-12-15T12:00:00Z');
+  const initialList = upcomingPickEvents(initial);
+  const laterList = upcomingPickEvents(later);
+  const prior = get(initialList, 'panc-daily-2026-12-16');
+  const fresh = get(laterList, prior.id);
+  assert.equal(await upcomingTermsSha256(prior), await upcomingTermsSha256(fresh));
+  assert.ok(!get(initialList, 'panc-daily-2026-12-21'));
+  assert.ok(get(laterList, 'panc-daily-2026-12-21'));
+  assert.ok(get(laterList, 'bls-cpi-2027-01-13'));
+  assert.ok(get(laterList, 'usgs-weekly-2026-12-21'));
+  assert.ok(!findUpcomingEvent('panc-daily-2026-12-14'));
+  assert.ok(!findUpcomingEvent('panc-daily-9999-12-31'));
+  assert.ok(!findUpcomingEvent('usgs-weekly-2026-12-23'));
+  assert.ok(!findUpcomingEvent('bls-cpi-2027-02-01'));
+
+  const response = await serveUpcomingFeed(feedRequest(), later);
+  assert.equal(response.status, 200);
+  const summary = await response.json();
+  assert.equal(summary.format, 'foundra-aura/upcoming-feed/v1');
+  assert.deepEqual(summary.events.map(entry => entry.terms.id), laterList.map(event => event.id));
+  const row = summary.events.find(entry => entry.terms.id === fresh.id);
+  assert.equal(row.termsSha256, await upcomingTermsSha256(fresh));
+  assert.equal(row.status, 'open');
+  assert.ok(summary.events.findIndex(entry => entry.status === 'closed') >
+    summary.events.findLastIndex(entry => entry.status === 'open'));
+  assert.equal((await serveUpcomingFeed(feedRequest('?id=arbitrary'), later)).status, 400);
+  assert.equal((await serveUpcomingFeed(feedRequest('', 'POST'), later)).status, 405);
+});
+
+test('the collector only adds due generated events and uses the same locked terms', async () => {
+  for (const id of ['panc-daily-2026-12-24', 'usgs-weekly-2026-12-21', 'bls-cpi-2027-01-13']) {
+    const event = findUpcomingEvent(id);
+    assert.ok(event);
+    const start = time(event.resolvesAfter);
+    const end = time(event.captureThrough);
+    assert.ok(!get(collectableUpcomingEvents(start - 1), id));
+    assert.ok(!get(collectableUpcomingEvents(end + 1), id));
+    assert.equal(await upcomingTermsSha256(get(collectableUpcomingEvents(end), id)), await upcomingTermsSha256(event));
+  }
+});
+
+test('a past rolling ID retains an archive URL after it leaves the visible feed', async () => {
+  const now = time('2027-02-01T13:00:00Z');
+  const id = 'panc-daily-2026-12-18';
+  assert.ok(!get(upcomingPickEvents(now), id));
+  assert.ok(findUpcomingEvent(id));
+  const response = await serveUpcomingEvidence(new Request(`https://aura.example${upcomingEvidencePath}?id=${id}`), {
+    now,
+    requestArchive: async url => {
+      assert.match(url, /\/aura-event-evidence\/evidence\/panc-daily-2026-12-18\.json$/);
+      return new Response('{ "olderArchive": true }');
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { olderArchive: true });
+});

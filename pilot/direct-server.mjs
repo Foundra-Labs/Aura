@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
-import { serveUpcomingEvidence, upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
+import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 
 import { serveSportsSchedule, sportsSchedulePath } from './aura-sports-schedule-route.mjs';
 
@@ -19,8 +19,9 @@ createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
-    if (path === upcomingEvidencePath) {
-      const result = await serveUpcomingEvidence(new Request(url, { method: request.method }));
+    if (path === upcomingEvidencePath || path === upcomingFeedPath) {
+      const handler = path === upcomingEvidencePath ? serveUpcomingEvidence : serveUpcomingFeed;
+      const result = await handler(new Request(url, { method: request.method }));
       response.writeHead(result.status, Object.fromEntries(result.headers)).end(Buffer.from(await result.arrayBuffer()));
       return;
     }
