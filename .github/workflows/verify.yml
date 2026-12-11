@@ -48,6 +48,13 @@ jobs:
       - run: npm run test:aura-feeds
       - run: npm run test:aura-link
       - run: npm run test:official-sources
+      - name: Replay the reviewed USGS catalog edition
+        shell: bash
+        run: |
+          lake build Foundra.AuraEarthquakeOracle
+          node --test pilot/aura-usgs-earthquake-replay.test.mjs
+          result="$(node pilot/aura-usgs-earthquake-replay.mjs | lake env lean --run AuraEarthquakeOracleCLI.lean)"
+          test "$result" = yes
       - run: npm run test:aura-replay
       - name: Build certified programs and run market checks
         run: |
