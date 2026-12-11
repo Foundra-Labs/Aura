@@ -18,6 +18,17 @@
   "requestPrediction": "/markets/#request-prediction",
   "methodology": "/methodology/",
   "oracleExplorer": "/oracle/",
+  "noaaReceipts": {
+    "page": "/receipts/",
+    "historicalExample": "/receipts/noaa-sandy-battery-water-level.json",
+    "forwardArchive": "/api/aura-upcoming-evidence?id={eventId}",
+    "verifier": "/receipts/verify.mjs",
+    "runtime": "Node.js 24, no runtime dependencies",
+    "localCommand": "node verify.mjs receipt.json",
+    "remoteCommand": "node verify.mjs '<HTTPS receipt URL>#sha256=<receipt file SHA-256>'",
+    "termsPin": "For forward picks, supply --terms-sha256 with the independently recorded pre-close fingerprint.",
+    "scope": "Free verification of the rule and archived source bytes. Publisher authenticity and capture time depend on the source and collector. The Sandy rule was specified for historical replay."
+  },
   "sourceRepository": { "url": "https://github.com/Foundra-Labs/Aura", "visibility": "public" },
   "program": {
     "address": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",

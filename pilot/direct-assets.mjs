@@ -22,6 +22,7 @@ export const directAssets = [
   ['markets/headline-picks.js', 'aura-headline-picks.js', 'text/javascript'],
   ['markets/aura-upcoming-events.mjs', 'aura-upcoming-events.mjs', 'text/javascript'],
   ['markets/aura-upcoming-evidence.mjs', 'aura-upcoming-evidence.mjs', 'text/javascript'],
+  ['markets/aura-noaa-receipt.mjs', 'aura-noaa-receipt.mjs', 'text/javascript'],
   ['markets/aura-upcoming-sports.mjs', 'aura-upcoming-sports.mjs', 'text/javascript'],
   ['markets/aura-upcoming-weather.mjs', 'aura-upcoming-weather.mjs', 'text/javascript'],
   ['markets/aura-upcoming-civics.mjs', 'aura-upcoming-civics.mjs', 'text/javascript'],
@@ -74,6 +75,8 @@ export const directAssets = [
   ['methodology/index.html', 'aura-methodology.html', 'text/html'],
   ['methodology/app.js', 'aura-methodology.js', 'text/javascript'],
   ['methodology/agent-guide.json', 'aura-agent-guide.json', 'application/json'],
+  ['receipts/index.html', 'aura-noaa-receipt.html', 'text/html'],
+  ['receipts/app.js', 'aura-noaa-receipt-page.js', 'text/javascript'],
   ['oracle/index.html', 'oracle/index.html', 'text/html'],
   ['oracle/style.css', 'oracle/style.css', 'text/css'],
   ['oracle/rehearsal-proof.json', 'oracle/rehearsal-proof.json', 'application/json'],
@@ -113,4 +116,10 @@ export const directAssetHeaders = {
   '/markets/replay/noaa-sandy-battery-water-level.json': captureHeaders,
   '/markets/replay/treasury-debt-to-the-penny-2024-12-31.json': captureHeaders,
   '/markets/replay/usgs-ridgecrest-2019.csv': captureHeaders,
+  '/receipts/noaa-sandy-battery-water-level.json': {
+    'Cache-Control': 'no-store, no-transform',
+  },
+  '/receipts/verify.mjs': {
+    'Cache-Control': 'no-store, no-transform',
+  },
 };

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" class="aura-shell">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161120">
+  <meta name="description" content="Verify an Aura receipt by replaying archived NOAA data and checking the evidence fingerprint.">
+  <title>NOAA evidence receipt | Aura</title>
+  <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/markets/style.css">
+  <link rel="stylesheet" href="/markets/terminal.css">
+  <link rel="stylesheet" href="/markets/board.css">
+  <script type="module" src="/receipts/app.js"></script>
+</head>
+<body class="aura-terminal-page aura-board aura-receipt-page">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="bar">
+    <div class="bar-inner wrap">
+      <a class="product" href="/markets/" aria-label="Aura home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
+      <nav class="board-navigation" aria-label="Main navigation">
+        <a href="/markets/#picks">Picks</a>
+        <a href="/markets/#evidence">Evidence</a>
+        <a href="/receipts/" aria-current="page">Receipt</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main-content" tabindex="-1">
+    <header class="board-intro">
+      <div>
+        <h1>NOAA evidence receipt</h1>
+        <p>Replay a free Aura pick from archived observations. No wallet needed.</p>
+      </div>
+    </header>
+    <div class="receipt-content">
+      <p id="receipt-status" class="inline-message" role="status" tabindex="-1">Checking the archived receipt…</p>
+      <button id="receipt-retry" class="button quiet" type="button" hidden>Check again</button>
+      <noscript><p class="inline-message">Enable JavaScript to verify the receipt in this browser.</p></noscript>
+
+      <article id="receipt-result" class="panel receipt-result" aria-labelledby="receipt-title" hidden>
+        <h2 id="receipt-title"></h2>
+        <p id="receipt-observation" class="muted" hidden></p>
+        <p id="receipt-verdict" class="receipt-verdict"></p>
+        <p id="receipt-rule"></p>
+        <p id="receipt-commitment" class="muted"></p>
+        <p><a id="receipt-source" class="board-text-link" target="_blank" rel="noopener noreferrer"></a></p>
+        <dl class="receipt-fingerprints">
+          <div id="receipt-close-row" hidden><dt>Pick deadline</dt><dd><time id="receipt-close"></time></dd></div>
+          <div id="receipt-capture-row" hidden><dt>Recorded capture time</dt><dd><time id="receipt-capture"></time></dd></div>
+          <div><dt>Rule SHA-256</dt><dd><code id="receipt-terms-hash"></code></dd></div>
+          <div><dt>Source capture SHA-256</dt><dd><code id="receipt-evidence-hash"></code></dd></div>
+          <div><dt>Receipt file SHA-256</dt><dd><code id="receipt-file-hash"></code></dd></div>
+        </dl>
+        <p class="muted">Source authenticity and capture time rely on NOAA and the archive collector. The fingerprints identify the bytes used in this replay.</p>
+        <div class="controls receipt-actions">
+          <button id="receipt-copy-link" class="button primary" type="button">Copy receipt link</button>
+          <a id="receipt-download" class="button quiet" download>Download receipt JSON</a>
+        </div>
+        <div class="field" id="receipt-link-field" hidden>
+          <label for="receipt-link">Shareable receipt link</label>
+          <input id="receipt-link" type="url" readonly>
+        </div>
+      </article>
+
+      <section class="receipt-cli" id="receipt-cli" aria-labelledby="receipt-cli-title" hidden>
+        <div class="section-head">
+          <h2 id="receipt-cli-title">Verify in your terminal</h2>
+          <button id="receipt-copy-command" class="button quiet" type="button">Copy command</button>
+        </div>
+        <p class="muted">Use Node.js 24 or later. <a class="board-text-link" href="/receipts/verify.mjs" download="aura-verify.mjs">Download the standalone verifier</a>.</p>
+        <pre class="receipt-command"><code id="receipt-command"></code></pre>
+      </section>
+      <p id="receipt-copy-status" class="muted" role="status"></p>
+    </div>
+  </main>
+  <footer class="wrap footer">
+    <div class="footer-links"><a href="/markets/#evidence">Replay more records</a><a href="/methodology/">Aura methodology</a></div>
+  </footer>
+</body>
+</html>

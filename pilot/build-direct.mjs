@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { directAssetHeaders, directAssets, directHeaders, directPagePolicy } from './direct-assets.mjs';
+import { buildNoaaReceiptAssets } from './build-noaa-receipt-assets.mjs';
 
 const output = new URL('../build/direct-site/', import.meta.url);
 const retiredAssets = [
@@ -21,6 +22,11 @@ for (const [name, source, mime] of directAssets) {
   } else {
     await copyFile(input, file);
   }
+}
+for (const [path, , bytes] of await buildNoaaReceiptAssets()) {
+  const file = new URL(path.slice(1), output);
+  await mkdir(dirname(fileURLToPath(file)), { recursive: true });
+  await writeFile(file, bytes);
 }
 await copyFile(new URL('markets/index.html', output), new URL('index.html', output));
 const headerBlocks = [['/*', directHeaders], ...Object.entries(directAssetHeaders)];

@@ -120,7 +120,9 @@ function upcomingReplayControls(event, termsHash) {
   const download = element('a', 'Download replay evidence', 'headline-source-link');
   download.download = `${event.id}.json`;
   download.hidden = true;
-  actions.append(check, download);
+  const receipt = element('a', 'Open evidence receipt', 'headline-source-link');
+  receipt.hidden = true;
+  actions.append(check, download, receipt);
   const message = element('p', '', 'official-release-digest');
   message.setAttribute('role', 'status');
   section.append(actions, message);
@@ -129,11 +131,28 @@ function upcomingReplayControls(event, termsHash) {
   function update() {
     check.disabled = checking || Date.now() < Date.parse(event.resolvesAfter);
   }
+  async function showReceipt(bytes, verifiedDownloadUrl) {
+    try {
+      const { noaaReceiptPath, verifyNoaaReceipt } = await import('./aura-noaa-receipt.mjs');
+      if (!noaaReceiptPath(event.id)) return;
+      const result = await verifyNoaaReceipt(new Uint8Array(bytes), { expectedTermsSha256: termsHash });
+      if (result.id !== event.id || verifiedDownloadUrl !== downloadUrl) return;
+      const viewer = new URL('/receipts/', url.origin);
+      viewer.searchParams.set('event', event.id);
+      viewer.hash = 'sha256=' + result.receiptSha256;
+      receipt.href = viewer.href;
+      receipt.hidden = false;
+    } catch {
+      // The original replay is still available when the receipt cannot be generated.
+    }
+  }
   check.addEventListener('click', async () => {
     if (check.disabled) return;
     checking = true;
     update();
     download.hidden = true;
+    receipt.hidden = true;
+    receipt.removeAttribute('href');
     if (downloadUrl) {
       URL.revokeObjectURL(downloadUrl);
       downloadUrl = undefined;
@@ -156,6 +175,7 @@ function upcomingReplayControls(event, termsHash) {
       downloadUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }));
       download.href = downloadUrl;
       download.hidden = false;
+      void showReceipt(bytes, downloadUrl);
     } catch {
       message.textContent = 'The archived outcome could not be verified. Try again or check the source.';
     } finally {
@@ -166,6 +186,7 @@ function upcomingReplayControls(event, termsHash) {
   update();
   function discard() {
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = undefined;
   }
   return { section, update, discard };
 }
