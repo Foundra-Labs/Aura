@@ -14,8 +14,11 @@ export function predictionRequestDraft(fields) {
   let source;
   try {
     source = new URL(requestField(fields.source, 9, 320, 'The source URL'));
+    const hostname = source.hostname.replace(/\.$/, '');
     if (source.protocol !== 'https:' || source.username || source.password ||
-        !source.hostname.includes('.') || new URLSearchParams(source.hash.slice(1)).has('invite')) {
+        !hostname.includes('.') || /^\d+(?:\.\d+){3}$/.test(hostname) ||
+        /\.(?:localhost|local|internal)$/.test(hostname) ||
+        new URLSearchParams(source.hash.slice(1)).has('invite')) {
       throw new Error('Unusable evidence link');
     }
   } catch {

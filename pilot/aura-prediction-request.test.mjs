@@ -27,6 +27,9 @@ test('private and unsupported source links cannot generate a request draft', () 
     'javascript:alert(1)',
     'http://water.example',
     'https://localhost/record',
+    'https://127.0.0.1/record',
+    'https://water.local/record',
+    'https://[::1]/record',
     'https://user:pass@water.example/record',
     'https://markets.foundraaura.com/markets/#invite=private',
   ]) {
