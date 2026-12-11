@@ -9,6 +9,7 @@ import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
 import { createOfferVerifier } from './aura-verify-offer.mjs';
+import { devnetReporterRosterPath, serveDevnetReporterRoster } from './aura-reporter-roster.mjs';
 
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
 for (const [path, contentType, bytes] of await buildNoaaReceiptAssets()) {
@@ -54,6 +55,11 @@ createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
+    if (path === devnetReporterRosterPath) {
+      const result = serveDevnetReporterRoster(new Request(url, { method: request.method }), process.env.AURA_DEVNET_REPORTER_ROSTER);
+      response.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text());
+      return;
+    }
     if (path === offerQuotesPath) {
       const target = new URL(path + url.search, 'http://' + request.headers.host);
       const body = request.method === 'POST' ? { body: Readable.toWeb(request), duplex: 'half' } : {};

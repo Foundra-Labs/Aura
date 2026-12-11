@@ -4,6 +4,7 @@ import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mj
 import { retiredAuraLinkRoutes } from './aura-link-disabled.mjs';
 import { upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 import { offerQuotesPath } from './aura-offer-quotes.mjs';
+import { devnetReporterRosterPath } from './aura-reporter-roster.mjs';
 
 const zone = 'foundraaura.com';
 const hostname = `markets.${zone}`;
@@ -127,7 +128,8 @@ async function configurePages(step) {
 const [step] = process.argv.slice(2);
 if (step === 'routes') {
   await writeFile(new URL('../build/direct-site/_routes.json', import.meta.url), JSON.stringify({
-    version: 1, include: [upcomingEvidencePath, upcomingFeedPath, offerQuotesPath, ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
+    version: 1, include: [upcomingEvidencePath, upcomingFeedPath, offerQuotesPath, devnetReporterRosterPath,
+      ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
   }));
 } else if (step === 'verify') {
   await checkPagesSite();
