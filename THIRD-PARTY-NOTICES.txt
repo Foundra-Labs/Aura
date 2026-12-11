@@ -4,6 +4,22 @@ Foundra Labs LLC’s Aura source code and documentation use the MIT License.
 The publisher captures below retain their source terms. They are historical
 examples for independent replay.
 
+OpenFootball football.json
+
+Aura extracts dates, competition rounds, and team names from pinned 2026/27
+OpenFootball season files. The data is dedicated under CC0 1.0. The source
+snapshot and result feed for each competition are recorded in the event terms.
+Project: https://github.com/openfootball/football.json
+Data license: https://github.com/openfootball/football.json/blob/master/LICENSE.md
+
+F1DB
+
+Aura extracts race identity and dates from pinned F1DB schedule records.
+The evidence collector wraps the original race, grid, and classification bytes
+in an Aura replay bundle. Data by F1DB contributors under CC BY 4.0.
+Project and source: https://github.com/f1db/f1db
+Data license: https://creativecommons.org/licenses/by/4.0/
+
 Bureau of Labor Statistics CPI
 
 bls-cpi-2024-12.html.gz preserves the archived December 2024 CPI news release
