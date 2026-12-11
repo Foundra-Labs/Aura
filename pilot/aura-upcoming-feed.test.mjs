@@ -43,7 +43,8 @@ test('the public feed uses stable terms and adds future dates as the window roll
 
 test('the collector only adds due generated events and uses the same locked terms', async () => {
   for (const id of ['panc-daily-2026-12-18', 'weather-us-ca-2026-12-24',
-    'space-kp-2026-12-20', 'usgs-weekly-2026-12-21', 'bls-cpi-2027-01-13']) {
+    'space-kp-2026-12-20', 'usgs-weekly-2026-12-21', 'bls-cpi-2027-01-13',
+    'epl-2026-12-12-sunderland-afc-nottingham-forest-fc']) {
     const event = findUpcomingEvent(id);
     assert.ok(event);
     const start = time(event.resolvesAfter);
@@ -52,6 +53,22 @@ test('the collector only adds due generated events and uses the same locked term
     assert.ok(!get(collectableUpcomingEvents(end + 1), id));
     assert.equal(await upcomingTermsSha256(get(collectableUpcomingEvents(end), id)), await upcomingTermsSha256(event));
   }
+});
+
+test('the Sports feed rolls forward without changing the terms for an earlier fixture', async () => {
+  const now = time('2026-12-11T12:00:00Z');
+  const response = await serveUpcomingFeed(feedRequest(), now);
+  const feed = await response.json();
+  const sports = feed.events.filter(entry => entry.terms.category === 'Sports');
+  assert.equal(sports.filter(entry => entry.status === 'open' && entry.terms.id.startsWith('epl-')).length, 19);
+  const id = 'epl-2026-12-12-sunderland-afc-nottingham-forest-fc';
+  const earliest = sports.find(entry => entry.terms.id === id);
+  assert.equal(earliest.status, 'open');
+  assert.equal(earliest.terms.closesAt, '2026-12-12T00:00:00Z');
+  assert.ok(!get(upcomingPickEvents(time('2027-02-01T12:00:00Z')), id));
+  assert.equal(await upcomingTermsSha256(findUpcomingEvent(id)), earliest.termsSha256);
+  const closed = await serveUpcomingFeed(feedRequest(), time(earliest.terms.closesAt));
+  assert.equal((await closed.json()).events.find(entry => entry.terms.id === id).status, 'closed');
 });
 
 test('a past rolling ID retains an archive URL after it leaves the visible feed', async () => {

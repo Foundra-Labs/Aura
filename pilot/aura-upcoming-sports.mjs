@@ -1,3 +1,5 @@
+import { openFootballFixtures, openFootballSchedule } from './aura-openfootball-fixtures.mjs';
+
 const ruleData = Object.freeze({
   parser: 'openfootball-full-time-v1',
   league: 'English Premier League 2026/27',
@@ -19,21 +21,21 @@ const ruleData = Object.freeze({
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const goals = value => Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0);
 
-function replay(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > ruleData.maxArchiveBytes) {
+function replayFullTime(bytes, rule) {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > rule.maxArchiveBytes) {
     throw new Error('OpenFootball capture must be a nonempty UTF-8 JSON document of at most 256 KiB.');
   }
   const archive = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-  if (!record(archive) || archive.name !== ruleData.league || !Array.isArray(archive.matches) ||
+  if (!record(archive) || archive.name !== rule.league || !Array.isArray(archive.matches) ||
       archive.matches.some(match => !record(match))) {
     throw new Error('OpenFootball capture does not match the committed league and fixture schema.');
   }
 
-  const matches = archive.matches.filter(match => match.round === ruleData.stage &&
-    match.team1 === ruleData.home && match.team2 === ruleData.away);
+  const matches = archive.matches.filter(match => match.round === rule.stage &&
+    match.team1 === rule.home && match.team2 === rule.away);
   if (matches.length > 1) throw new Error('The capture contains conflicting copies of the committed fixture.');
   const match = matches[0];
-  if (!match || match.date !== ruleData.date || match.time !== ruleData.localKickoff) return null;
+  if (!match || match.date !== rule.date || (rule.localKickoff !== undefined && match.time !== rule.localKickoff)) return null;
   if (Object.hasOwn(match, 'status') && match.status !== 'final') return null;
   if (match.score == null) return null;
   if (!record(match.score)) throw new Error('The fixture score is malformed.');
@@ -42,7 +44,13 @@ function replay(bytes) {
   if (!Array.isArray(fullTime) || fullTime.length !== 2 || !fullTime.every(goals)) {
     throw new Error('The full-time result must contain two nonnegative integer scores.');
   }
-  const [liverpool, leeds] = fullTime;
+  return fullTime;
+}
+
+function replay(bytes) {
+  const result = replayFullTime(bytes, ruleData);
+  if (result === null) return null;
+  const [liverpool, leeds] = result;
   return {
     verdict: liverpool > leeds ? 'yes' : 'no',
     displayValue: `Liverpool ${liverpool}–${leeds} Leeds United (full time)`,
@@ -62,3 +70,54 @@ export const sportsEvent = Object.freeze({
   ruleData,
   replay,
 });
+
+const dayMs = 86_400_000;
+const minutesMs = 60_000;
+const clubName = name => name.replace(/ (?:AFC|FC)$/u, '');
+const clubSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/gu, '-');
+const utcTimestamp = time => new Date(time).toISOString().replace('.000Z', 'Z');
+
+function createFootballEvent(fixture) {
+  const { round, date, home, away } = fixture;
+  const homeName = clubName(home);
+  const awayName = clubName(away);
+  const dayStart = Date.parse(`${date}T00:00:00Z`);
+  // These months are on GMT throughout. For other months close before local midnight under GMT and BST.
+  const closesAt = utcTimestamp(dayStart - (['01', '02', '11', '12'].includes(date.slice(5, 7)) ? 0 : 90 * minutesMs));
+  const rule = Object.freeze({
+    parser: 'openfootball-dated-full-time-v1',
+    league: openFootballSchedule.league,
+    stage: round,
+    date,
+    timezone: 'Europe/London',
+    home,
+    away,
+    resultField: 'score.ft',
+    criterion: ruleData.criterion,
+    scheduleSnapshotUrl: openFootballSchedule.snapshotUrl,
+    scheduleSnapshotSha256: openFootballSchedule.snapshotSha256,
+    sourceLicense: openFootballSchedule.license,
+    sourceLicenseUrl: openFootballSchedule.licenseUrl,
+    maxArchiveBytes: ruleData.maxArchiveBytes,
+  });
+  return Object.freeze({
+    id: `epl-${date}-${clubSlug(home)}-${clubSlug(away)}`,
+    category: 'Sports',
+    question: `Will ${homeName} beat ${awayName} on ${date}?`,
+    sourceLabel: 'OpenFootball community dataset · Premier League 2026/27',
+    sourceUrl: openFootballSchedule.resultsUrl,
+    closesAt,
+    resolvesAfter: utcTimestamp(dayStart + dayMs),
+    captureThrough: utcTimestamp(dayStart + 8 * dayMs),
+    rule: `Yes if ${homeName} wins the full-time score. A draw or ${awayName} win gives No. Use OpenFootball’s score for the exact ${round} fixture dated ${date} in London. Picks close before the day’s play. A changed date, missing or ambiguous score, or nonfinal status stays unresolved.`,
+    ruleData: rule,
+    replay(bytes) {
+      const result = replayFullTime(bytes, rule);
+      if (result === null) return null;
+      const [homeGoals, awayGoals] = result;
+      return { verdict: homeGoals > awayGoals ? 'yes' : 'no', displayValue: `${homeName} ${homeGoals}–${awayGoals} ${awayName} (full time)` };
+    },
+  });
+}
+
+export const openFootballEvents = Object.freeze(openFootballFixtures.map(createFootballEvent));
