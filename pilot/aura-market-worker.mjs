@@ -1,5 +1,6 @@
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
+import { serveUpcomingEvidence, upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
 
 import { serveSportsSchedule, sportsSchedulePath } from './aura-sports-schedule-route.mjs';
 
@@ -44,6 +45,7 @@ async function readXPost(request, env) {
 export default {
   async fetch(request, env) {
     const { pathname: path, search } = new URL(request.url);
+    if (path === upcomingEvidencePath) return serveUpcomingEvidence(request);
     if (path === sportsSchedulePath) {
       return serveSportsSchedule(request, () => env.AURA_SPORTS_SCHEDULE?.get('sports-schedule-v1', 'json'));
     }

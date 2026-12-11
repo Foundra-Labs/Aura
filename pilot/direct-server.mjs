@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
+import { serveUpcomingEvidence, upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
 
 import { serveSportsSchedule, sportsSchedulePath } from './aura-sports-schedule-route.mjs';
 
@@ -18,6 +19,11 @@ createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
+    if (path === upcomingEvidencePath) {
+      const result = await serveUpcomingEvidence(new Request(url, { method: request.method }));
+      response.writeHead(result.status, Object.fromEntries(result.headers)).end(Buffer.from(await result.arrayBuffer()));
+      return;
+    }
     if (path === sportsSchedulePath) {
       const isLocal = ['127.0.0.1', '::1', 'localhost'].includes(process.env.AURA_DIRECT_BIND ?? '127.0.0.1');
       const result = await serveSportsSchedule(new Request(url, { method: request.method }), async () =>
