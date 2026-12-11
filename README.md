@@ -4,6 +4,8 @@
 
 Aura is a peer-to-peer prediction app on **Solana devnet. Test SOL only.** Two named wallets agree to the exact terms, evidence rule, stakes and publisher roster before they fund a test wager.
 
+All stakes, rent, network fees, payouts and refunds use test SOL. Aura offers no real-money deposits, entry fees, prizes or cashouts. Test SOL cannot be redeemed through Aura.
+
 [Open Aura devnet](https://markets.foundraaura.com/markets/) · [Verify the recorded settlement](https://markets.foundraaura.com/markets/?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj#verify) · [Settlement feed JSON](https://markets.foundraaura.com/api/aura-feed?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj)
 
 - **No wallet needed:** browse the public board, try free headline picks or paper trading, and read finalized Aura records. Use **Verify a settlement** with an exact market address. If you have the original terms and evidence files, the verifier can compare their hashes with the on-chain commitments. The [Oracle Explorer](https://markets.foundraaura.com/oracle/) replays the published example against its source block and two matching reports.

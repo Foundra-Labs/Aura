@@ -19,12 +19,20 @@ assert.match(builtOracle, /Unsigned devnet simulation at slot 530789443 returned
 assert.match(builtOracle, /href='\/oracle\/style\.css'/);
 assert.doesNotMatch(builtOracle, /<script\b|<style\b/i);
 assert.equal(builtOracleStyle, readFileSync(new URL('./oracle/style.css', import.meta.url), 'utf8'));
-assert.match(readFileSync(new URL('../build/direct-site/markets/index.html', import.meta.url), 'utf8'), /href="\/oracle\/"/);
+const builtMarkets = readFileSync(new URL('../build/direct-site/markets/index.html', import.meta.url), 'utf8');
+assert.match(builtMarkets, /href="\/oracle\/"/);
+assert.match(builtMarkets, /Test SOL only · No cash value or prizes/);
+const guide = JSON.parse(readFileSync(new URL('../build/direct-site/methodology/agent-guide.json', import.meta.url), 'utf8'));
+assert.equal(guide.network, 'solana:devnet');
+assert.deepEqual(guide.valuePolicy, {
+  redeemable: false, realMoneyDeposits: false, realMoneyEntryFees: false, prizes: false, cashouts: false,
+});
 
 globalThis.solanaWeb3 = sdk;
 const { createMarketChain, documentChecks, shareMarketInvite, readMarketInvite } =
   await import('../build/direct-site/markets/aura-market-chain.js');
 const { CHAIN, signInWallet } = await import('./direct-wire.js');
+const { createDirectChain } = await import('../build/direct-site/direct/direct-chain.js');
 
 const original = 'I’ll bet you that the first finalized block has at least two transactions.';
 const xPost = draftFromPost(original);
@@ -113,6 +121,24 @@ const market = await chain.review(invite);
 assert.equal(await chain.exportRecord(invite.market, { allowMissing: true }), null);
 await assert.rejects(() => chain.exportRecord(invite.market), /finalized account/);
 const quote = await chain.quote(market);
+const mainnetCalls = [];
+async function wrongNetwork(method) {
+  mainnetCalls.push(method);
+  assert.equal(method, 'getGenesisHash', 'A mainnet RPC must receive no transaction or quote request.');
+  return '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+}
+const wrongMarketChain = createMarketChain(program.address, wrongNetwork);
+const wrongDirectChain = createDirectChain(wrongNetwork);
+const unexpectedSign = () => assert.fail('Aura must not request a signature on mainnet.');
+const wrongCluster = /must identify as Solana devnet/;
+await assert.rejects(() => wrongMarketChain.approve(market, quote, unexpectedSign, true), wrongCluster);
+await assert.rejects(() => wrongMarketChain.close(market.market, relayer.address, unexpectedSign), wrongCluster);
+await assert.rejects(() => wrongDirectChain.terminal({
+  terms: { record: market.market, sources: [] },
+}, relayer.address, 'refund', unexpectedSign), wrongCluster);
+assert.deepEqual(mainnetCalls, Array(3).fill('getGenesisHash'));
+await assert.rejects(() => signInWallet({}, { address: yes.address, chains: ['solana:mainnet'] },
+  undefined, yes.address), /Enable Solana devnet/);
 await assert.rejects(() => chain.approve(market, quote, () => assert.fail('Yes must agree first.')), /Agree to the exact wager odds/);
 const firstApproval = await chain.approve(market, quote, signerFor(yes), true);
 await chain.checkOffer(market, firstApproval);
