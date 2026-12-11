@@ -1,6 +1,14 @@
 import { cpiPickArchiveLimit, cpiPickRule, replayCpiPick } from './aura-cpi-pick.mjs';
 import { fedPickArchiveLimit, fedPickRule, replayFedPick } from './aura-fed-pick.mjs';
+import { replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { upcomingEvents } from './aura-upcoming-events.mjs';
 
+const scheduled = await Promise.all(upcomingEvents.map(async event => ({
+  ...event,
+  source: event.sourceLabel,
+  event,
+  termsSha256: await upcomingTermsSha256(event),
+})));
 const headlines = [
   {
     id: 'goty-gta-vi-2026', category: 'Gaming', question: 'Will GTA VI win Game of the Year?',
@@ -83,8 +91,70 @@ function pickLink(headline, side) {
   link.searchParams.set('pick', headline.id);
   if (side) link.searchParams.set('side', side);
   if (headline.topic) link.searchParams.set('topic', headline.topic);
+  if (headline.termsSha256) link.searchParams.set('terms', headline.termsSha256);
   link.hash = 'picks';
   return link;
+}
+
+function upcomingReplayControls(event, termsHash) {
+  const section = element('div', '', 'headline-evidence-replay');
+  const terms = element('p', 'Locked rule SHA-256 ');
+  terms.classList.add('official-release-digest');
+  terms.append(element('code', termsHash));
+  section.append(terms);
+  section.append(element('p', `Evidence collection begins ${dateFormat.format(new Date(event.resolvesAfter))}.`));
+  const actions = element('div', '', 'headline-actions');
+  const check = element('button', 'Replay outcome', 'button quiet');
+  check.type = 'button';
+  const endpoint = '/api/aura-upcoming-evidence?' + new URLSearchParams({ id: event.id });
+  const download = element('a', 'Download replay evidence', 'headline-source-link');
+  download.download = `${event.id}.json`;
+  download.hidden = true;
+  actions.append(check, download);
+  const message = element('p', '', 'official-release-digest');
+  message.setAttribute('role', 'status');
+  section.append(actions, message);
+  let checking = false;
+  let downloadUrl;
+  function update() {
+    check.disabled = checking || Date.now() < Date.parse(event.resolvesAfter);
+  }
+  check.addEventListener('click', async () => {
+    if (check.disabled) return;
+    checking = true;
+    update();
+    download.hidden = true;
+    if (downloadUrl) {
+      URL.revokeObjectURL(downloadUrl);
+      downloadUrl = undefined;
+      download.removeAttribute('href');
+    }
+    message.textContent = 'Checking the archived evidence…';
+    try {
+      const response = await fetch(endpoint, { credentials: 'omit', signal: AbortSignal.timeout(10_000) });
+      const bytes = await response.arrayBuffer();
+      const archive = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      if (response.status === 404 && ['pending', 'awaiting_capture', 'unresolved'].includes(archive.status)) {
+        message.textContent = archive.status === 'unresolved'
+          ? 'Unresolved. No usable record was captured within the collection window.'
+          : 'The verified capture is not available yet. Try again later.';
+        return;
+      }
+      if (!response.ok) throw new Error('Archive unavailable');
+      const result = await replayUpcomingEvidence(event, archive);
+      message.textContent = `${sideLabels[result.verdict]} · ${result.displayValue}. Capture SHA-256 ${result.evidenceSha256}`;
+      downloadUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }));
+      download.href = downloadUrl;
+      download.hidden = false;
+    } catch {
+      message.textContent = 'The archived outcome could not be verified. Try again or check the source.';
+    } finally {
+      checking = false;
+      update();
+    }
+  });
+  update();
+  return { section, update };
 }
 
 function evidenceReplayForm({ label, publisher, rule, archiveLimit, verify }) {
@@ -142,7 +212,8 @@ function evidenceReplayForm({ label, publisher, rule, archiveLimit, verify }) {
 
 function pickCard(headline) {
   const { id, category, question, closesAt, source, sourceUrl, rule } = headline;
-  let pick = getSavedPick(id);
+  const storageId = headline.termsSha256 ? `${id}:${headline.termsSha256}` : id;
+  let pick = getSavedPick(storageId);
   const closeTime = Date.parse(closesAt);
   const isOpen = () => Date.now() < closeTime;
   const card = element('article', '', 'panel headline-pick');
@@ -151,7 +222,9 @@ function pickCard(headline) {
   const heading = element('h3', question);
   heading.id = `${id}-question`;
   card.setAttribute('aria-labelledby', heading.id);
-  const shared = id === openedId && sharedSide ? element('p', `Shared pick: ${sideLabels[sharedSide]}`, 'headline-shared') : null;
+  const termsMatch = !headline.termsSha256 || url.searchParams.get('terms') === headline.termsSha256;
+  const shared = id === openedId && sharedSide && termsMatch
+    ? element('p', `Shared pick: ${sideLabels[sharedSide]}`, 'headline-shared') : null;
   const deadline = element('p', '', 'headline-deadline');
   const actions = element('div', '', 'headline-actions');
   const options = element('div', '', 'headline-options');
@@ -163,7 +236,7 @@ function pickCard(headline) {
     choose.addEventListener('click', () => {
       if (isOpen()) {
         pick = side;
-        try { localStorage.setItem(storagePrefix + id, side); } catch { /* Device storage is optional. */ }
+        try { localStorage.setItem(storagePrefix + storageId, side); } catch { /* Device storage is optional. */ }
       }
       status.textContent = '';
       copyField.hidden = true;
@@ -209,6 +282,8 @@ function pickCard(headline) {
   resolution.append(element('summary', 'What decides it?'),
     element('p', `${rule} If the source publishes no clear result, the pick stays unresolved.`), link);
   if (headline.replay) resolution.append(evidenceReplayForm(headline.replay));
+  const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256);
+  if (upcomingReplay) resolution.append(upcomingReplay.section);
   card.append(element('p', category, 'headline-category'), heading);
   if (shared) card.append(shared);
   card.append(deadline, options, actions, resolution);
@@ -216,7 +291,8 @@ function pickCard(headline) {
   function update() {
     const open = isOpen();
     const side = pick;
-    deadline.textContent = open ? `Picks close ${dateFormat.format(closeTime)}` : 'Picks closed. Check the official source for the outcome.';
+    deadline.textContent = open ? `Picks close ${dateFormat.format(closeTime)}` :
+      headline.event ? 'Picks closed. Open the rule to replay the outcome.' : 'Picks closed. Check the official source for the outcome.';
     actions.hidden = !side;
     for (const [choice, button] of choices) {
       button.disabled = !open;
@@ -227,12 +303,14 @@ function pickCard(headline) {
       composer.search = new URLSearchParams({ text: `${question} I pick ${sideLabels[side]}. What’s your pick?`, url: pickLink(headline, side).href });
       post.href = composer.href;
     }
+    upcomingReplay?.update();
   }
   update();
   return { card, update };
 }
 
-let opened = headlines.find(headline => headline.id === openedId);
+const preceding = [...scheduled, ...headlines];
+let opened = preceding.find(headline => headline.id === openedId);
 const topic = url.searchParams.get('topic');
 if (!opened && openedId && topic && topic.length <= 1_600) {
   try {
@@ -241,7 +319,10 @@ if (!opened && openedId && topic && topic.length <= 1_600) {
   } catch { /* Invalid shared terms leave the regular board available. */ }
 }
 if (openedId && !opened) status.textContent = 'This pick link is invalid.';
-const cards = (opened ? [opened, ...headlines.filter(headline => headline !== opened)] : headlines).map(pickCard);
+if (opened?.event && sharedSide && url.searchParams.get('terms') !== opened.termsSha256) {
+  status.textContent = 'This shared pick uses a different rule fingerprint.';
+}
+const cards = (opened ? [opened, ...preceding.filter(headline => headline !== opened)] : preceding).map(pickCard);
 board.replaceChildren(...cards.map(({ card }) => card));
 window.setInterval(() => { for (const { update } of cards) update(); }, 15_000);
 

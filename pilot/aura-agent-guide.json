@@ -14,6 +14,7 @@
   "baseUrl": "https://markets.foundraaura.com",
   "marketDesk": "/markets/",
   "replayDemos": "/markets/#replay-demos",
+  "upcomingPicks": "/markets/#picks",
   "requestPrediction": "/markets/#request-prediction",
   "methodology": "/methodology/",
   "oracleExplorer": "/oracle/",
@@ -31,6 +32,8 @@
   },
   "venueAvailability": { "path": "/api/market-feeds", "pausedExactRead": { "status": 503, "code": "source_disabled" } },
   "readEndpoints": [
+    { "path": "/api/aura-upcoming-evidence", "query": ["id"], "format": "foundra-aura/upcoming-evidence/v1",
+      "verification": "Replay the exact source bytes against the committed event terms and compare the displayed verdict. HTTP 404 while pending or unresolved." },
     { "path": "/api/aura-wagers", "query": [], "format": "foundra-aura/wager-board/v1", "pollSeconds": 30,
       "verification": "Publisher-configured public devnet addresses, checked against the pinned program and finalized account state. Funded rows track observation and reporting slots. Invite links and party identities are never included." },
     { "path": "/api/aura-challenges", "query": [], "format": "foundra-aura/devnet-challenges/v1", "pollSeconds": 30,

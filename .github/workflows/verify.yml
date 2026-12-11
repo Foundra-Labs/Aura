@@ -49,6 +49,7 @@ jobs:
       - run: npm run test:aura-link
       - run: npm run test:official-sources
       - run: npm run test:aura-replay-board
+      - run: npm run test:aura-upcoming
       - name: Replay the reviewed USGS catalog edition
         shell: bash
         run: |
