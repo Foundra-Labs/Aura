@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
-import { auraLinkPaths, createAuraLinkRoute } from './aura-link-routes.mjs';
+import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
 const marketFeed = createMarketFeedRoutes({
@@ -12,23 +12,12 @@ const marketFeed = createMarketFeedRoutes({
 });
 
 const port = Number(process.env.PORT ?? 3000);
-const configuredOrigin = process.env.AURA_LINK_ORIGIN ?? `http://localhost:${port}`;
-const linkRoute = createAuraLinkRoute({ ...process.env, AURA_LINK_ORIGIN: configuredOrigin }, { allowDevelopmentOrigins: true });
 createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
-    if (auraLinkPaths.has(path)) {
-      const target = new URL(path + url.search, URL.canParse(configuredOrigin) ? configuredOrigin : url);
-      if (target.host !== request.headers.host) {
-        response.writeHead(403, { ...directHeaders, 'Content-Type': 'text/plain' }).end('LINK origin is unavailable.');
-        return;
-      }
-      const result = await linkRoute(new Request(target, { method: request.method, headers: request.headers }));
-      const headers = Object.fromEntries(result.headers);
-      const cookies = result.headers.getSetCookie();
-      if (cookies.length) headers['set-cookie'] = cookies;
-      response.writeHead(result.status, headers).end(await result.text());
+    if (isRetiredAuraLinkPath(path)) {
+      response.writeHead(404, directHeaders).end('Page not found.');
       return;
     }
     if (marketFeedPaths.has(path)) {

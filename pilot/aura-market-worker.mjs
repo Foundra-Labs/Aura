@@ -1,8 +1,7 @@
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
-import { auraLinkPaths, createAuraLinkRoute } from './aura-link-routes.mjs';
+import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 
 let gateway;
-let link;
 
 function response(body, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -43,11 +42,7 @@ async function readXPost(request, env) {
 export default {
   async fetch(request, env) {
     const { pathname: path, search } = new URL(request.url);
-    if (auraLinkPaths.has(path)) {
-      const key = env.AURA_LINK_SESSION_KEY;
-      if (!link || link.key !== key) link = { key, route: createAuraLinkRoute({ AURA_LINK_SESSION_KEY: key }) };
-      return link.route(request);
-    }
+    if (isRetiredAuraLinkPath(path)) return response({ error: 'Not found.' }, 404);
     if (path === '/api/x-post') return readXPost(request, env);
     if (marketFeedPaths.has(path)) {
       if ((path === '/api/market-evidence' || search) && env.MARKET_EVIDENCE_LIMIT) {
