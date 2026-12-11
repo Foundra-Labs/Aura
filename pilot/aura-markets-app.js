@@ -13,6 +13,7 @@ import { readUpcomingBytes, upcomingEvidenceLimit, upcomingTermsSha256 } from '.
 import { upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { currentOfferQuote, publishOfferQuote, watchOfferQuotes } from './aura-live-quote-feed.mjs';
 import { temperatureDisplay, temperatureRuleText, temperatureSideLabels } from './aura-temperature-display.mjs';
+import { makeWalletReplyLink, makeWalletRequestLink, readWalletRequestLink } from './aura-wallet-request-link.mjs';
 
 const el = id => document.getElementById(id);
 const value = id => el(id).value.trim();
@@ -23,6 +24,10 @@ let boardEvent;
 let boardTermsHash;
 let awaitingInitialStakes = false;
 let draftRevision = 0;
+let reviewOnConnect;
+let automaticPublisherOwner;
+let walletRequest;
+let requestMaker;
 let outgoing;
 let incoming;
 let fundedInvite;
@@ -37,6 +42,8 @@ let watchTimer;
 let watchRevision = 0;
 const archiveLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
 const maxProofBundle = 4 * Math.ceil(archiveLimit / 3) + 32_768;
+const walletRequestKey = 'foundra.aura.pending-wallet-request.v1';
+const publishersKey = 'foundra.aura.saved-publishers.v1';
 
 function notice(id, message = '', error = false) {
   const target = el(id);
@@ -69,14 +76,29 @@ async function action(button, status, operation) {
 const wallet = createWalletAccess(() => {
   const maker = el('draft-maker-wallet');
   const address = wallet.account?.address ?? '';
+  const resume = address && reviewOnConnect === draftRevision;
+  reviewOnConnect = undefined;
   if (maker.value !== address) {
     maker.value = address;
-    if (!el('market-review').hidden) discardDraftReview();
+    discardDraftReview();
   }
+  el('draft-connect-wallet').hidden = Boolean(address);
+  restoreSavedPublishers(address);
+  updateWalletReply();
   el('publish-report').hidden = settlement?.record.status !== 'funded' ||
     !settlement.record.publishers.includes(wallet.account?.address);
   updateAcceptButton();
+  if (resume) {
+    const revision = draftRevision;
+    queueMicrotask(() => {
+      if (revision === draftRevision && wallet.account?.address === address && !el('create').closest('[data-board-view]').hidden) {
+        el('market-form').requestSubmit(el('review-draft'));
+      }
+    });
+  }
 });
+
+el('draft-connect-wallet').addEventListener('click', () => wallet.prompt());
 
 function connected() {
   if (!wallet.account) { wallet.prompt(); return undefined; }
@@ -92,8 +114,8 @@ function node(tag, string, className) {
 
 function discardDraftReview() {
   draftRevision += 1;
+  reviewOnConnect = undefined;
   outgoing = undefined;
-  el('offer-odds-agreed').checked = false;
   el('market-review').hidden = true;
   el('share-offer').hidden = true;
 }
@@ -109,6 +131,7 @@ const publishedKind = quote => quote.kind === 'last-trade' ? 'last trade' : 'pub
 
 function updateDraftPayoff() {
   const summary = el('market-payoff');
+  const presets = [...el('draft-stake-presets').querySelectorAll('[data-stake]')];
   try {
     const yes = stake('market-yes-stake');
     const no = stake('market-no-stake');
@@ -117,8 +140,10 @@ function updateDraftPayoff() {
     el('market-yes-profit').textContent = '+' + solText(no);
     el('market-no-profit').textContent = '+' + solText(yes);
     summary.hidden = false;
+    for (const preset of presets) preset.setAttribute('aria-pressed', String(yes === no && String(yes) === preset.dataset.stake));
   } catch {
     summary.hidden = true;
+    for (const preset of presets) preset.setAttribute('aria-pressed', 'false');
   }
 }
 
@@ -144,6 +169,10 @@ function selectTemplate(selected, question = selected.question) {
   boardEvent = undefined;
   boardTermsHash = undefined;
   awaitingInitialStakes = false;
+  requestMaker = undefined;
+  el('draft-wallet-request').hidden = true;
+  el('request-invitee-wallet').hidden = true;
+  el('draft-rule-details').open = true;
   setDraftSides(yesNo);
   el('draft-live-quote').hidden = true;
   el('draft-public-quote').hidden = true;
@@ -182,6 +211,8 @@ function selectBoardEvent(event) {
     hint: 'Registry rule', source: event.sourceLabel, rule: event.rule });
   boardEvent = event;
   setDraftSides(eventSides(event), temperature?.note);
+  el('request-invitee-wallet').hidden = !boardEventOpen(event);
+  el('draft-rule-details').open = false;
   awaitingInitialStakes = true;
   if (boardEventOpen(event)) {
     if (!Array.from(el('draft-event').options).some(option => option.value === event.id)) addDraftEventOption(event);
@@ -207,8 +238,8 @@ function selectBoardEvent(event) {
   const focusTicket = () => requestAnimationFrame(() => {
     if (boardEvent !== event || el('create').closest('[data-board-view]').hidden) return;
     if (location.hash === '#create') el('create').scrollIntoView({ block: 'start' });
-    if ([document.body, el('market-question')].includes(document.activeElement)) {
-      el('market-opponent').focus({ preventScroll: true });
+    if ([document.body, el('market-question')].includes(document.activeElement) && location.hash === '#create') {
+      (wallet.account ? el('market-opponent') : el('draft-connect-wallet')).focus({ preventScroll: true });
     }
   });
   if (document.readyState === 'complete') focusTicket();
@@ -342,7 +373,7 @@ for (let index = 0; index < 3; index += 1) {
 }
 
 const publisherFields = Array.from({ length: 3 }, (_, index) => `market-publisher-${index}`);
-const isParticipant = address => address !== '11111111111111111111111111111111' &&
+const isParticipant = address => typeof address === 'string' && address !== '11111111111111111111111111111111' &&
   globalThis.solanaWeb3.isAddress(address);
 const publisherRoster = () => value('draft-publisher-roster').split(/[\s,]+/u).filter(Boolean);
 
@@ -351,11 +382,60 @@ function checkPublishers(publishers, bettors) {
   requireValue(new Set([...bettors, ...publishers]).size === bettors.length + 3, 'Use distinct addresses for both bettors and all three publishers.');
 }
 
+function readLocal(key) {
+  try { return JSON.parse(localStorage.getItem(key)); }
+  catch { return null; }
+}
+
+function writeLocal(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function updatePublisherLabel() {
+  const count = new Set(publisherFields.map(value).filter(isParticipant)).size;
+  el('draft-publisher-label').textContent = count === 3 ? '3 selected' : 'Add 3 addresses';
+}
+
+function fillPublishers(addresses) {
+  publisherFields.forEach((id, index) => { el(id).value = addresses[index] ?? ''; });
+  el('draft-publisher-roster').value = addresses.join('\n');
+  updatePublisherLabel();
+}
+
+function restoreSavedPublishers(maker) {
+  if (automaticPublisherOwner && automaticPublisherOwner !== maker) {
+    automaticPublisherOwner = undefined;
+    fillPublishers([]);
+  }
+  const saved = readLocal(publishersKey);
+  el('remember-publishers').checked = Boolean(maker && saved?.maker === maker);
+  if (!maker || saved?.maker !== maker || publisherRoster().length || publisherFields.some(id => value(id))) return;
+  try {
+    const bettors = [maker, value('market-opponent')].filter(Boolean);
+    checkPublishers(saved.addresses, bettors);
+    fillPublishers(saved.addresses);
+    automaticPublisherOwner = maker;
+    notice('draft-roster-notice', 'Restored your saved publishers. Confirm them before signing.');
+  } catch { /* The saved list may be unusable with this invitee. */ }
+}
+
+function rememberPublishers(maker, addresses) {
+  if (el('remember-publishers').checked) writeLocal(publishersKey, { maker, addresses });
+  else if (readLocal(publishersKey)?.maker === maker) writeLocal(publishersKey, null);
+}
+
 function applyDraftPublishers() {
   const publishers = publisherRoster();
   const bettors = new Set([wallet.account?.address, value('market-opponent')].filter(Boolean));
   checkPublishers(publishers, [...bettors]);
-  publisherFields.forEach((id, index) => { el(id).value = publishers[index]; });
+  automaticPublisherOwner = undefined;
+  fillPublishers(publishers);
   notice('draft-roster-notice', 'Three publishers added.');
 }
 
@@ -366,6 +446,69 @@ el('apply-draft-publishers').addEventListener('click', () => {
   }
   catch (error) { notice('draft-roster-notice', error.message, true); }
 });
+
+el('draft-stake-presets').addEventListener('click', event => {
+  const preset = event.target.closest('button[data-stake]');
+  if (!preset) return;
+  const amount = BigInt(preset.dataset.stake);
+  awaitingInitialStakes = false;
+  discardDraftReview();
+  setDraftStakes(amount, amount);
+  notice('draft-notice');
+});
+
+async function copyWalletLink(id, status, message) {
+  const field = el(id);
+  try {
+    await navigator.clipboard.writeText(field.value);
+    notice(status, message);
+  } catch {
+    field.focus();
+    field.select();
+    notice(status, 'The link is selected. Copy it to share.');
+  }
+}
+
+el('copy-wallet-request').addEventListener('click', () => {
+  void copyWalletLink('wallet-request-link', 'wallet-request-notice', 'Wallet request copied.');
+});
+el('copy-wallet-reply').addEventListener('click', () => {
+  if (!walletRequest || !boardEventOpen(getBoardWagerEvent(walletRequest.eventId))) {
+    openWalletHandoff();
+    return;
+  }
+  void copyWalletLink('wallet-reply-link', 'wallet-reply-notice', 'Reply copied. Send it to the person who invited you.');
+});
+el('connect-invitee-wallet').addEventListener('click', () => wallet.prompt());
+
+el('request-invitee-wallet').addEventListener('click', event => void action(event.currentTarget, 'draft-notice', async () => {
+  requireValue(boardEventOpen(boardEvent), 'Choose a pick that is still open for wagers.');
+  const maker = connected();
+  if (!maker) return;
+  const requestId = crypto.randomUUID();
+  const yes = stake('market-yes-stake');
+  const no = stake('market-no-stake');
+  const current = publisherFields.map(value);
+  const publishers = new Set([maker, ...current]).size === 4 && current.every(isParticipant) ? current : [];
+  requireValue(writeLocal(walletRequestKey, { requestId, eventId: boardEvent.id, maker,
+    yes: String(yes), no: String(no), publishers }), 'This browser could not save the request. Paste the invitee’s wallet address to continue.');
+  el('wallet-request-link').value = makeWalletRequestLink(location.origin, { eventId: boardEvent.id, requestId });
+  el('draft-wallet-request').hidden = false;
+  await copyWalletLink('wallet-request-link', 'wallet-request-notice', 'Wallet request copied.');
+}));
+
+function updateWalletReply() {
+  const address = wallet.account?.address;
+  const ready = Boolean(walletRequest && boardEventOpen(getBoardWagerEvent(walletRequest.eventId)) && isParticipant(address));
+  el('wallet-reply-actions').hidden = !ready;
+  el('connect-invitee-wallet').textContent = ready ? 'Switch wallet' : 'Connect devnet wallet';
+  if (!ready) {
+    el('wallet-reply-link').value = '';
+    return;
+  }
+  el('wallet-reply-link').value = makeWalletReplyLink(location.origin, { ...walletRequest, address });
+  notice('wallet-reply-notice');
+}
 
 el('written-draft-form').addEventListener('submit', event => {
   event.preventDefault();
@@ -428,6 +571,24 @@ function reviewFields(market, quote) {
   return pairs;
 }
 
+function reviewEssentials(market, quote, maker) {
+  const sides = termsSides(market.termsDocument);
+  const question = readableTerms(market.termsDocument).find(([label]) => label === 'Question');
+  const yourStake = maker ? market.yesStake : market.noStake;
+  const theirStake = maker ? market.noStake : market.yesStake;
+  const debit = maker && quote ? yourStake + BigInt(quote.rent) + BigInt(quote.fee) : yourStake;
+  return [
+    ...(question && !maker ? [question] : []),
+    ['Your side', maker ? sides.yes : sides.no],
+    ['Your stake', solText(yourStake)],
+    ['Their stake', solText(theirStake)],
+    ['Winner receives', solText(market.yesStake + market.noStake)],
+    ...(maker && quote ? [['Rent and fee', solText(BigInt(quote.rent) + BigInt(quote.fee))]] : []),
+    ...(quote ? [['You fund in test SOL', solText(debit)]] : []),
+    ...(!maker ? [['Wallet required', market.noWallet]] : []),
+  ];
+}
+
 function pricingFields(document, yes, no, sides) {
   const pricing = readWagerPricing(document, yes, no);
   const pairs = [['Wager moneyline', oddsText(yes, no, sides)]];
@@ -445,6 +606,7 @@ el('market-form').addEventListener('input', event => {
     el('market-question').value = previewBlockQuestion(value('market-target'));
   }
   if (event.target.id === 'draft-publisher-roster') {
+    automaticPublisherOwner = undefined;
     notice('draft-roster-notice');
     const publishers = publisherRoster();
     if (publishers.length === 3 && publishers.every(isParticipant)) {
@@ -452,9 +614,12 @@ el('market-form').addEventListener('input', event => {
       catch (error) { notice('draft-roster-notice', error.message, true); }
     }
   } else if (publisherFields.includes(event.target.id)) {
+    automaticPublisherOwner = undefined;
     el('draft-publisher-roster').value = publisherFields.map(value).filter(Boolean).join('\n');
     notice('draft-roster-notice');
   }
+  if (event.target.id === 'market-opponent') requestMaker = undefined;
+  updatePublisherLabel();
   if (['market-yes-stake', 'market-no-stake'].includes(event.target.id)) updateDraftPayoff();
 });
 el('match-stakes').addEventListener('click', event => void action(event.currentTarget, 'draft-notice', async () => {
@@ -478,6 +643,11 @@ el('market-form').addEventListener('submit', event => {
     const noStake = stake('market-no-stake');
     const pricing = wagerPricing(undefined, undefined, yesStake, noStake);
     requireValue(!boardEvent || boardEventOpen(boardEvent), 'This pick is too close to its deadline or already closed.');
+    if (PROOF_MARKET_PROGRAM && !wallet.account) {
+      reviewOnConnect = revision;
+      wallet.prompt();
+      return;
+    }
     const publicQuote = Boolean(boardEvent && el('publish-board-quote').checked);
     const termsDocument = boardEvent ? await makeBoardWagerTerms(boardEvent, { publicQuote }) :
       marketTerms(template, value('market-question'), value('market-target'), undefined, undefined, pricing);
@@ -488,53 +658,65 @@ el('market-form').addEventListener('submit', event => {
       ...(liveChallenge ? [['Accept by slot', String(liveChallenge.acceptBy)], ['Observation cutoff slot', String(liveChallenge.cutoff)],
         ['Report by slot', String(liveChallenge.reportBy)]] : []),
       [`${sides.yes} stake`, solText(yesStake)], [`${sides.no} stake`, solText(noStake)]]);
-    el('market-review').hidden = false;
+    el('offer-essentials').replaceChildren();
     el('sign-offer').hidden = true;
-    el('offer-odds-confirmation').hidden = true;
     if (!PROOF_MARKET_PROGRAM) {
+      el('market-review').hidden = false;
       notice('draft-notice', 'Draft only. The v3 devnet rollout is pending.');
       return;
     }
-    const yesWallet = connected();
-    if (!yesWallet) return;
+    const yesWallet = wallet.account?.address;
+    requireValue(yesWallet && (!requestMaker || requestMaker === yesWallet),
+      'Connect the wallet that created the request, or enter the invitee address manually.');
     const noWallet = value('market-opponent');
+    if (!isParticipant(noWallet) || noWallet === yesWallet) el('market-opponent').focus();
     requireValue(isParticipant(noWallet) && noWallet !== yesWallet, 'Enter a valid Solana address for your invitee’s separate wallet.');
     const publishers = publisherFields.map(value);
     const roster = publisherRoster();
-    requireValue(!roster.length || (roster.length === 3 && roster.every((address, index) => address === publishers[index])),
-      'Complete and apply the publisher roster, or edit the addresses individually.');
-    checkPublishers(publishers, [yesWallet, noWallet]);
+    try {
+      requireValue(!roster.length || (roster.length === 3 && roster.every((address, index) => address === publishers[index])),
+        'Complete the publisher roster, or edit the addresses individually.');
+      checkPublishers(publishers, [yesWallet, noWallet]);
+    } catch (error) {
+      el('draft-publisher-settings').open = true;
+      el('draft-publisher-roster').focus();
+      throw error;
+    }
+    rememberPublishers(yesWallet, publishers);
+    notice('draft-notice', 'Checking the exact stakes, rent, and fee on devnet…');
     const invite = await chain.makeInvite({ termsDocument, yesWallet, noWallet, publishers, yesStake, noStake,
       challengeId: liveChallenge?.id,
       acceptSlots: value('market-accept'), observeSlots: value('market-observe'), reportSlots: value('market-report') });
     const market = await chain.review(invite);
     const quote = await chain.quote(market);
     // Discard a quote obtained while the user was editing the offer.
-    if (revision !== draftRevision) return;
+    if (revision !== draftRevision || wallet.account?.address !== yesWallet) return;
     outgoing = { invite, market, quote, publicQuote };
+    details(el('offer-essentials'), reviewEssentials(market, quote, true));
     details(el('market-commitments'), reviewFields(market, quote));
-    el('sign-offer').textContent = 'Sign offer';
+    el('market-review').hidden = false;
+    el('sign-offer').textContent = 'Agree and sign invite';
     el('sign-offer').hidden = false;
-    el('offer-odds-confirmation').hidden = false;
+    notice('draft-notice');
+    el('market-review-title').focus();
   });
 });
 
 el('sign-offer').addEventListener('click', event => void action(event.currentTarget, 'draft-notice', async () => {
   const review = outgoing;
   requireValue(review, 'Review the exact terms again.');
-  requireValue(el('offer-odds-agreed').checked, 'Agree to the exact wager odds before signing.');
   if (wallet.account?.address !== review.market.yesWallet) {
     notice('draft-notice', 'Connect the Yes wallet from the reviewed market.');
     wallet.prompt();
     return;
   }
   const approval = await chain.approve(review.market, review.quote, (transaction, payer) => {
-    requireValue(outgoing === review && el('offer-odds-agreed').checked, 'Review and agree to the current odds before signing.');
+    requireValue(outgoing === review, 'Review and agree to the current odds before signing.');
     return wallet.sign(transaction, payer);
-  }, el('offer-odds-agreed').checked);
+  }, true);
   if (outgoing !== review) return;
   el('outgoing-invite').value = shareMarketInvite(location.href, review.invite, approval);
-  el('sign-offer').textContent = 'Sign a fresh invite';
+  el('sign-offer').textContent = 'Agree and sign a fresh invite';
   el('share-invite').hidden = typeof navigator.share !== 'function';
   el('share-offer').hidden = false;
   notice('draft-notice', 'Invite signed. Share it while the transaction is still fresh.');
@@ -552,7 +734,6 @@ function resetInvite() {
   incoming = undefined;
   fundedInvite = undefined;
   el('funding-links').hidden = true;
-  el('invite-odds-agreed').checked = false;
   el('invite-review').hidden = true;
   notice('invite-notice');
   return ++inviteRevision;
@@ -560,11 +741,12 @@ function resetInvite() {
 
 function updateAcceptButton() {
   const account = wallet.account?.address;
-  el('accept-market').textContent = !account ? 'Connect No wallet' :
-    account === incoming?.market.noWallet ? 'Sign and fund with test SOL' : 'Switch to No wallet';
+  const market = incoming?.market;
+  el('accept-market').textContent = !account ? 'Connect devnet wallet' :
+    market && account === market.noWallet ? `Agree and fund ${solText(market.noStake).replace(/ SOL$/, '')} test SOL` : 'Switch wallet';
 }
 
-async function showInvite(link) {
+async function showInvite(link, linked = false) {
   const revision = resetInvite();
   notice('invite-notice', 'Checking the signature and funding window on devnet…');
   try {
@@ -575,13 +757,16 @@ async function showInvite(link) {
     const ready = status === 'ready';
     if (ready) incoming = { market, approval, link };
     if (status === 'funded') showFundingLinks(market);
+    details(el('invite-essentials'), reviewEssentials(market, ready ? approval.quote : undefined, false));
     details(el('invite-commitments'), reviewFields(market, ready ? approval.quote : undefined));
-    el('invite-odds-confirmation').hidden = !ready;
     el('accept-market').hidden = !ready;
     el('invite-document').textContent = market.termsDocument;
     updateAcceptButton();
     el('invite-review').hidden = false;
     notice('invite-notice', message ?? 'Invite verified. Review the stakes and evidence rules before signing.');
+    if (!linked || document.activeElement === document.body || el('invite').contains(document.activeElement)) {
+      el('invite-review-title').focus({ preventScroll: linked });
+    }
   } catch (error) {
     if (revision === inviteRevision) throw error;
   }
@@ -597,6 +782,12 @@ function showFundingLinks(market, signature) {
 }
 
 el('incoming-invite').addEventListener('input', resetInvite);
+el('invite-paste-toggle').addEventListener('click', () => {
+  el('invite-form').hidden = false;
+  el('invite-paste-toggle').hidden = true;
+  el('incoming-invite').focus();
+  el('incoming-invite').select();
+});
 el('invite-form').addEventListener('submit', event => {
   event.preventDefault();
   void action(event.submitter, 'invite-notice', () => showInvite(value('incoming-invite')));
@@ -604,9 +795,6 @@ el('invite-form').addEventListener('submit', event => {
 el('accept-market').addEventListener('click', event => void action(event.currentTarget, 'invite-notice', async () => {
   const reviewed = incoming;
   requireValue(reviewed && value('incoming-invite') === reviewed.link, 'Review the current invite first.');
-  if (wallet.account?.address === reviewed.market.noWallet) {
-    requireValue(el('invite-odds-agreed').checked, 'Agree to the exact wager odds before signing.');
-  }
   if (wallet.account?.address !== reviewed.market.noWallet) {
     notice('invite-notice', `Connect the designated No wallet (${reviewed.market.noWallet}).`);
     wallet.prompt();
@@ -614,9 +802,8 @@ el('accept-market').addEventListener('click', event => void action(event.current
   }
   const id = await chain.fund(reviewed.market, reviewed.approval, (transaction, payer) => {
     requireValue(incoming === reviewed, 'The invite changed. Review the current link before signing.');
-    requireValue(el('invite-odds-agreed').checked, 'Agree to the current odds before signing.');
     return wallet.sign(transaction, payer);
-  }, el('invite-odds-agreed').checked);
+  }, true);
   if (incoming !== reviewed) return;
   resetInvite();
   showFundingLinks(reviewed.market, id);
@@ -958,11 +1145,85 @@ el('download-proof').addEventListener('click', () => {
 });
 
 function openLinkedInvite() {
-  if (!new URLSearchParams(location.hash.slice(1)).has('invite')) return;
+  const linked = new URLSearchParams(location.hash.slice(1)).has('invite');
+  el('invite-form').hidden = linked;
+  el('invite-paste-toggle').hidden = !linked;
+  if (!linked) return;
   const link = location.href;
   el('incoming-invite').value = link;
   el('invite').scrollIntoView({ block: 'start' });
-  void showInvite(link).catch(error => notice('invite-notice', error.message, true));
+  void showInvite(link, true).catch(error => {
+    if (location.href !== link) return;
+    el('invite-form').hidden = false;
+    el('invite-paste-toggle').hidden = true;
+    notice('invite-notice', error.message, true);
+  });
+}
+
+function applyWalletReply(link, event) {
+  selectBoardEvent(event);
+  const saved = readLocal(walletRequestKey);
+  if (saved?.requestId !== link.requestId || saved.eventId !== event.id ||
+      !isParticipant(saved.maker) || !isParticipant(link.address) || saved.maker === link.address ||
+      (saved.invitee && saved.invitee !== link.address)) {
+    notice('draft-notice', 'Open the reply on the device that created the request, or paste the invitee’s wallet below.', true);
+    return;
+  }
+  if (!boardEventOpen(event)) {
+    notice('draft-notice', 'This pick is closed. Choose an open pick to start a new invite.', true);
+    return;
+  }
+  try {
+    requireValue([saved.yes, saved.no].every(stake => typeof stake === 'string' && /^[1-9][0-9]{0,19}$/.test(stake)),
+      'The saved stake amounts are unavailable. Enter the invitee address manually.');
+    const yes = BigInt(saved.yes);
+    const no = BigInt(saved.no);
+    requireValue(yes + no <= (1n << 64n) - 1n, 'The saved stakes exceed the supported range.');
+    requireValue(writeLocal(walletRequestKey, { ...saved, invitee: link.address }),
+      'This browser could not restore the request. Enter the invitee address manually.');
+    awaitingInitialStakes = false;
+    discardDraftReview();
+    requestMaker = saved.maker;
+    el('market-opponent').value = link.address;
+    setDraftStakes(yes, no);
+    if (!publisherRoster().length && Array.isArray(saved.publishers) && saved.publishers.length === 3 &&
+        saved.publishers.every(isParticipant) && new Set([saved.maker, link.address, ...saved.publishers]).size === 5) {
+      fillPublishers(saved.publishers);
+    }
+    const ticket = new URL(location.href);
+    ticket.hash = 'create';
+    history.replaceState(history.state, '', ticket);
+    el('create').scrollIntoView({ block: 'start' });
+    notice('draft-notice', 'Invitee added. Review the stakes and publishers before signing.');
+  } catch (error) {
+    notice('draft-notice', error.message, true);
+  }
+}
+
+function openWalletHandoff() {
+  const link = readWalletRequestLink(location.href, location.origin);
+  walletRequest = link?.kind === 'request' ? link : undefined;
+  el('wallet-address').hidden = !walletRequest;
+  document.body.classList.toggle('wallet-address-mode', Boolean(walletRequest));
+  if (!link) {
+    if (template) el('create').hidden = false;
+    return false;
+  }
+  const event = getBoardWagerEvent(link.eventId);
+  if (walletRequest) {
+    el('create').hidden = true;
+    const requestOpen = boardEventOpen(event);
+    el('connect-invitee-wallet').hidden = !requestOpen;
+    el('wallet-reply-event').textContent = event ? temperatureDisplay(event)?.question ?? event.question : '';
+    el('wallet-reply-event').hidden = !event;
+    if (requestOpen) updateWalletReply();
+    else {
+      el('wallet-reply-actions').hidden = true;
+      notice('wallet-reply-notice', 'This request is for a pick that is no longer open.', true);
+    }
+    el('wallet-address').scrollIntoView({ block: 'start' });
+  } else if (event) applyWalletReply(link, event);
+  return true;
 }
 
 function openDefaultDraft() {
@@ -973,7 +1234,7 @@ function openDefaultDraft() {
 
 window.addEventListener('hashchange', () => {
   openLinkedInvite();
-  openDefaultDraft();
+  if (!openWalletHandoff()) openDefaultDraft();
 });
 openLinkedInvite();
 
@@ -993,6 +1254,6 @@ if (linkedMarket && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(linkedMarket)) {
     ticket.hash = 'create';
     history.replaceState(history.state, '', ticket);
   }
-  selectBoardEvent(linkedEvent);
-} else openDefaultDraft();
+  if (!openWalletHandoff()) selectBoardEvent(linkedEvent);
+} else if (!openWalletHandoff()) openDefaultDraft();
 watchOfferQuotes(showDraftQuote, () => Boolean(boardEvent && !el('create').hidden && !el('create').closest('[data-board-view]').hidden));

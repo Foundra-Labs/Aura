@@ -9,6 +9,8 @@
 }
 
 .aura-board [hidden] { display: none !important; }
+.aura-board.wallet-address-mode [data-board-view="devnet"] > :not(:has(> #wallet-address)),
+.aura-board.wallet-address-mode #invite { display: none; }
 .aura-board .wrap { width: min(1176px, calc(100% - 64px)); }
 .aura-board .bar { border-color: #31283f; background: #161120; }
 .aura-board .bar-inner {
@@ -389,8 +391,49 @@
 .board-event-picker select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .board-event-picker .button { min-height: 39px; }
 .aura-markets-page #custom-drafts .source-drafts { margin-top: 10px; }
+.ticket-rule { margin: 0 0 11px; }
+.ticket-rule[open] .field { margin: 5px 0 8px; }
+.ticket-stake-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.ticket-stake-presets > span {
+  margin-inline-end: 3px;
+  color: var(--board-muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+.ticket-stake-presets .button { min-height: 34px; padding: 5px 9px; font-size: .8rem; }
+.ticket-stake-presets .button[aria-pressed="true"] {
+  color: var(--board-accent);
+  border-color: var(--board-accent);
+  background: #f3eef9;
+}
 .ticket-parties h3 { margin: 0 0 10px; font-size: 1rem; }
-.ticket-publishers { margin: 14px 0 11px; padding-top: 13px; border-top: 1px solid var(--board-line); }
+.ticket-wallet-input {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.ticket-wallet-input input { flex: 1; width: 0; min-width: 0; }
+.ticket-wallet-input .button { flex: none; min-height: 38px; white-space: nowrap; font-size: .8rem; }
+.ticket-wallet-handoff {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--board-line);
+  border-radius: 8px;
+  background: #fcfaff;
+}
+.ticket-wallet-handoff input { width: 100%; min-width: 0; font-family: var(--mono); }
+.ticket-wallet-handoff .inline-message { margin-top: 6px; }
+.aura-markets-page #wallet-address > p { margin: 5px 0 10px; }
+.aura-markets-page #wallet-address:not([hidden]) + #invite { margin-top: 16px; }
+.ticket-publishers { margin: 14px 0 11px; }
+.ticket-publishers[open] > .field { margin-top: 6px; }
+.ticket-publisher-status { margin-inline-start: 6px; color: var(--board-muted); font-size: .76rem; font-weight: 600; }
 .ticket-publishers .field { margin-bottom: 5px; }
 .ticket-publishers .muted,
 .ticket-invite-lifetime { font-size: .8rem; }
@@ -406,6 +449,18 @@
 .ticket-roster-actions .error { padding: 4px 6px; border-radius: 4px; }
 .ticket-publishers #individual-publishers { margin-top: 8px; }
 .ticket-publishers #individual-publishers[open] > div { padding-top: 6px; }
+.ticket-remember { margin: 8px 0 6px; font-size: .8rem; }
+.market-review .wager-essentials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+  margin-bottom: 12px;
+}
+.market-review .wager-essentials:empty { display: none; }
+.market-review .wager-essentials > div:first-child { grid-column: 1 / -1; }
+.market-review .wager-essentials dd { font-family: inherit; font-size: .92rem; font-weight: 700; line-height: 1.35; }
+.market-review > .sources[open] > .terms { margin: 0 0 10px; }
+.market-review :is(#accept-market, #sign-offer) { max-width: 100%; min-height: 42px; }
 .ticket-deadlines #draft-template-settings:has(> #relative-deadlines[hidden]) { display: none; }
 .ticket-deadlines #relative-deadlines { padding-top: 6px; }
 .ticket-invite-lifetime { margin-top: 9px; }

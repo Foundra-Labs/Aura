@@ -249,18 +249,32 @@
       <noscript><p class="inline-message">Enable JavaScript to read the current board, or open the <a href="/api/aura-wagers">wager board feed</a>.</p></noscript>
     </section>
 
-    <section class="site-section board-workspace" aria-label="Open a signed invite">
+    <section class="site-section board-workspace" aria-label="Wallet addresses and invites">
+      <article class="panel editor" id="wallet-address" aria-labelledby="wallet-address-title" hidden>
+        <h2 id="wallet-address-title" tabindex="-1">Send your wallet address</h2>
+        <p class="muted" id="wallet-reply-event" hidden></p>
+        <p class="muted">Connect the devnet wallet you want to use. Your public address helps the host prepare a private invite.</p>
+        <button id="connect-invitee-wallet" class="button primary" type="button">Connect wallet</button>
+        <div id="wallet-reply-actions" class="ticket-wallet-handoff" hidden>
+          <div class="field"><label for="wallet-reply-link">Link to send to the host</label><input id="wallet-reply-link" type="text" readonly spellcheck="false" autocomplete="off"></div>
+          <button id="copy-wallet-reply" class="button primary" type="button">Copy reply link</button>
+        </div>
+        <p class="inline-message" id="wallet-reply-notice" role="status" hidden></p>
+      </article>
       <article class="panel editor" id="invite">
         <h2>Open an invite</h2>
         <p class="muted">Review the signed terms and exact stakes before funding.</p>
         <form id="invite-form"><div class="field"><label for="incoming-invite">Aura market invite link</label><input id="incoming-invite" required maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Paste a link from the Yes wallet"></div><button type="submit" class="button quiet">Review invite</button></form>
         <div id="invite-review" class="market-review" hidden>
-          <dl class="terms" id="invite-commitments"></dl><details class="sources"><summary>Exact terms document</summary><pre id="invite-document"></pre></details>
-          <label id="invite-odds-confirmation" class="odds-consent" hidden><input id="invite-odds-agreed" type="checkbox"> <span>I agree to the exact wager odds and stakes shown above.</span></label>
+          <h3 id="invite-review-title" tabindex="-1">Review this wager</h3>
+          <dl class="terms wager-essentials" id="invite-essentials"></dl>
+          <details class="sources"><summary>Full wager details</summary><dl class="terms" id="invite-commitments"></dl></details>
+          <details class="sources"><summary>Exact terms document</summary><pre id="invite-document"></pre></details>
           <button id="accept-market" class="button primary" type="button">Connect No wallet</button>
         </div>
         <p class="inline-message" id="invite-notice" role="status" hidden></p>
         <div class="controls" id="funding-links" hidden><a id="funding-transaction" class="button quiet" target="_blank" rel="noopener noreferrer">View funding transaction</a> <a id="funding-record" class="button primary" href="#verify">Follow settlement</a></div>
+        <button id="invite-paste-toggle" class="button quiet" type="button" hidden>Paste another invite</button>
       </article>
 
     </section>
@@ -272,7 +286,10 @@
           <div class="wager-fields">
           <div class="field"><label for="market-question">Question</label><textarea id="market-question" rows="2" required maxlength="280"></textarea></div>
           <p id="draft-temperature-note" class="board-commitment-note" hidden></p>
-          <div class="field"><label for="market-target" id="market-target-label">Event details</label><textarea required id="market-target" rows="2" maxlength="700"></textarea></div>
+          <details class="sources ticket-rule" id="draft-rule-details" open>
+            <summary>Decision rule</summary>
+            <div class="field"><label for="market-target" id="market-target-label">Event details</label><textarea required id="market-target" rows="2" maxlength="700"></textarea></div>
+          </details>
           <div class="board-draft-quote" id="draft-live-quote" hidden>
             <p id="draft-quote-message" role="status" tabindex="-1">Checking the latest signed test offer…</p>
             <button id="use-latest-quote" class="button quiet" type="button" disabled>Use these stakes</button>
@@ -280,6 +297,12 @@
           <div class="form-grid">
             <div class="field"><label for="market-yes-stake"><span id="draft-yes-label">Your Yes stake</span> <small>Test SOL</small></label><input id="market-yes-stake" inputmode="decimal"></div>
             <div class="field"><label for="market-no-stake"><span id="draft-no-label">Their No stake</span> <small>Test SOL</small></label><input id="market-no-stake" inputmode="decimal"></div>
+          </div>
+          <div class="ticket-stake-presets" id="draft-stake-presets" role="group" aria-label="Equal stake presets in test SOL per wallet">
+            <span>Equal stakes</span>
+            <button type="button" class="button quiet" data-stake="200000" aria-label="0.0002 test SOL per wallet" aria-pressed="false">0.0002</button>
+            <button type="button" class="button quiet" data-stake="1000000" aria-label="0.001 test SOL per wallet" aria-pressed="false">0.001</button>
+            <button type="button" class="button quiet" data-stake="5000000" aria-label="0.005 test SOL per wallet" aria-pressed="false">0.005</button>
           </div>
           <dl id="market-payoff" class="wager-payoff" aria-label="Wager payout and profit before rent and fees" hidden>
             <div><dt>Winner payout</dt><dd id="market-winner-payout"></dd></div>
@@ -298,17 +321,27 @@
             <h3>Wallets</h3>
             <div class="field">
               <label for="draft-maker-wallet"><span id="draft-yes-wallet-label">Your Yes wallet</span></label>
-              <input id="draft-maker-wallet" type="text" readonly spellcheck="false" autocomplete="off" placeholder="Connect a devnet wallet">
+              <div class="ticket-wallet-input">
+                <input id="draft-maker-wallet" type="text" readonly spellcheck="false" autocomplete="off" placeholder="Wallet address">
+                <button id="draft-connect-wallet" class="button quiet" type="button">Connect wallet</button>
+              </div>
             </div>
             <div class="field">
               <label for="market-opponent"><span id="draft-no-wallet-label">Invitee’s No wallet</span></label>
               <input id="market-opponent" maxlength="44" spellcheck="false" autocomplete="off" placeholder="Paste a Solana address">
             </div>
+            <button id="request-invitee-wallet" class="button quiet" type="button">Request wallet address</button>
+            <div id="draft-wallet-request" class="ticket-wallet-handoff" hidden>
+              <div class="field"><label for="wallet-request-link">Link to send to the invitee</label><input id="wallet-request-link" type="text" readonly spellcheck="false" autocomplete="off"></div>
+              <button id="copy-wallet-request" class="button quiet" type="button">Copy request link</button>
+              <p class="inline-message" id="wallet-request-notice" role="status" hidden></p>
+            </div>
           </div>
-          <div class="ticket-publishers">
+          <details class="sources ticket-publishers" id="draft-publisher-settings">
+            <summary>Publishers <span class="ticket-publisher-status" id="draft-publisher-label">Add 3 addresses</span></summary>
             <div class="field">
               <label for="draft-publisher-roster">Publisher roster</label>
-              <p class="muted" id="draft-roster-help">To sign a wager, paste the three Solana addresses you and your invitee agreed on. Two matching reports decide the payout.</p>
+              <p class="muted" id="draft-roster-help">Paste three agreed devnet addresses. Two matching reports decide the payout.</p>
               <textarea id="draft-publisher-roster" aria-describedby="draft-roster-help" rows="3" maxlength="180" spellcheck="false" autocomplete="off" placeholder="One address per line"></textarea>
             </div>
             <div class="ticket-roster-actions">
@@ -319,7 +352,8 @@
               <summary>Edit addresses individually</summary>
               <div id="market-publishers"></div>
             </details>
-          </div>
+            <label class="odds-consent ticket-remember"><input id="remember-publishers" type="checkbox"><span>Remember these publishers on this device</span></label>
+          </details>
           <div class="ticket-deadlines">
             <p class="muted" id="challenge-deadlines" hidden></p>
             <p id="board-wager-deadlines" class="board-commitment-note" hidden></p>
@@ -343,14 +377,15 @@
           </div>
           <p class="muted ticket-invite-lifetime" id="invite-lifetime">If the signed invite expires, sign a fresh link before the acceptance deadline.</p>
           <p class="inline-message" id="draft-notice" role="status" hidden></p>
-          <button type="submit" class="button primary">Review exact terms</button>
+          <button type="submit" class="button primary" id="review-draft">Review wager</button>
           </div>
         </form>
         <div id="market-review" class="market-review" hidden>
-          <h3>Review before signing</h3><dl class="terms" id="market-commitments"></dl>
+          <h3 id="market-review-title" tabindex="-1">Review before signing</h3>
+          <dl class="terms wager-essentials" id="offer-essentials"></dl>
+          <details class="sources"><summary>Full wager details</summary><dl class="terms" id="market-commitments"></dl></details>
           <details class="sources"><summary>Exact terms document</summary><pre id="market-document"></pre></details>
-          <label id="offer-odds-confirmation" class="odds-consent" hidden><input id="offer-odds-agreed" type="checkbox"> <span>I agree to the exact wager odds and stakes shown above.</span></label>
-          <div class="controls"><button id="sign-offer" class="button primary" type="button" hidden>Sign offer</button><button class="button quiet" id="copy-terms" type="button">Copy terms</button></div>
+          <div class="controls"><button id="sign-offer" class="button primary" type="button" hidden>Agree and sign invite</button><button class="button quiet" id="copy-terms" type="button">Copy terms</button></div>
           <div class="field" id="share-offer" hidden>
             <label for="outgoing-invite">Send this invite to the No wallet</label>
             <textarea id="outgoing-invite" readonly rows="2" spellcheck="false"></textarea>

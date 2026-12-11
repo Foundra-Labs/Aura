@@ -1,3 +1,5 @@
+import { readWalletRequestLink } from './aura-wallet-request-link.mjs';
+
 const views = [...document.querySelectorAll('[data-board-view]')];
 const links = [...document.querySelectorAll('[data-board-link]')];
 let activeView;
@@ -9,6 +11,8 @@ function readLocation() {
   const targetView = target?.closest('[data-board-view]')?.dataset.boardView;
   if (targetView) return { view: targetView, target };
   if (new URLSearchParams(fragment).has('invite')) return { view: 'devnet' };
+  const walletLink = readWalletRequestLink(url, location.origin);
+  if (walletLink) return { view: 'devnet', target: document.getElementById(walletLink.kind === 'request' ? 'wallet-address' : 'create') };
   if (['top', 'main-content'].includes(fragment)) return { view: activeView ?? 'picks', target };
   if (url.searchParams.has('market')) return { view: 'evidence' };
   if (url.searchParams.has('challenge') || url.searchParams.has('event')) return { view: 'devnet' };
