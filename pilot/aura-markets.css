@@ -6,6 +6,17 @@
 .official-release-card { min-height: auto; }
 .official-release-card .controls { flex-wrap: wrap; }
 .official-release-digest { overflow-wrap: anywhere; }
+.wager-board-actions, .replay-card .headline-actions, #prediction-request .controls { flex-wrap: wrap; }
+#replay-demos, #request-prediction { scroll-margin-top: 100px; }
+.replay-card .inline-message, .replay-card .official-release-digest { overflow-wrap: anywhere; }
+.replay-card .sources { margin-block: 0; }
+.replay-note { margin-top: 12px; color: var(--muted); font-size: .82rem; }
+.replay-note summary, #request-prediction summary { cursor: pointer; font-weight: 750; }
+.replay-note p { margin-top: 6px; }
+#request-prediction > details { padding: 14px 18px; }
+#request-prediction > details > p, #prediction-request, #prediction-request .controls,
+#prediction-request-status:not(:empty) { margin-top: 10px; }
+#prediction-request[hidden], #prediction-request-copy[hidden] { display: none; }
 #custom-drafts .creation-grid { margin-top: 12px; }
 #venue-schedule { margin-bottom: 7px; }
 .market-filters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }

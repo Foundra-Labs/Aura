@@ -1,0 +1,1 @@
+{"signature":{"source":"NASA/JPL Fireball Data API","version":"1.2"},"count":"1","fields":["date","energy","impact-e","lat","lat-dir","lon","lon-dir","alt","vel"],"data":[["2013-02-15 03:20:26","37500","441","54.8","N","61.1","E","23.3","18.6"]]}

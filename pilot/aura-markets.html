@@ -20,6 +20,8 @@
   <script type="module" src="/markets/feeds.js"></script>
   <script type="module" src="/markets/wager-board.js"></script>
   <script type="module" src="/markets/official-releases.mjs"></script>
+  <script type="module" src="/markets/replay-board.mjs"></script>
+  <script type="module" src="/markets/prediction-request-form.mjs"></script>
 </head>
 <body class="aura-terminal-page">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -47,7 +49,11 @@
     <section class="site-section wager-board" id="wagers" aria-labelledby="wagers-title">
       <div class="section-head wager-board-header">
         <div><h2 id="wagers-title">Aura wager board</h2><p>Publicly listed wagers and verified settlements on Solana devnet.</p></div>
-        <button class="button quiet" type="button" id="wagers-refresh">Refresh board</button>
+        <div class="controls wager-board-actions">
+          <a class="button quiet" href="#replay-demos">Replay demos</a>
+          <a class="button quiet" href="#request-prediction">Request a prediction</a>
+          <button class="button quiet" type="button" id="wagers-refresh">Refresh board</button>
+        </div>
       </div>
       <div class="wager-columns">
         <section class="wager-column" aria-labelledby="wagers-open-title">
@@ -64,9 +70,50 @@
           <div class="wager-column-head"><h3 id="wagers-activity-title">Verified activity</h3><a href="/api/aura-feed">Settlement feed</a></div>
           <p class="feed-status" id="wagers-activity-status" role="status">Checking finalized settlements…</p>
           <ul class="wager-list" id="wagers-activity" hidden></ul>
+          <a class="button quiet" href="/oracle/">Replay a devnet settlement</a>
         </section>
       </div>
       <noscript><p class="inline-message">Enable JavaScript to read the current board, or open the <a href="/api/aura-wagers">wager board feed</a>.</p></noscript>
+    </section>
+
+    <section class="site-section" id="replay-demos" aria-labelledby="replay-demos-title">
+      <div class="section-head"><div>
+        <h2 id="replay-demos-title">Replay demo predictions</h2>
+        <p>Pick a side, then check the result against an archived public record. No wallet needed.</p>
+      </div></div>
+      <div class="headline-grid" id="replay-demo-cards"></div>
+      <noscript><p class="inline-message">Enable JavaScript to replay the outcomes in your browser.</p></noscript>
+      <details class="replay-note">
+        <summary>How the replay works</summary>
+        <p>Aura checks the SHA-256 hash of each saved capture, then applies the published decision rule. The hash confirms the saved bytes. The result still depends on the original publisher’s record.</p>
+      </details>
+    </section>
+
+    <section class="site-section" id="request-prediction" aria-labelledby="request-prediction-title">
+      <details class="panel">
+        <summary id="request-prediction-title">Request a prediction</summary>
+        <p class="muted">Propose a Yes or No question with public evidence someone else can replay. Open an email draft to Foundra and send it for review.</p>
+        <form id="prediction-request" aria-describedby="prediction-request-help" hidden>
+          <div class="field"><label for="request-question">Yes or No question</label><input id="request-question" name="question" maxlength="160" minlength="12" required></div>
+          <div class="form-grid">
+            <div class="field"><label for="request-source">Public source URL</label><input id="request-source" name="source" type="url" maxlength="320" placeholder="https://" required></div>
+            <div class="field"><label for="request-edition">Event, edition, or UTC observation window</label><input id="request-edition" name="edition" maxlength="140" required></div>
+          </div>
+          <div class="field"><label for="request-rule">Decision rule</label><textarea id="request-rule" name="rule" rows="2" maxlength="320" required placeholder="Which value gives Yes or No? When should the result stay unresolved?"></textarea></div>
+          <div class="field"><label for="request-replay">How to replay the evidence</label><textarea id="request-replay" name="replay" rows="2" maxlength="500" required placeholder="Link to a public capture or give exact retrieval steps, the data field and the expected edition. Include a SHA-256 if you have one."></textarea></div>
+          <p class="muted" id="prediction-request-help">Use only public data. Requests are reviewed before they can appear on the board.</p>
+          <div class="controls">
+            <button type="submit" class="button primary">Open email draft</button>
+            <button type="submit" class="button quiet" name="action" value="copy">Copy request</button>
+          </div>
+          <p id="prediction-request-status" role="status"></p>
+          <div class="field" id="prediction-request-copy" hidden>
+            <label for="prediction-request-text">Draft to email to info@foundralabs.com</label>
+            <textarea id="prediction-request-text" rows="7" readonly></textarea>
+          </div>
+        </form>
+        <noscript><p><a href="mailto:info@foundralabs.com?subject=Aura%20prediction%20proposal">Email a prediction proposal</a>.</p></noscript>
+      </details>
     </section>
 
     <section class="site-section" id="picks" aria-labelledby="picks-title">
