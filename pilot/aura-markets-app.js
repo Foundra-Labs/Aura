@@ -9,7 +9,8 @@ import { matchStakeCaps } from './aura-stake-match.js';
 import { americanOdds, readWagerPricing, wagerPricing } from './aura-moneyline.js';
 import { boardEventOpen, getBoardWagerEvent, makeBoardWagerTerms, readBoardWagerTerms,
   replayBoardWagerEvidence } from './aura-board-wager.mjs';
-import { readUpcomingBytes, upcomingEvidenceLimit } from './aura-upcoming-evidence.mjs';
+import { readUpcomingBytes, upcomingEvidenceLimit, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { currentOfferQuote, publishOfferQuote, quoteMoneyline, watchOfferQuotes } from './aura-live-quote-feed.mjs';
 
 const el = id => document.getElementById(id);
 const value = id => el(id).value.trim();
@@ -17,6 +18,7 @@ const chain = createMarketChain(PROOF_MARKET_PROGRAM, undefined, PROOF_MARKET_BI
 let template;
 let liveChallenge;
 let boardEvent;
+let boardTermsHash;
 let draftRevision = 0;
 let outgoing;
 let incoming;
@@ -112,6 +114,10 @@ function selectTemplate(selected, question = selected.question) {
   template = selected;
   liveChallenge = undefined;
   boardEvent = undefined;
+  boardTermsHash = undefined;
+  el('draft-live-quote').hidden = true;
+  el('draft-public-quote').hidden = true;
+  el('publish-board-quote').checked = false;
   el('challenge-deadlines').hidden = true;
   el('board-wager-deadlines').hidden = true;
   el('relative-deadlines').hidden = false;
@@ -142,6 +148,14 @@ function selectBoardEvent(event) {
   selectTemplate({ id: 'board-pick', question: event.question, target: 'Locked decision rule',
     hint: 'Registry rule', source: event.sourceLabel, rule: event.rule });
   boardEvent = event;
+  el('draft-live-quote').hidden = false;
+  el('draft-public-quote').hidden = false;
+  showDraftQuote();
+  void upcomingTermsSha256(event).then(hash => {
+    if (boardEvent !== event) return;
+    boardTermsHash = hash;
+    showDraftQuote();
+  }, () => {});
   el('market-question').readOnly = true;
   el('market-target').readOnly = true;
   el('market-target').value = event.rule;
@@ -163,6 +177,34 @@ function selectBoardEvent(event) {
   else window.addEventListener('load', focusTicket, { once: true });
   if (!boardEventOpen(event)) notice('draft-notice', 'This pick is too close to its deadline or already closed. Choose a new pick.', true);
 }
+
+function showDraftQuote() {
+  if (!boardEvent) return;
+  const open = boardEventOpen(boardEvent);
+  const { status, quote } = open && boardTermsHash ? currentOfferQuote(boardEvent.id, boardTermsHash) : { status: 'loading' };
+  const message = el('draft-quote-message');
+  const text = !open ? 'Test wager drafting has closed for this event.' : quote
+    ? `Latest signed test offer · ${quoteMoneyline(quote)} · ${solText(quote.yesStake)} Yes / ${solText(quote.noStake)} No`
+    : ({
+      loading: 'Checking the latest signed test offer…',
+      none: 'No signed test quote for this event.',
+      unavailable: 'Signed test quotes are unavailable.',
+    })[status];
+  if (message.textContent !== text) message.textContent = text;
+  const use = el('use-latest-quote');
+  if (!quote && document.activeElement === use) message.focus({ preventScroll: true });
+  use.disabled = !quote;
+}
+
+el('use-latest-quote').addEventListener('click', () => {
+  const quote = boardEventOpen(boardEvent) && boardTermsHash && currentOfferQuote(boardEvent.id, boardTermsHash).quote;
+  if (!quote) { showDraftQuote(); return; }
+  el('market-yes-stake').value = solText(quote.yesStake).replace(/ SOL$/, '');
+  el('market-no-stake').value = solText(quote.noStake).replace(/ SOL$/, '');
+  discardDraftReview();
+  updateDraftPayoff();
+  notice('draft-notice', 'Signed quote stakes applied. Review the exact terms and your new offer before signing.');
+});
 
 el('draft-from-solana').addEventListener('click', () => selectTemplate(templates[0]));
 function selectLiveChallenge(challenge) {
@@ -245,11 +287,12 @@ function scheduleDetails(pin) {
 function readableTerms(document) {
   if (!document) return [];
   try {
-    const { question, source, target, rule, marketSource, event, eventTermsSha256, format } = JSON.parse(document);
+    const { question, source, target, rule, marketSource, event, eventTermsSha256, publicQuote, format } = JSON.parse(document);
     if (format === 'foundra-aura/board-wager/v1') {
       return [['Question', event.question], ['Evidence source', event.sourceLabel], ['Source URL', event.sourceUrl],
         ['Pick closes UTC', event.closesAt], ['Evidence opens UTC', event.resolvesAfter], ['Capture deadline UTC', event.captureThrough],
-        ['Event terms SHA-256', eventTermsSha256], ['Result rule', event.rule]];
+        ['Event terms SHA-256', eventTermsSha256], ['Result rule', event.rule],
+        ...(publicQuote === true ? [['Quote publication', 'Publish signed test odds and stakes. The invite is shared privately.']] : [])];
     }
     const block = readBlockTerms(document);
     const blockCondition = block && blockMarketQuestion(block.minimumTransactions);
@@ -312,7 +355,8 @@ el('market-form').addEventListener('submit', event => {
     const noStake = stake('market-no-stake');
     const pricing = wagerPricing(undefined, undefined, yesStake, noStake);
     requireValue(!boardEvent || boardEventOpen(boardEvent), 'This pick is too close to its deadline or already closed.');
-    const termsDocument = boardEvent ? await makeBoardWagerTerms(boardEvent) :
+    const publicQuote = Boolean(boardEvent && el('publish-board-quote').checked);
+    const termsDocument = boardEvent ? await makeBoardWagerTerms(boardEvent, { publicQuote }) :
       marketTerms(template, value('market-question'), value('market-target'), undefined, undefined, pricing);
     if (revision !== draftRevision) return;
     el('market-document').textContent = termsDocument;
@@ -338,7 +382,7 @@ el('market-form').addEventListener('submit', event => {
     const quote = await chain.quote(market);
     // Discard a quote obtained while the user was editing the offer.
     if (revision !== draftRevision) return;
-    outgoing = { invite, market, quote };
+    outgoing = { invite, market, quote, publicQuote };
     details(el('market-commitments'), reviewFields(market, quote));
     el('sign-offer').textContent = 'Sign offer';
     el('sign-offer').hidden = false;
@@ -365,6 +409,14 @@ el('sign-offer').addEventListener('click', event => void action(event.currentTar
   el('share-invite').hidden = typeof navigator.share !== 'function';
   el('share-offer').hidden = false;
   notice('draft-notice', 'Invite signed. Share it while the transaction is still fresh.');
+  if (!review.publicQuote) return;
+  notice('draft-notice', 'Invite signed. Checking your quote for the public board…');
+  let published = false;
+  try { published = await publishOfferQuote(review.invite, approval); }
+  catch { /* The verified private link remains available when publishing is uncertain. */ }
+  if (outgoing === review) notice('draft-notice', published
+    ? 'Signed test odds published. Your private invite is ready to share.'
+    : 'Invite signed. Quote publication could not be confirmed. Your private invite is ready to share.', !published);
 }));
 
 function resetInvite() {
@@ -491,6 +543,7 @@ function setBoardAudit(board, market) {
   const link = new URL('/markets/', location.origin);
   link.searchParams.set('market', market);
   link.searchParams.set('event', board.event.id);
+  if (board.publicQuote) link.searchParams.set('quote', 'public');
   link.hash = 'verify';
   share.href = link.href;
   guidance.textContent = 'Replay the official archive to fill the verdict. Two named publishers must sign matching reports on devnet.';
@@ -791,10 +844,11 @@ const eventId = pageParams.get('event');
 const linkedEvent = getBoardWagerEvent(eventId);
 if (linkedMarket && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(linkedMarket)) {
   if (linkedEvent) {
-    const draft = await makeBoardWagerTerms(linkedEvent);
+    const draft = await makeBoardWagerTerms(linkedEvent, { publicQuote: pageParams.get('quote') === 'public' });
     selectAuditMarket(linkedMarket, { terms: new TextEncoder().encode(draft) });
   } else selectAuditMarket(linkedMarket);
   el('audit-form').requestSubmit(el('audit-form').querySelector('button[type="submit"]'));
 } else if (linkedEvent && !new URLSearchParams(location.hash.slice(1)).has('invite')) {
   selectBoardEvent(linkedEvent);
 }
+watchOfferQuotes(showDraftQuote, () => Boolean(boardEvent && !el('create').hidden && !el('create').closest('[data-board-view]').hidden));

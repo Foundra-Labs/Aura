@@ -1,13 +1,11 @@
-import { AURA_PROOF_MARKET_SIZE, createAuraProofMarketCodec, hashAuraDocument, verifyAuraProgram } from './aura-proof-market-codec.mjs';
+import { AURA_PROOF_MARKET_SIZE, createAuraProofMarketCodec, hashAuraDocument, verifyAuraProgram } from '../aura-proof-market-codec.mjs';
 import { readBlockTerms } from './aura-market-catalog.js';
 import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
 import { boardWagerDeadlines, readBoardWagerTerms, replayBoardWagerEvidence } from './aura-board-wager.mjs';
 import { readWagerPricing } from './aura-moneyline.js';
-import { createDevnetRequest, DEVNET_GENESIS } from '../direct/direct-chain.js';
-import { amount, hex, requireSignature, requireValue, same, toBase64 } from '../direct/direct-wire.js';
+import { createDevnetRequest, DEVNET_GENESIS } from './direct-chain.js';
+import { amount, hex, requireSignature, requireValue, same, toBase64 } from './direct-wire.js';
 
-const sdk = globalThis.solanaWeb3;
-const codec = createAuraProofMarketCodec(sdk);
 const format = 'foundra-aura/proof-market/v1';
 const utf8 = new TextEncoder();
 const text = new TextDecoder('utf-8', { fatal: true });
@@ -40,7 +38,7 @@ function integer(value, label) {
   return BigInt(value);
 }
 
-function compile(instruction, payer, quote) {
+function compile(sdk, instruction, payer, quote) {
   const lifetime = { blockhash: sdk.blockhash(quote.blockhash), lastValidBlockHeight: amount(quote.lastValidBlockHeight) };
   return sdk.compileTransaction(sdk.pipe(sdk.createTransactionMessage({ version: 0 }),
     input => sdk.setTransactionMessageFeePayer(sdk.address(payer), input),
@@ -58,7 +56,9 @@ export async function documentChecks(record, terms, evidence) {
     complete: Boolean(record.payout && termsStatus === 'matched' && ['matched', 'no-quorum'].includes(evidenceStatus)) };
 }
 
-export function createMarketChain(program, request = createDevnetRequest(), expectedBinaryHash, { now = Date.now } = {}) {
+export function createMarketChain(program, request = createDevnetRequest(), expectedBinaryHash,
+  { now = Date.now, sdk = globalThis.solanaWeb3 } = {}) {
+  const codec = createAuraProofMarketCodec(sdk);
   let network;
   let trustedProgram;
   let checkedAt = 0;
@@ -129,7 +129,7 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
   async function closeTransaction(record, payer) {
     requireValue(record.program === program && record.status === 'funded' && await clock() >= record.reportBy,
       'Close is available after reporting ends.');
-    return compile(codec.close(record), payer, await recentBlockhash());
+    return compile(sdk, codec.close(record), payer, await recentBlockhash());
   }
 
   async function read(market) {
@@ -178,16 +178,18 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
 
   function funding(market, quote) {
     requireValue(quote?.market === market.market, 'The funding quote belongs to a different market.');
-    return compile(codec.fund(market, amount(quote.rent)), market.yesWallet, quote);
+    return compile(sdk, codec.fund(market, amount(quote.rent)), market.yesWallet, quote);
   }
 
-  async function validateApproval(market, approval) {
+  async function validateApproval(market, approval, canonicalWire) {
     const expected = funding(market, approval?.quote);
     requireValue(typeof approval.transaction === 'string' && approval.transaction.length <= 1644, 'Invalid wallet approval.');
-    const actual = sdk.getTransactionDecoder().decode(bytes(approval.transaction));
+    const wire = bytes(approval.transaction);
+    const actual = sdk.getTransactionDecoder().decode(wire);
     requireValue(same(actual.messageBytes, expected.messageBytes) && actual.signatures[market.noWallet] === null,
       'The signing message changed the reviewed terms.');
-    await requireSignature(actual, market.yesWallet, actual.signatures[market.yesWallet]);
+    if (canonicalWire) requireValue(same(wire, sdk.getTransactionEncoder().encode(actual)), 'Invalid wallet approval encoding.');
+    await requireSignature(actual, market.yesWallet, actual.signatures[market.yesWallet], sdk);
     return actual;
   }
 
@@ -203,22 +205,30 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     return { ...quote, fee: String(fee) };
   }
 
-  async function offerState(market, approval) {
-    const transaction = await validateApproval(market, approval);
+  async function offerState(market, approval, publicQuote) {
+    const transaction = await validateApproval(market, approval, publicQuote);
     const board = await marketBoardWager(market);
+    if (publicQuote) {
+      requireValue(board?.publicQuote === true, 'The maker did not authorize a public quote in the signed terms.');
+      if (!boardOpen(board)) return { status: 'pick-closed' };
+    }
     const status = await openingStatus(market);
     if (status !== 'available') return { status };
     if (!boardOpen(board)) return { status: 'pick-closed' };
     const valid = await rpc('isBlockhashValid', [approval.quote.blockhash, { commitment: 'confirmed' }]);
-    if (!valid?.value) return { status: 'signature-expired' };
+    if (valid?.value !== true) return { status: 'signature-expired' };
     const [rent, fee] = await Promise.all([rentQuote(), feeQuote(transaction)]);
+    if (publicQuote) {
+      const refreshed = await openingStatus(market);
+      if (refreshed !== 'available') return { status: refreshed };
+    }
     if (!boardOpen(board)) return { status: 'pick-closed' };
     if (rent !== amount(approval.quote.rent) || fee !== amount(approval.quote.fee)) return { status: 'quote-changed' };
     return { status: 'ready', transaction };
   }
 
-  async function checkOffer(market, approval) {
-    const { status, transaction } = await offerState(market, approval);
+  async function checkOffer(market, approval, { publicQuote = false } = {}) {
+    const { status, transaction } = await offerState(market, approval, publicQuote);
     requireValue(status === 'ready', offerMessages[status]);
     return transaction;
   }
@@ -304,7 +314,7 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
           'The report verdict must match the board evidence.');
       }
       const instruction = codec.report(record, payer, outcome, evidenceHash);
-      return send(await sign(compile(instruction, payer, await recentBlockhash()), payer));
+      return send(await sign(compile(sdk, instruction, payer, await recentBlockhash()), payer));
     },
     async close(market, payer, sign) {
       const record = await read(market);

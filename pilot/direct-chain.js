@@ -6,7 +6,6 @@ export const DEVNET_RPC = 'https://api.devnet.solana.com';
 export const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const CONFIRMED = 'confirmed';
 const FINALIZED = 'finalized';
-const sdk = globalThis.solanaWeb3;
 
 function integer(value, name) {
   requireValue(Number.isSafeInteger(value) && value >= 0, 'Invalid devnet ' + name + '.');
@@ -51,7 +50,7 @@ function receiptFor(account, publisher) {
   if (!account || account.executable || account.owner !== ANCHOR || account.data?.[1] !== 'base64') return null;
   const bytes = bytesOf(account);
   if (bytes.length !== Number(RECEIPT_SIZE) || new DataView(bytes.buffer).getBigUint64(0, true) !== 1n ||
-      sdk.getAddressDecoder().decode(bytes.subarray(8, 40)) !== publisher) return null;
+      globalThis.solanaWeb3.getAddressDecoder().decode(bytes.subarray(8, 40)) !== publisher) return null;
   return bytes.subarray(40, 72);
 }
 
@@ -76,6 +75,7 @@ function publicationPlan(account, rent) {
 }
 
 export function createDirectChain(request = createDevnetRequest()) {
+  const sdk = globalThis.solanaWeb3;
   let network;
 
   async function rpc(method, params) {

@@ -1,8 +1,11 @@
-import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
+import { createAuraDevnetReader, createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
+import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
+import { createOfferVerifier } from './aura-verify-offer.mjs';
 
 let gateway;
+let quoteGateway;
 
 function response(body, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -11,6 +14,16 @@ function response(body, status = 200) {
 export default {
   async fetch(request, env) {
     const { pathname: path, search } = new URL(request.url);
+    if (path === offerQuotesPath) {
+      const db = env.AURA_OFFER_QUOTES;
+      const heliusApiKey = env.AURA_HELIUS_API_KEY;
+      if (!quoteGateway || quoteGateway.db !== db || quoteGateway.heliusApiKey !== heliusApiKey) {
+        const readDevnet = createAuraDevnetReader({ heliusApiKey });
+        const verifyOffer = createOfferVerifier({ request: (method, params) => readDevnet(rpc => rpc(method, params)) });
+        quoteGateway = { db, heliusApiKey, route: createOfferQuotesRoute({ db, verifyOffer }) };
+      }
+      return quoteGateway.route(request);
+    }
     if (path === upcomingEvidencePath) return serveUpcomingEvidence(request);
     if (path === upcomingFeedPath) return serveUpcomingFeed(request);
     if (isRetiredAuraLinkPath(path)) return response({ error: 'Not found.' }, 404);

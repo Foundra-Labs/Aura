@@ -11,8 +11,7 @@ const NOTE_PREFIX = 'foundra-aura/observation/v1:';
 const MAX_U64 = (1n << 64n) - 1n;
 const utf8 = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const sdk = globalThis.solanaWeb3;
-const addressBytes = sdk.getAddressEncoder();
+const addressBytes = value => globalThis.solanaWeb3.getAddressEncoder().encode(value);
 
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
@@ -88,6 +87,7 @@ async function observationHash(observation, cutoff) {
 }
 
 export async function reviewInvite(link) {
+  const sdk = globalThis.solanaWeb3;
   requireValue(typeof link === 'string' && link.startsWith('aura:direct#'), 'Use an Aura challenge invitation.');
   const terms = untoken(link.slice('aura:direct#'.length));
   requireValue(terms.format === FORMAT && terms.cluster === 'devnet' && terms.program === PROGRAM &&
@@ -106,10 +106,10 @@ export async function reviewInvite(link) {
   requireValue(yesStake > 0n && noStake > 0n && yesStake + noStake <= MAX_U64, 'Invalid stakes.');
   const strike = amount(terms.strike);
   const observationId = await observationHash(observation, cutoff);
-  const rule = join(addressBytes.encode(ANCHOR), observationId, words(strike), ...sources.flatMap(source =>
-    [addressBytes.encode(source.publisher), addressBytes.encode(source.receipt)]));
+  const rule = join(addressBytes(ANCHOR), observationId, words(strike), ...sources.flatMap(source =>
+    [addressBytes(source.publisher), addressBytes(source.receipt)]));
   const openData = join(words(1n, acceptBy, cutoff, resolveBy, yesStake, noStake), rule);
-  const challengeHash = hex(await sha(join(openData, ...[PROGRAM, record, yesWallet, noWallet].map(value => addressBytes.encode(value)))));
+  const challengeHash = hex(await sha(join(openData, ...[PROGRAM, record, yesWallet, noWallet].map(addressBytes))));
   return { link, terms, openData, challengeHash, observationId: hex(observationId), ruleDigest: hex(await sha(rule)) };
 }
 
@@ -126,6 +126,7 @@ export function recordUrl(current, record, opening, path = '/direct/') {
 }
 
 export function readShare(input) {
+  const sdk = globalThis.solanaWeb3;
   const text = input.trim();
   if (text.startsWith('aura:direct#')) return { link: text };
   if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(text)) return { record: sdk.address(text) };
@@ -155,12 +156,14 @@ export function readPublisherPair(input) {
   requireValue(value && typeof value.publisher === 'string' && typeof value.receipt === 'string',
     'A publisher pair needs a wallet address and a receipt address.');
   const { publisher, receipt } = value;
-  const pair = { publisher: sdk.address(publisher), receipt: sdk.address(receipt) };
+  const address = globalThis.solanaWeb3.address;
+  const pair = { publisher: address(publisher), receipt: address(receipt) };
   requireValue(pair.publisher !== pair.receipt, 'Use a separate unused receipt address.');
   return pair;
 }
 
 export function compileFunding(challenge, quote) {
+  const sdk = globalThis.solanaWeb3;
   requireValue(quote?.challengeHash === challenge.challengeHash, 'The funding quote belongs to a different challenge.');
   const { record, yesWallet, noWallet, sources } = challenge.terms;
   const rent = amount(quote.rentLamports);
@@ -170,7 +173,7 @@ export function compileFunding(challenge, quote) {
   const readonly = key => meta(key, sdk.AccountRole.READONLY);
   const instructions = [
     { programAddress: SYSTEM, accounts: [meta(yesWallet), meta(record)],
-      data: join(new Uint8Array(4), words(rent, RECORD_SIZE), addressBytes.encode(PROGRAM)) },
+      data: join(new Uint8Array(4), words(rent, RECORD_SIZE), addressBytes(PROGRAM)) },
     { programAddress: PROGRAM, accounts: [meta(record), meta(yesWallet), meta(noWallet), readonly(SYSTEM),
       ...sources.map(source => readonly(source.receipt))], data: challenge.openData },
   ];
@@ -194,7 +197,7 @@ export function decodeRecord(bytes) {
   const word = offset => data.getBigUint64(offset, true);
   const state = ['', 'funded', 'paid-yes', 'paid-no', 'refunded-inconclusive', 'refunded-expired'][Number(word(0))];
   requireValue(state, 'Invalid Aura account state.');
-  const addresses = sdk.getAddressDecoder();
+  const addresses = globalThis.solanaWeb3.getAddressDecoder();
   const key = offset => addresses.decode(bytes.subarray(offset, offset + 32));
   return { state, acceptBy: String(word(8)), cutoff: String(word(16)), resolveBy: String(word(24)),
     yesStakeLamports: String(word(32)), noStakeLamports: String(word(40)), finalSlot: String(word(48)),
@@ -203,6 +206,7 @@ export function decodeRecord(bytes) {
 }
 
 export async function readOpening(record, tx, state) {
+  const sdk = globalThis.solanaWeb3;
   requireValue(tx?.meta?.err === null, 'A successful finalized opening transaction is required.');
   const message = tx.transaction.message;
   const keys = message.accountKeys;
@@ -226,7 +230,7 @@ export async function readOpening(record, tx, state) {
   const values = [state.acceptBy, state.cutoff, state.resolveBy, state.yesStakeLamports, state.noStakeLamports];
   requireValue(values.every((value, i) => word(8 + i * 8) === value) && BigInt(tx.slot) < BigInt(state.acceptBy),
     'The opening values do not match the finalized record.');
-  const challengeHash = hex(await sha(join(bytes, ...[PROGRAM, record, state.yesWallet, state.noWallet].map(key => addressBytes.encode(key)))));
+  const challengeHash = hex(await sha(join(bytes, ...[PROGRAM, record, state.yesWallet, state.noWallet].map(addressBytes))));
   const ruleDigest = hex(await sha(bytes.subarray(48)));
   requireValue(challengeHash === state.challengeHash && ruleDigest === state.ruleDigest && key(48) === ANCHOR &&
     state.anchorProgram === ANCHOR, 'The on-chain opening does not match the finalized commitments.');
@@ -254,6 +258,7 @@ export async function readOpening(record, tx, state) {
 }
 
 export function compileTerminal(challenge, payer, lifetime, count = null) {
+  const sdk = globalThis.solanaWeb3;
   const { record, yesWallet, noWallet, sources } = challenge.terms;
   const write = address => ({ address, role: sdk.AccountRole.WRITABLE });
   const read = address => ({ address, role: sdk.AccountRole.READONLY });
@@ -274,6 +279,7 @@ export function observationReceiptDigest(challenge, count) {
 }
 
 export function compileReceiptPublication(publisher, receipt, digest, topUp, existing, lifetime) {
+  const sdk = globalThis.solanaWeb3;
   requireValue(digest.length === 32, 'Expected a receipt digest.');
   const meta = (address, role) => ({ address: sdk.address(address), role });
   const payer = meta(publisher, sdk.AccountRole.WRITABLE_SIGNER);
@@ -282,8 +288,8 @@ export function compileReceiptPublication(publisher, receipt, digest, topUp, exi
     data: join(Uint8Array.of(discriminator, 0, 0, 0), data) });
   const funding = existing ? [
     ...(topUp ? [system(2, [payer, meta(receipt, sdk.AccountRole.WRITABLE)], words(topUp))] : []),
-    system(8, [key], words(RECEIPT_SIZE)), system(1, [key], addressBytes.encode(ANCHOR)),
-  ] : [system(0, [payer, key], join(words(topUp, RECEIPT_SIZE), addressBytes.encode(ANCHOR)))];
+    system(8, [key], words(RECEIPT_SIZE)), system(1, [key], addressBytes(ANCHOR)),
+  ] : [system(0, [payer, key], join(words(topUp, RECEIPT_SIZE), addressBytes(ANCHOR)))];
   const publish = { programAddress: ANCHOR,
     accounts: [key, meta(publisher, sdk.AccountRole.READONLY_SIGNER)], data: digest };
   return sdk.compileTransaction(sdk.pipe(sdk.createTransactionMessage({ version: 0 }),
@@ -295,11 +301,11 @@ export function compileReceiptPublication(publisher, receipt, digest, topUp, exi
 export async function newRecord() {
   const keypair = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
   const publicKey = new Uint8Array(await crypto.subtle.exportKey('raw', keypair.publicKey));
-  return { address: sdk.getAddressDecoder().decode(publicKey), key: keypair.privateKey };
+  return { address: globalThis.solanaWeb3.getAddressDecoder().decode(publicKey), key: keypair.privateKey };
 }
 
-export async function requireSignature(tx, signer, bytes) {
-  requireValue(bytes?.length === 64 && await sdk.verifySignature(await sdk.getPublicKeyFromAddress(signer), bytes, tx.messageBytes),
+export async function requireSignature(tx, signer, bytes, signerSdk = globalThis.solanaWeb3) {
+  requireValue(bytes?.length === 64 && await signerSdk.verifySignature(await signerSdk.getPublicKeyFromAddress(signer), bytes, tx.messageBytes),
     'Invalid approval for the reviewed transaction.');
 }
 
@@ -311,14 +317,14 @@ export async function makeApproval(challenge, quote, record, sign) {
   const partial = { ...tx, signatures: { ...tx.signatures, [record.address]: recordSignature } };
   await requireSignature(partial, record.address, recordSignature);
   const approval = await sign(partial, yesWallet);
-  return { quote, transaction: sdk.getBase64EncodedWireTransaction(approval) };
+  return { quote, transaction: globalThis.solanaWeb3.getBase64EncodedWireTransaction(approval) };
 }
 
 export async function openApproval(challenge, envelope) {
   const expected = compileFunding(challenge, envelope?.quote);
   requireValue(typeof envelope.transaction === 'string' && envelope.transaction.length <= 1644, 'Invalid funding approval.');
   const bytes = Uint8Array.from(atob(envelope.transaction), ch => ch.charCodeAt(0));
-  const approved = sdk.getTransactionDecoder().decode(bytes);
+  const approved = globalThis.solanaWeb3.getTransactionDecoder().decode(bytes);
   const { record, yesWallet, noWallet } = challenge.terms;
   requireValue(same(approved.messageBytes, expected.messageBytes) && approved.signatures[noWallet] === null,
     'Funding changes the reviewed terms or already includes the No wallet.');
@@ -328,6 +334,7 @@ export async function openApproval(challenge, envelope) {
 }
 
 export async function signInWallet(wallet, account, tx, signer) {
+  const sdk = globalThis.solanaWeb3;
   requireValue(account?.address === signer, 'Connect the wallet named on this side of the invitation.');
   requireValue(account.chains?.includes(CHAIN), 'Enable Solana devnet in this wallet and reconnect.');
   const feature = wallet.features['solana:signTransaction'];
@@ -341,6 +348,7 @@ export async function signInWallet(wallet, account, tx, signer) {
   return { ...tx, signatures: { ...tx.signatures, [signer]: signed.signatures[signer] } };
 }
 
-export const serializeFunding = tx => ({
-  transaction: sdk.getBase64EncodedWireTransaction(tx), signature: sdk.getSignatureFromTransaction(tx),
-});
+export function serializeFunding(tx) {
+  const sdk = globalThis.solanaWeb3;
+  return { transaction: sdk.getBase64EncodedWireTransaction(tx), signature: sdk.getSignatureFromTransaction(tx) };
+}

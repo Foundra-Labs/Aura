@@ -63,9 +63,7 @@ function sample(fetchSnapshot, now) {
   };
 }
 
-export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args), now = () => Date.now(),
-  heliusApiKey, publicWagers = '' } = {}) {
-  const publicMarkets = [...new Set(publicWagers.split(',').map(address => address.trim()).filter(isAuraMarketAddress))].slice(0, 20);
+export function createAuraDevnetReader({ fetchImpl = (...args) => fetch(...args), heliusApiKey } = {}) {
   const helius = typeof heliusApiKey === 'string' && heliusApiKey.trim()
     ? 'https://devnet.helius-rpc.com/?' + new URLSearchParams({ 'api-key': heliusApiKey.trim() }) : undefined;
   const endpoints = helius ? [helius, ...devnetEndpoints] : devnetEndpoints;
@@ -81,14 +79,19 @@ export function createMarketFeedRoutes({ fetchImpl = (...args) => fetch(...args)
     if (data.id !== id || data.error || data.result === undefined) throw new Error('Solana RPC unavailable.');
     return data.result;
   };
-  async function readDevnet(operation) {
+  return async function readDevnet(operation) {
     let failure;
     for (const endpoint of endpoints) {
       try { return await operation(rpc(endpoint)); }
       catch (error) { failure = error; }
     }
     throw failure;
-  }
+  };
+}
+
+export function createMarketFeedRoutes({ fetchImpl, now = () => Date.now(), heliusApiKey, publicWagers = '' } = {}) {
+  const publicMarkets = [...new Set(publicWagers.split(',').map(address => address.trim()).filter(isAuraMarketAddress))].slice(0, 20);
+  const readDevnet = createAuraDevnetReader({ fetchImpl, heliusApiKey });
   const auraSample = sample(async loadExample => {
     const example = await loadExample();
     return [await readDevnet(request => readPublishedAuraMarket(example, request))];

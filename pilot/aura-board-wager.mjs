@@ -35,19 +35,21 @@ export function boardEventOpen(event, now = Date.now()) {
   return openWindow(eventWindow(lockedEvent(event)), now);
 }
 
-function serializeTerms(event, termsSha256) {
+function serializeTerms(event, termsSha256, publicQuote) {
   return JSON.stringify({
     format,
     event: upcomingTerms(event),
     eventTermsSha256: termsSha256,
     pricing: { version: 1, mode: 'custom' },
+    ...(publicQuote && { publicQuote: true }),
   });
 }
 
-export async function makeBoardWagerTerms(event) {
+export async function makeBoardWagerTerms(event, { publicQuote = false } = {}) {
+  if (typeof publicQuote !== 'boolean') throw new Error('Public quote authorization must be a boolean.');
   const known = lockedEvent(event);
   if (!known) throw new Error('The wager event does not match the public board registry.');
-  return serializeTerms(known, await upcomingTermsSha256(known));
+  return serializeTerms(known, await upcomingTermsSha256(known), publicQuote);
 }
 
 export async function readBoardWagerTerms(input) {
@@ -72,10 +74,11 @@ export async function readBoardWagerTerms(input) {
   const event = getBoardWagerEvent(terms.event?.id);
   if (!event) throw new Error('The board wager event is unknown.');
   const termsSha256 = await upcomingTermsSha256(event);
-  if (text !== serializeTerms(event, termsSha256)) {
+  const publicQuote = terms.publicQuote === true;
+  if (text !== serializeTerms(event, termsSha256, publicQuote)) {
     throw new Error('The board wager terms do not match the canonical public event and pricing terms.');
   }
-  return { event, termsSha256 };
+  return { event, termsSha256, ...(publicQuote && { publicQuote: true }) };
 }
 
 function roundedUpSlots(milliseconds, slotMilliseconds) {
