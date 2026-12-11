@@ -4,6 +4,13 @@
   "description": "Peer-to-peer predictions on Solana devnet. Two named wallets agree on the terms and evidence before funding with test SOL.",
   "network": "solana:devnet",
   "currency": "test SOL",
+  "valuePolicy": {
+    "redeemable": false,
+    "realMoneyDeposits": false,
+    "realMoneyEntryFees": false,
+    "prizes": false,
+    "cashouts": false
+  },
   "baseUrl": "https://markets.foundraaura.com",
   "marketDesk": "/markets/",
   "methodology": "/methodology/",
