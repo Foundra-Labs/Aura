@@ -4,6 +4,8 @@ import { directAssetHeaders, directAssets, directHeaders } from './direct-assets
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
 import { auraLinkPaths, createAuraLinkRoute } from './aura-link-routes.mjs';
 
+import { serveSportsSchedule, sportsSchedulePath } from './aura-sports-schedule-route.mjs';
+
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
 const marketFeed = createMarketFeedRoutes({
   enabledSources: enabledMarketSources(process.env.AURA_ENABLED_VENUES),
@@ -18,6 +20,14 @@ createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
+    if (path === sportsSchedulePath) {
+      const isLocal = ['127.0.0.1', '::1', 'localhost'].includes(process.env.AURA_DIRECT_BIND ?? '127.0.0.1');
+      const result = await serveSportsSchedule(new Request(url, { method: request.method }), async () =>
+        JSON.parse(await readFile(process.env.AURA_SPORTS_SCHEDULE_FILE ??
+          new URL('../build/sports-schedule.json', import.meta.url), 'utf8')), { allowDevelopment: isLocal });
+      response.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text());
+      return;
+    }
     if (auraLinkPaths.has(path)) {
       const target = new URL(path + url.search, URL.canParse(configuredOrigin) ? configuredOrigin : url);
       if (target.host !== request.headers.host) {
@@ -41,7 +51,7 @@ createServer(async (request, response) => {
       response.writeHead(405, { ...directHeaders, Allow: 'GET' }).end();
       return;
     }
-    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle') {
+    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle' || path === '/sports') {
       response.writeHead(302, { ...directHeaders, Location: path === '/' ? '/markets/' : path + '/' }).end();
       return;
     }

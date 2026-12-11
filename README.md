@@ -12,6 +12,10 @@ Aura is a peer-to-peer prediction app on **Solana devnet. Test SOL only.** Two n
 
 See the [methodology](https://markets.foundraaura.com/methodology/), [machine-readable agent guide](https://markets.foundraaura.com/methodology/agent-guide.json), and [Oracle build instructions](AURA-BLOCK-ORACLE.md).
 
+## Sports schedules and result verification
+
+The sports board at `/sports/` lists up to 20 upcoming events per category, ordered by UTC start and then provider event ID. NCAA combines college football and men's and women's college basketball. MMA starts with the UFC feed. The board shows its observation time, limited coverage and feed outages. Draft result rules accept facts signed by the source identified in the original terms. [Sports oracle setup and verification](AURA-SPORTS-ORACLE.md)
+
 ## Run the desk
 
 Use Node.js 24 or later. Install dependencies and run the local server.

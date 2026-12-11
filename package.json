@@ -24,6 +24,7 @@
     "test:aura-block-oracle": "lake build aura-block-publisher && node aura-block-oracle-smoke.mjs",
     "test:aura-block-publisher": "lake build aura-block-publisher && node --test aura-block-publisher-smoke.mjs",
     "test:aura-moneyline": "lake build Foundra.AuraMoneyline && mkdir -p build && lake env lean --run AuraMoneylineVectors.lean > build/aura-moneyline-vectors.txt && node pilot/aura-moneyline-smoke.mjs",
+    "test:aura-sports": "node --test pilot/aura-sports-board.test.mjs pilot/aura-sports-receipt.test.mjs pilot/aura-sports-schedule-route.test.mjs",
     "test:aura-feeds": "node pilot/market-feed-smoke.mjs",
     "test:aura-replay": "node --test aura-market-example-fixture.test.mjs",
     "test:aura-link": "node --test pilot/aura-link-smoke.mjs",
