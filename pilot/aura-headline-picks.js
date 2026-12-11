@@ -5,6 +5,7 @@ import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mj
 import { stateWeatherCities } from './aura-state-weather-cities.mjs';
 import { boardEventOpen } from './aura-board-wager.mjs';
 import { currentOfferQuote, quoteMoneyline, watchOfferQuotes } from './aura-live-quote-feed.mjs';
+import { temperatureDisplay, temperatureRuleText, temperatureSideLabels } from './aura-temperature-display.mjs';
 
 async function scheduledHeadlines() {
   const scheduled = upcomingPickEvents();
@@ -108,7 +109,7 @@ function pickLink(headline, side) {
   return link;
 }
 
-function upcomingReplayControls(event, termsHash) {
+function upcomingReplayControls(event, termsHash, labels) {
   const section = element('div', '', 'headline-evidence-replay');
   const terms = element('p', 'Locked rule SHA-256 ');
   terms.classList.add('official-release-digest');
@@ -173,7 +174,7 @@ function upcomingReplayControls(event, termsHash) {
       }
       if (!response.ok) throw new Error('Archive unavailable');
       const result = await replayUpcomingEvidence(event, archive);
-      message.textContent = `${sideLabels[result.verdict]} · ${result.displayValue}. Capture SHA-256 ${result.evidenceSha256}`;
+      message.textContent = `${labels[result.verdict]} · ${result.displayValue}. Capture SHA-256 ${result.evidenceSha256}`;
       downloadUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }));
       download.href = downloadUrl;
       download.hidden = false;
@@ -250,7 +251,10 @@ const categoryOf = headline => headline.category === 'Markets' ? 'Economy' : hea
 const pickIsOpen = headline => Date.now() < Date.parse(headline.closesAt);
 
 function pickCard(headline) {
-  const { id, question, closesAt, source, sourceUrl, rule } = headline;
+  const { id, closesAt, source, sourceUrl, rule } = headline;
+  const temperature = temperatureDisplay(headline.event);
+  const question = temperature?.question ?? headline.question;
+  const labels = temperature ? temperatureSideLabels : sideLabels;
   const storageId = headline.termsSha256 ? `${id}:${headline.termsSha256}` : id;
   let pick = getSavedPick(storageId);
   const closeTime = Date.parse(closesAt);
@@ -264,14 +268,14 @@ function pickCard(headline) {
   card.setAttribute('aria-labelledby', heading.id);
   const termsMatch = !headline.termsSha256 || url.searchParams.get('terms') === headline.termsSha256;
   const shared = id === openedId && sharedSide && termsMatch
-    ? element('p', `Shared pick: ${sideLabels[sharedSide]}`, 'headline-shared') : null;
+    ? element('p', `Shared pick: ${labels[sharedSide]}`, 'headline-shared') : null;
   const deadline = element('time', '', 'headline-deadline');
   deadline.dateTime = closesAt;
   const actions = element('div', '', 'headline-actions');
   const options = element('div', '', 'headline-options');
   options.setAttribute('role', 'group');
   options.setAttribute('aria-label', 'Your prediction');
-  const choices = Object.entries(sideLabels).map(([side, label]) => {
+  const choices = Object.entries(labels).map(([side, label]) => {
     const choose = element('button', label, 'button quiet');
     choose.type = 'button';
     choose.addEventListener('click', () => {
@@ -296,10 +300,10 @@ function pickCard(headline) {
     copyField.hidden = true;
     status.textContent = '';
     try {
-      if (navigator.share) await navigator.share({ title: 'Aura Picks', text: `${question} I pick ${sideLabels[side]}.`, url: link });
+      if (navigator.share) await navigator.share({ title: 'Aura Picks', text: `${question} I pick ${labels[side]}.`, url: link });
       else {
         await navigator.clipboard.writeText(link);
-        status.textContent = `${sideLabels[side]} pick link copied.`;
+        status.textContent = `${labels[side]} pick link copied.`;
       }
     } catch (error) {
       if (error.name === 'AbortError') return;
@@ -321,14 +325,20 @@ function pickCard(headline) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   resolution.append(element('summary', 'Rules & evidence'),
-    element('p', `${rule} If the source publishes no clear result, the pick stays unresolved.`), link);
+    element('p', `${temperature ? temperatureRuleText(headline.event) : rule} If the source publishes no clear result, the pick stays unresolved.`), link);
   if (!headline.event && headline.replay) resolution.append(evidenceReplayForm(headline.replay));
-  const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256);
+  const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256, labels);
   if (upcomingReplay) resolution.append(upcomingReplay.section);
   const state = headline.event?.ruleData.state;
   const category = categoryOf(headline);
   const copy = element('div', '', 'board-event-copy');
   copy.append(element('p', state ? `${category} · ${state}` : category, 'headline-category'), heading);
+  if (temperature) {
+    const note = element('p', temperature.note, 'headline-shared');
+    note.id = `${id}-temperature-rule`;
+    copy.append(note);
+    options.setAttribute('aria-describedby', note.id);
+  }
   if (shared) copy.append(shared);
   const footer = element('div', '', 'board-event-footer');
   footer.append(resolution, actions);
@@ -351,7 +361,11 @@ function pickCard(headline) {
     offerLine.hidden = devnet.hidden;
     if (offerLine.hidden) return;
     const { status, quote } = currentOfferQuote(id, headline.termsSha256);
-    const text = quote ? 'Signed test odds · ' + quoteMoneyline(quote) : ({
+    const odds = quote && quoteMoneyline(quote);
+    const line = odds && temperature
+      ? odds.replace('Yes ', labels.yes + ' ').replace(' / No ', ' / ' + labels.no + ' ')
+      : odds;
+    const text = quote ? 'Signed test odds · ' + line : ({
       loading: 'Checking signed test odds…', none: 'No signed test quote', unavailable: 'Signed test odds unavailable',
     })[status];
     if (offerLine.textContent !== text) offerLine.textContent = text;
@@ -371,7 +385,7 @@ function pickCard(headline) {
     }
     if (side) {
       const composer = new URL('https://x.com/intent/tweet');
-      composer.search = new URLSearchParams({ text: `${question} I pick ${sideLabels[side]}. What’s your pick?`, url: pickLink(headline, side).href });
+      composer.search = new URLSearchParams({ text: `${question} I pick ${labels[side]}. What’s your pick?`, url: pickLink(headline, side).href });
       post.href = composer.href;
     }
     upcomingReplay?.update();

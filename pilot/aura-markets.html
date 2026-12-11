@@ -257,20 +257,21 @@
         <p class="board-draft-funding"><strong>Test SOL only</strong><a href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a></p>
         <form id="market-form" class="wager-form">
           <div class="wager-fields">
-          <div class="field"><label for="market-question">Yes or No question</label><input required id="market-question" maxlength="280"></div>
+          <div class="field"><label for="market-question">Question</label><input required id="market-question" maxlength="280"></div>
+          <p id="draft-temperature-note" class="board-commitment-note" hidden></p>
           <div class="field"><label for="market-target" id="market-target-label">Event details</label><textarea required id="market-target" rows="2" maxlength="700"></textarea></div>
           <div class="board-draft-quote" id="draft-live-quote" hidden>
             <p id="draft-quote-message" role="status" tabindex="-1">Checking the latest signed test offer…</p>
             <button id="use-latest-quote" class="button quiet" type="button" disabled>Use these stakes</button>
           </div>
           <div class="form-grid">
-            <div class="field"><label for="market-yes-stake">Your Yes stake <small>Test SOL</small></label><input id="market-yes-stake" inputmode="decimal"></div>
-            <div class="field"><label for="market-no-stake">Their No stake <small>Test SOL</small></label><input id="market-no-stake" inputmode="decimal"></div>
+            <div class="field"><label for="market-yes-stake"><span id="draft-yes-label">Your Yes stake</span> <small>Test SOL</small></label><input id="market-yes-stake" inputmode="decimal"></div>
+            <div class="field"><label for="market-no-stake"><span id="draft-no-label">Their No stake</span> <small>Test SOL</small></label><input id="market-no-stake" inputmode="decimal"></div>
           </div>
           <dl id="market-payoff" class="wager-payoff" aria-label="Wager payout and profit before rent and fees" hidden>
             <div><dt>Winner payout</dt><dd id="market-winner-payout"></dd></div>
-            <div><dt>Yes profit <small>Before rent and fees</small></dt><dd id="market-yes-profit"></dd></div>
-            <div><dt>No profit <small>Before costs</small></dt><dd id="market-no-profit"></dd></div>
+            <div><dt><span id="draft-yes-profit-label">Yes profit</span> <small>Before rent and fees</small></dt><dd id="market-yes-profit"></dd></div>
+            <div><dt><span id="draft-no-profit-label">No profit</span> <small>Before costs</small></dt><dd id="market-no-profit"></dd></div>
           </dl>
           <details class="sources" id="market-match-stakes">
             <summary>Match stake limits</summary>
@@ -280,22 +281,46 @@
           </details>
           </div>
           <div class="wager-settings">
-          <p class="muted">Invite-only · Two wallets</p>
-          <div class="field"><label for="market-opponent">Invitee wallet</label><input id="market-opponent" maxlength="44" spellcheck="false" autocomplete="off" placeholder="Solana address"></div>
-          <details class="sources" open><summary>Deadlines and publishers</summary>
+          <div class="ticket-parties">
+            <h3>Wallets</h3>
+            <div class="field">
+              <label for="draft-maker-wallet"><span id="draft-yes-wallet-label">Your Yes wallet</span></label>
+              <input id="draft-maker-wallet" type="text" readonly spellcheck="false" autocomplete="off" placeholder="Connect a devnet wallet">
+            </div>
+            <div class="field">
+              <label for="market-opponent"><span id="draft-no-wallet-label">Invitee’s No wallet</span></label>
+              <input id="market-opponent" maxlength="44" spellcheck="false" autocomplete="off" placeholder="Paste a Solana address">
+            </div>
+          </div>
+          <div class="ticket-publishers">
+            <div class="field">
+              <label for="draft-publisher-roster">Publisher roster</label>
+              <p class="muted" id="draft-roster-help">To sign a wager, paste the three Solana addresses you and your invitee agreed on. Two matching reports decide the payout.</p>
+              <textarea id="draft-publisher-roster" aria-describedby="draft-roster-help" rows="3" maxlength="180" spellcheck="false" autocomplete="off" placeholder="One address per line"></textarea>
+            </div>
+            <div class="ticket-roster-actions">
+              <button id="apply-draft-publishers" class="button quiet" type="button">Use these publishers</button>
+              <p id="draft-roster-notice" role="status" hidden></p>
+            </div>
+            <details id="individual-publishers" class="sources">
+              <summary>Edit addresses individually</summary>
+              <div id="market-publishers"></div>
+            </details>
+          </div>
+          <div class="ticket-deadlines">
             <p class="muted" id="challenge-deadlines" hidden></p>
             <p id="board-wager-deadlines" class="board-commitment-note" hidden></p>
-            <div id="relative-deadlines">
-            <div class="form-grid">
-              <div class="field"><label for="market-accept">Set the on-chain acceptance deadline</label><select id="market-accept" aria-describedby="invite-lifetime"><option value="750">About 5 minutes</option><option value="2250" selected>About 15 minutes</option><option value="9000">About 1 hour</option></select></div>
-              <div class="field"><label for="market-observe">Observation after acceptance window</label><select id="market-observe"><option value="2250">About 15 minutes</option><option value="9000" selected>About 1 hour</option><option value="216000">About 1 day</option><option value="1512000">About 1 week</option><option value="6480000">About 30 days</option><option value="19440000">About 90 days</option></select></div>
-            </div>
-            <div class="field"><label for="market-report">Report after observation</label><select id="market-report"><option value="2250">About 15 minutes</option><option value="9000" selected>About 1 hour</option><option value="216000">About 1 day</option><option value="1512000">About 1 week</option></select></div>
-            </div>
-            <div id="market-publishers"></div>
-            <p class="muted">Both wallets choose the same three publishers. Two matching reports decide the payout.</p>
-            <p class="muted" id="invite-lifetime">Each signed invite also has a short Solana transaction lifetime. If it expires, sign a fresh link for the same market before the acceptance deadline.</p>
-          </details>
+            <details id="draft-template-settings" class="sources">
+              <summary>Adjust test wager deadlines</summary>
+              <div id="relative-deadlines">
+                <div class="form-grid">
+                  <div class="field"><label for="market-accept">On-chain acceptance deadline</label><select id="market-accept" aria-describedby="invite-lifetime"><option value="750">About 5 minutes</option><option value="2250" selected>About 15 minutes</option><option value="9000">About 1 hour</option></select></div>
+                  <div class="field"><label for="market-observe">Observation after acceptance window</label><select id="market-observe"><option value="2250">About 15 minutes</option><option value="9000" selected>About 1 hour</option><option value="216000">About 1 day</option><option value="1512000">About 1 week</option><option value="6480000">About 30 days</option><option value="19440000">About 90 days</option></select></div>
+                </div>
+                <div class="field"><label for="market-report">Report after observation</label><select id="market-report"><option value="2250">About 15 minutes</option><option value="9000" selected>About 1 hour</option><option value="216000">About 1 day</option><option value="1512000">About 1 week</option></select></div>
+              </div>
+            </details>
+          </div>
           <div class="board-quote-consent" id="draft-public-quote" hidden>
             <label class="odds-consent">
               <input id="publish-board-quote" type="checkbox" aria-describedby="draft-public-quote-help">
@@ -303,6 +328,7 @@
             </label>
             <p class="muted" id="draft-public-quote-help">Aura receives your signed invite to verify the quote. The public board shows the odds and stakes. Your signed invite is never posted to the board.</p>
           </div>
+          <p class="muted ticket-invite-lifetime" id="invite-lifetime">If the signed invite expires, sign a fresh link before the acceptance deadline.</p>
           <p class="inline-message" id="draft-notice" role="status" hidden></p>
           <button type="submit" class="button primary">Review exact terms</button>
           </div>
@@ -409,7 +435,16 @@
     </section>
 
     <section class="site-section" id="catalog" aria-labelledby="catalog-title">
-      <div class="section-head"><div><h2 id="catalog-title">Create a wager</h2><p>Start with a source and review the exact settlement terms before signing.</p></div></div>
+      <div class="section-head"><div><h2 id="catalog-title">Create a wager</h2><p>Choose a real event to fill in its question, source, and decision rule.</p></div></div>
+      <div class="board-event-picker">
+        <div class="field">
+          <label for="draft-event">Upcoming event</label>
+          <select id="draft-event"><option value="">Choose an event</option></select>
+        </div>
+        <button class="button primary" type="button" id="draft-from-event" disabled>Start event wager</button>
+      </div>
+      <details id="custom-drafts" class="sources">
+        <summary>Other wager templates</summary>
       <div class="source-drafts">
         <div class="panel editor x-draft">
           <h3>Solana block activity</h3>
@@ -417,8 +452,6 @@
           <button class="button quiet" type="button" id="draft-from-solana">Start Solana wager</button>
         </div>
       </div>
-      <details id="custom-drafts" class="sources">
-        <summary>Custom templates and written drafts</summary>
       <div class="creation-grid">
         <div class="creation-catalog">
           <div class="market-filters" id="market-filters" role="group" aria-label="Filter market templates"></div>

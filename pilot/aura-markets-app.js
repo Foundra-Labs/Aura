@@ -10,7 +10,9 @@ import { americanOdds, readWagerPricing, wagerPricing } from './aura-moneyline.j
 import { boardEventOpen, getBoardWagerEvent, makeBoardWagerTerms, readBoardWagerTerms,
   replayBoardWagerEvidence } from './aura-board-wager.mjs';
 import { readUpcomingBytes, upcomingEvidenceLimit, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
-import { currentOfferQuote, publishOfferQuote, quoteMoneyline, watchOfferQuotes } from './aura-live-quote-feed.mjs';
+import { upcomingPickEvents } from './aura-upcoming-events.mjs';
+import { currentOfferQuote, publishOfferQuote, watchOfferQuotes } from './aura-live-quote-feed.mjs';
+import { temperatureDisplay, temperatureRuleText, temperatureSideLabels } from './aura-temperature-display.mjs';
 
 const el = id => document.getElementById(id);
 const value = id => el(id).value.trim();
@@ -19,6 +21,7 @@ let template;
 let liveChallenge;
 let boardEvent;
 let boardTermsHash;
+let awaitingInitialStakes = false;
 let draftRevision = 0;
 let outgoing;
 let incoming;
@@ -64,6 +67,12 @@ async function action(button, status, operation) {
 }
 
 const wallet = createWalletAccess(() => {
+  const maker = el('draft-maker-wallet');
+  const address = wallet.account?.address ?? '';
+  if (maker.value !== address) {
+    maker.value = address;
+    if (!el('market-review').hidden) discardDraftReview();
+  }
   el('publish-report').hidden = settlement?.record.status !== 'funded' ||
     !settlement.record.publishers.includes(wallet.account?.address);
   updateAcceptButton();
@@ -90,9 +99,12 @@ function discardDraftReview() {
 }
 
 const stake = id => BigInt(solToLamports(value(id)));
-const oddsText = (yes, no) => 'Yes ' + americanOdds(yes, no) + ' / No ' + americanOdds(no, yes);
-const publishedText = quote => oddsText(BigInt(quote.yesBps), BigInt(10000 - quote.yesBps)) +
-  ` (${(quote.yesBps / 100).toFixed(2)}% Yes)`;
+const yesNo = { yes: 'Yes', no: 'No' };
+const eventSides = event => temperatureDisplay(event) ? temperatureSideLabels : yesNo;
+const oddsText = (yes, no, sides = yesNo) =>
+  `${sides.yes} ${americanOdds(yes, no)} / ${sides.no} ${americanOdds(no, yes)}`;
+const publishedText = (quote, sides) => oddsText(BigInt(quote.yesBps), BigInt(10000 - quote.yesBps), sides) +
+  ` (${(quote.yesBps / 100).toFixed(2)}% ${sides.yes})`;
 const publishedKind = quote => quote.kind === 'last-trade' ? 'last trade' : 'published indication';
 
 function updateDraftPayoff() {
@@ -110,11 +122,29 @@ function updateDraftPayoff() {
   }
 }
 
+function setDraftSides(sides, note = '') {
+  el('draft-yes-label').textContent = `Your ${sides.yes} stake`;
+  el('draft-no-label').textContent = `Their ${sides.no} stake`;
+  el('draft-yes-wallet-label').textContent = `Your ${sides.yes} wallet`;
+  el('draft-no-wallet-label').textContent = `Invitee’s ${sides.no} wallet`;
+  el('draft-yes-profit-label').textContent = `${sides.yes} profit`;
+  el('draft-no-profit-label').textContent = `${sides.no} profit`;
+  notice('draft-temperature-note', note);
+}
+
+function setDraftStakes(yes, no) {
+  el('market-yes-stake').value = solText(yes).replace(/ SOL$/, '');
+  el('market-no-stake').value = solText(no).replace(/ SOL$/, '');
+  updateDraftPayoff();
+}
+
 function selectTemplate(selected, question = selected.question) {
   template = selected;
   liveChallenge = undefined;
   boardEvent = undefined;
   boardTermsHash = undefined;
+  awaitingInitialStakes = false;
+  setDraftSides(yesNo);
   el('draft-live-quote').hidden = true;
   el('draft-public-quote').hidden = true;
   el('publish-board-quote').checked = false;
@@ -124,10 +154,10 @@ function selectTemplate(selected, question = selected.question) {
   const nativeBlock = selected.id === 'block';
   discardDraftReview();
   el('create').hidden = false;
-  el('market-question').value = nativeBlock ? selected.question : question;
+  el('market-question').value = nativeBlock ? blockMarketQuestion(25) : question;
   el('market-question').readOnly = nativeBlock;
   el('market-target').readOnly = false;
-  el('market-target').value = '';
+  el('market-target').value = nativeBlock ? '25' : '';
   el('market-target').placeholder = selected.hint;
   el('market-target').inputMode = nativeBlock ? 'numeric' : 'text';
   el('market-target-label').textContent = selected.target;
@@ -135,19 +165,29 @@ function selectTemplate(selected, question = selected.question) {
   el('market-accept').value = '2250';
   el('market-observe').value = '9000';
   el('market-report').value = '9000';
-  el('market-yes-stake').value = '';
-  el('market-no-stake').value = '';
   el('match-payout').value = '';
-  updateDraftPayoff();
+  setDraftStakes(200_000n, 200_000n);
   el('create').scrollIntoView({ block: 'start' });
   el(nativeBlock ? 'market-target' : 'market-question').focus({ preventScroll: true });
   notice('draft-notice');
 }
 
 function selectBoardEvent(event) {
-  selectTemplate({ id: 'board-pick', question: event.question, target: 'Locked decision rule',
+  if (boardEvent?.id === event.id) {
+    el('create').scrollIntoView({ block: 'start' });
+    return;
+  }
+  const temperature = temperatureDisplay(event);
+  selectTemplate({ id: 'board-pick', question: temperature?.question ?? event.question, target: 'Locked decision rule',
     hint: 'Registry rule', source: event.sourceLabel, rule: event.rule });
   boardEvent = event;
+  setDraftSides(eventSides(event), temperature?.note);
+  awaitingInitialStakes = true;
+  if (boardEventOpen(event)) {
+    if (!Array.from(el('draft-event').options).some(option => option.value === event.id)) addDraftEventOption(event);
+    el('draft-event').value = event.id;
+    el('draft-from-event').disabled = false;
+  }
   el('draft-live-quote').hidden = false;
   el('draft-public-quote').hidden = false;
   showDraftQuote();
@@ -158,17 +198,15 @@ function selectBoardEvent(event) {
   }, () => {});
   el('market-question').readOnly = true;
   el('market-target').readOnly = true;
-  el('market-target').value = event.rule;
+  el('market-target').value = temperatureRuleText(event);
   el('draft-source').textContent = event.sourceLabel + ' · Test SOL';
   el('relative-deadlines').hidden = true;
   const deadlines = el('board-wager-deadlines');
   deadlines.textContent = `Pick closes ${event.closesAt}. The ticket quotes an earlier funding slot and a reporting window for the official archive. The program closes after the report slot.`;
   deadlines.hidden = false;
-  el('market-yes-stake').value = '0.0002';
-  el('market-no-stake').value = '0.0002';
-  updateDraftPayoff();
   const focusTicket = () => requestAnimationFrame(() => {
     if (boardEvent !== event || el('create').closest('[data-board-view]').hidden) return;
+    if (location.hash === '#create') el('create').scrollIntoView({ block: 'start' });
     if ([document.body, el('market-question')].includes(document.activeElement)) {
       el('market-opponent').focus({ preventScroll: true });
     }
@@ -183,8 +221,13 @@ function showDraftQuote() {
   const open = boardEventOpen(boardEvent);
   const { status, quote } = open && boardTermsHash ? currentOfferQuote(boardEvent.id, boardTermsHash) : { status: 'loading' };
   const message = el('draft-quote-message');
+  const sides = eventSides(boardEvent);
+  if (awaitingInitialStakes && status !== 'loading') {
+    awaitingInitialStakes = false;
+    if (quote) setDraftStakes(quote.yesStake, quote.noStake);
+  }
   const text = !open ? 'Test wager drafting has closed for this event.' : quote
-    ? `Latest signed test offer · ${quoteMoneyline(quote)} · ${solText(quote.yesStake)} Yes / ${solText(quote.noStake)} No`
+    ? `Latest signed test offer · ${oddsText(quote.yesStake, quote.noStake, sides)} · ${solText(quote.yesStake)} ${sides.yes} / ${solText(quote.noStake)} ${sides.no}`
     : ({
       loading: 'Checking the latest signed test offer…',
       none: 'No signed test quote for this event.',
@@ -199,11 +242,42 @@ function showDraftQuote() {
 el('use-latest-quote').addEventListener('click', () => {
   const quote = boardEventOpen(boardEvent) && boardTermsHash && currentOfferQuote(boardEvent.id, boardTermsHash).quote;
   if (!quote) { showDraftQuote(); return; }
-  el('market-yes-stake').value = solText(quote.yesStake).replace(/ SOL$/, '');
-  el('market-no-stake').value = solText(quote.noStake).replace(/ SOL$/, '');
+  awaitingInitialStakes = false;
   discardDraftReview();
-  updateDraftPayoff();
+  setDraftStakes(quote.yesStake, quote.noStake);
   notice('draft-notice', 'Signed quote stakes applied. Review the exact terms and your new offer before signing.');
+});
+
+function addDraftEventOption(event) {
+  const option = node('option', temperatureDisplay(event)?.question ?? event.question);
+  option.value = event.id;
+  el('draft-event').append(option);
+}
+
+function selectedDraftEvent() {
+  const event = getBoardWagerEvent(value('draft-event'));
+  return boardEventOpen(event) ? event : null;
+}
+
+const openDraftEvents = upcomingPickEvents().filter(event => boardEventOpen(event));
+openDraftEvents.forEach(addDraftEventOption);
+el('draft-event').addEventListener('change', () => {
+  el('draft-from-event').disabled = !selectedDraftEvent();
+});
+el('draft-from-event').addEventListener('click', () => {
+  const event = selectedDraftEvent();
+  if (!event) {
+    el('draft-from-event').disabled = true;
+    return;
+  }
+  const next = new URL(location.href);
+  next.searchParams.delete('market');
+  next.searchParams.delete('quote');
+  next.searchParams.delete('challenge');
+  next.searchParams.set('event', event.id);
+  next.hash = 'create';
+  history.replaceState(history.state, '', next);
+  selectBoardEvent(event);
 });
 
 el('draft-from-solana').addEventListener('click', () => selectTemplate(templates[0]));
@@ -216,9 +290,6 @@ function selectLiveChallenge(challenge) {
   el('relative-deadlines').hidden = true;
   el('challenge-deadlines').hidden = false;
   el('challenge-deadlines').textContent = `Fund before slot ${challenge.acceptBy}. Observe slots ${challenge.cutoff}–${challenge.cutoff + 63}. Report before slot ${challenge.reportBy}.`;
-  el('market-yes-stake').value = '0.0002';
-  el('market-no-stake').value = '0.0002';
-  updateDraftPayoff();
   el('market-opponent').focus({ preventScroll: true });
 }
 const testTools = el('test-tools');
@@ -270,6 +341,32 @@ for (let index = 0; index < 3; index += 1) {
   el('market-publishers').append(field);
 }
 
+const publisherFields = Array.from({ length: 3 }, (_, index) => `market-publisher-${index}`);
+const isParticipant = address => address !== '11111111111111111111111111111111' &&
+  globalThis.solanaWeb3.isAddress(address);
+const publisherRoster = () => value('draft-publisher-roster').split(/[\s,]+/u).filter(Boolean);
+
+function checkPublishers(publishers, bettors) {
+  requireValue(publishers.length === 3 && publishers.every(isParticipant), 'Enter three valid Solana publisher addresses.');
+  requireValue(new Set([...bettors, ...publishers]).size === bettors.length + 3, 'Use distinct addresses for both bettors and all three publishers.');
+}
+
+function applyDraftPublishers() {
+  const publishers = publisherRoster();
+  const bettors = new Set([wallet.account?.address, value('market-opponent')].filter(Boolean));
+  checkPublishers(publishers, [...bettors]);
+  publisherFields.forEach((id, index) => { el(id).value = publishers[index]; });
+  notice('draft-roster-notice', 'Three publishers added.');
+}
+
+el('apply-draft-publishers').addEventListener('click', () => {
+  try {
+    applyDraftPublishers();
+    discardDraftReview();
+  }
+  catch (error) { notice('draft-roster-notice', error.message, true); }
+});
+
 el('written-draft-form').addEventListener('submit', event => {
   event.preventDefault();
   void action(event.submitter, 'written-draft-notice', async () => {
@@ -289,9 +386,11 @@ function readableTerms(document) {
   try {
     const { question, source, target, rule, marketSource, event, eventTermsSha256, publicQuote, format } = JSON.parse(document);
     if (format === 'foundra-aura/board-wager/v1') {
-      return [['Question', event.question], ['Evidence source', event.sourceLabel], ['Source URL', event.sourceUrl],
+      const temperature = temperatureDisplay(event);
+      return [['Question', temperature?.question ?? event.question], ...(temperature ? [['Threshold', temperature.note]] : []),
+        ['Evidence source', event.sourceLabel], ['Source URL', event.sourceUrl],
         ['Pick closes UTC', event.closesAt], ['Evidence opens UTC', event.resolvesAfter], ['Capture deadline UTC', event.captureThrough],
-        ['Event terms SHA-256', eventTermsSha256], ['Result rule', event.rule],
+        ['Event terms SHA-256', eventTermsSha256], ['Result rule', temperatureRuleText(event)],
         ...(publicQuote === true ? [['Quote publication', 'Publish signed test odds and stakes. The invite is shared privately.']] : [])];
     }
     const block = readBlockTerms(document);
@@ -305,23 +404,34 @@ function readableTerms(document) {
   }
 }
 
+function termsSides(document) {
+  if (!document) return yesNo;
+  try {
+    const terms = JSON.parse(document);
+    return terms.format === 'foundra-aura/board-wager/v1' ? eventSides(terms.event) : yesNo;
+  } catch {
+    return yesNo;
+  }
+}
+
 function reviewFields(market, quote) {
-  const pairs = [...readableTerms(market.termsDocument), ...pricingFields(market.termsDocument, market.yesStake, market.noStake),
-    ['Market', market.market], ['Terms SHA-256', hex(market.termsHash)], ['Yes wallet', market.yesWallet],
-    ['No wallet', market.noWallet], ['Yes stake', solText(market.yesStake)], ['No stake', solText(market.noStake)],
+  const { yes, no } = termsSides(market.termsDocument);
+  const pairs = [...readableTerms(market.termsDocument), ...pricingFields(market.termsDocument, market.yesStake, market.noStake, { yes, no }),
+    ['Market', market.market], ['Terms SHA-256', hex(market.termsHash)], [`${yes} wallet`, market.yesWallet],
+    [`${no} wallet`, market.noWallet], [`${yes} stake`, solText(market.yesStake)], [`${no} stake`, solText(market.noStake)],
     ...(market.payout ? [] : [['Potential winner payout', solText(market.yesStake + market.noStake)]]),
     ['Accept by slot', String(market.acceptBy)], ['Observation cutoff slot', String(market.cutoff)],
     ['Report by slot', String(market.reportBy)], ['Publishers', market.publishers.join(' · ')]];
-  if (quote) pairs.push(['Yes wallet funding debit', solText(market.yesStake + BigInt(quote.rent) + BigInt(quote.fee))],
-    ['No wallet funding debit', solText(market.noStake)],
-    ['Rent deposit paid by Yes', solText(quote.rent)], ['Funding fee paid by Yes', solText(quote.fee)]);
+  if (quote) pairs.push([`${yes} wallet funding debit`, solText(market.yesStake + BigInt(quote.rent) + BigInt(quote.fee))],
+    [`${no} wallet funding debit`, solText(market.noStake)],
+    [`Rent deposit paid by ${yes}`, solText(quote.rent)], [`Funding fee paid by ${yes}`, solText(quote.fee)]);
   return pairs;
 }
 
-function pricingFields(document, yes, no) {
+function pricingFields(document, yes, no, sides) {
   const pricing = readWagerPricing(document, yes, no);
-  const pairs = [['Wager moneyline', oddsText(yes, no)]];
-  if (pricing?.line) pairs.push(['Published moneyline at review', publishedText(pricing.line) + ' · ' + publishedKind(pricing.line)],
+  const pairs = [['Wager moneyline', oddsText(yes, no, sides)]];
+  if (pricing?.line) pairs.push(['Published moneyline at review', publishedText(pricing.line, sides) + ' · ' + publishedKind(pricing.line)],
     ['Quote retrieved at', pricing.line.observedAt],
     ['Odds agreement', pricing.mode === 'override' ? 'Proposed deviation. Both wallets must accept it.' : 'Published stake split.']);
   else if (pricing) pairs.push(['Odds agreement', 'Custom odds. Both wallets must accept them.']);
@@ -329,9 +439,21 @@ function pricingFields(document, yes, no) {
 }
 
 el('market-form').addEventListener('input', event => {
+  awaitingInitialStakes = false;
   discardDraftReview();
   if (event.target.id === 'market-target' && template?.id === 'block') {
     el('market-question').value = previewBlockQuestion(value('market-target'));
+  }
+  if (event.target.id === 'draft-publisher-roster') {
+    notice('draft-roster-notice');
+    const publishers = publisherRoster();
+    if (publishers.length === 3 && publishers.every(isParticipant)) {
+      try { applyDraftPublishers(); }
+      catch (error) { notice('draft-roster-notice', error.message, true); }
+    }
+  } else if (publisherFields.includes(event.target.id)) {
+    el('draft-publisher-roster').value = publisherFields.map(value).filter(Boolean).join('\n');
+    notice('draft-roster-notice');
   }
   if (['market-yes-stake', 'market-no-stake'].includes(event.target.id)) updateDraftPayoff();
 });
@@ -339,15 +461,16 @@ el('match-stakes').addEventListener('click', event => void action(event.currentT
   const result = matchStakeCaps(...['match-payout', 'market-yes-stake', 'market-no-stake']
     .map(id => BigInt(solToLamports(value(id)))));
   requireValue(result, 'These stake limits cannot fund the requested payout.');
-  el('market-yes-stake').value = solText(result.yes).replace(/ SOL$/, '');
-  el('market-no-stake').value = solText(result.no).replace(/ SOL$/, '');
+  awaitingInitialStakes = false;
   discardDraftReview();
-  updateDraftPayoff();
-  notice('draft-notice', 'Quoted ' + solText(result.yes) + ' for Yes and ' + solText(result.no) + ' for No. Review both stakes before signing.');
+  setDraftStakes(result.yes, result.no);
+  const sides = eventSides(boardEvent);
+  notice('draft-notice', `Quoted ${solText(result.yes)} for ${sides.yes} and ${solText(result.no)} for ${sides.no}. Review both stakes before signing.`);
 }));
 el('market-form').addEventListener('submit', event => {
   event.preventDefault();
   void action(event.submitter, 'draft-notice', async () => {
+    awaitingInitialStakes = false;
     discardDraftReview();
     const revision = draftRevision;
     requireValue(value('market-yes-stake') && value('market-no-stake'), 'Enter both stakes to propose odds.');
@@ -360,10 +483,11 @@ el('market-form').addEventListener('submit', event => {
       marketTerms(template, value('market-question'), value('market-target'), undefined, undefined, pricing);
     if (revision !== draftRevision) return;
     el('market-document').textContent = termsDocument;
-    details(el('market-commitments'), [...readableTerms(termsDocument), ...pricingFields(termsDocument, yesStake, noStake),
+    const sides = eventSides(boardEvent);
+    details(el('market-commitments'), [...readableTerms(termsDocument), ...pricingFields(termsDocument, yesStake, noStake, sides),
       ...(liveChallenge ? [['Accept by slot', String(liveChallenge.acceptBy)], ['Observation cutoff slot', String(liveChallenge.cutoff)],
         ['Report by slot', String(liveChallenge.reportBy)]] : []),
-      ['Yes stake', solText(yesStake)], ['No stake', solText(noStake)]]);
+      [`${sides.yes} stake`, solText(yesStake)], [`${sides.no} stake`, solText(noStake)]]);
     el('market-review').hidden = false;
     el('sign-offer').hidden = true;
     el('offer-odds-confirmation').hidden = true;
@@ -373,9 +497,14 @@ el('market-form').addEventListener('submit', event => {
     }
     const yesWallet = connected();
     if (!yesWallet) return;
-    const invite = await chain.makeInvite({ termsDocument, yesWallet, noWallet: value('market-opponent'),
-      publishers: Array.from({ length: 3 }, (_, index) => value(`market-publisher-${index}`)),
-      yesStake, noStake,
+    const noWallet = value('market-opponent');
+    requireValue(isParticipant(noWallet) && noWallet !== yesWallet, 'Enter a valid Solana address for your invitee’s separate wallet.');
+    const publishers = publisherFields.map(value);
+    const roster = publisherRoster();
+    requireValue(!roster.length || (roster.length === 3 && roster.every((address, index) => address === publishers[index])),
+      'Complete and apply the publisher roster, or edit the addresses individually.');
+    checkPublishers(publishers, [yesWallet, noWallet]);
+    const invite = await chain.makeInvite({ termsDocument, yesWallet, noWallet, publishers, yesStake, noStake,
       challengeId: liveChallenge?.id,
       acceptSlots: value('market-accept'), observeSlots: value('market-observe'), reportSlots: value('market-report') });
     const market = await chain.review(invite);
@@ -835,7 +964,17 @@ function openLinkedInvite() {
   el('invite').scrollIntoView({ block: 'start' });
   void showInvite(link).catch(error => notice('invite-notice', error.message, true));
 }
-window.addEventListener('hashchange', openLinkedInvite);
+
+function openDefaultDraft() {
+  if (template || !['#catalog', '#create'].includes(location.hash)) return;
+  const event = openDraftEvents.find(item => boardEventOpen(item));
+  if (event) selectBoardEvent(event);
+}
+
+window.addEventListener('hashchange', () => {
+  openLinkedInvite();
+  openDefaultDraft();
+});
 openLinkedInvite();
 
 const pageParams = new URL(location.href).searchParams;
@@ -849,6 +988,11 @@ if (linkedMarket && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(linkedMarket)) {
   } else selectAuditMarket(linkedMarket);
   el('audit-form').requestSubmit(el('audit-form').querySelector('button[type="submit"]'));
 } else if (linkedEvent && !new URLSearchParams(location.hash.slice(1)).has('invite')) {
+  if (location.hash === '#catalog' || !location.hash) {
+    const ticket = new URL(location.href);
+    ticket.hash = 'create';
+    history.replaceState(history.state, '', ticket);
+  }
   selectBoardEvent(linkedEvent);
-}
+} else openDefaultDraft();
 watchOfferQuotes(showDraftQuote, () => Boolean(boardEvent && !el('create').hidden && !el('create').closest('[data-board-view]').hidden));

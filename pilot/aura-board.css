@@ -312,6 +312,47 @@
   margin-top: 18px;
   border-top: 3px solid var(--board-accent);
 }
+.board-event-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  margin: 12px 0 10px;
+  border: 1px solid var(--board-line);
+  border-radius: 10px;
+  background: #fffdff;
+}
+.board-event-picker .field { margin: 0; }
+.board-event-picker select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.board-event-picker .button { min-height: 39px; }
+.aura-markets-page #custom-drafts .source-drafts { margin-top: 10px; }
+.ticket-parties h3 { margin: 0 0 10px; font-size: 1rem; }
+.ticket-publishers { margin: 14px 0 11px; padding-top: 13px; border-top: 1px solid var(--board-line); }
+.ticket-publishers .field { margin-bottom: 5px; }
+.ticket-publishers .muted,
+.ticket-invite-lifetime { font-size: .8rem; }
+.ticket-publishers textarea {
+  min-height: 5.35rem;
+  font: .77rem/1.55 var(--mono);
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+.ticket-roster-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.ticket-roster-actions .button { min-height: 35px; }
+.ticket-roster-actions p { font-size: .77rem; overflow-wrap: anywhere; }
+.ticket-roster-actions .error { padding: 4px 6px; border-radius: 4px; }
+.ticket-publishers #individual-publishers { margin-top: 8px; }
+.ticket-publishers #individual-publishers[open] > div { padding-top: 6px; }
+.ticket-deadlines #draft-template-settings:has(> #relative-deadlines[hidden]) { display: none; }
+.ticket-deadlines #relative-deadlines { padding-top: 6px; }
+.ticket-invite-lifetime { margin-top: 9px; }
+.aura-markets-page #market-target[readonly] {
+  min-height: 5rem;
+  max-height: 15rem;
+  field-sizing: content;
+  resize: vertical;
+}
 .board-draft-funding {
   display: flex;
   flex-wrap: wrap;
@@ -345,6 +386,8 @@
 }
 
 @media (max-width: 545px) {
+  .board-event-picker { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .board-event-picker .button { justify-self: start; }
   .aura-board .bar-inner { min-height: 53px; gap: 6px; grid-template-columns: auto 1fr auto; }
   .aura-board .bar .aura-wordmark { width: 56px; }
   .aura-board .bar .board-navigation { justify-self: center; gap: 1px; }
