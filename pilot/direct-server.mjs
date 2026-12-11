@@ -1,11 +1,15 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
+import { buildNoaaReceiptAssets } from './build-noaa-receipt-assets.mjs';
 import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
+for (const [path, contentType, bytes] of await buildNoaaReceiptAssets()) {
+  assets.set(path, { contentType, bytes });
+}
 const marketFeed = createMarketFeedRoutes({
   heliusApiKey: process.env.AURA_HELIUS_API_KEY,
   publicWagers: process.env.AURA_PUBLIC_WAGERS,
@@ -36,7 +40,7 @@ createServer(async (request, response) => {
       response.writeHead(405, { ...directHeaders, Allow: 'GET' }).end();
       return;
     }
-    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle') {
+    if (path === '/' || path === '/direct' || path === '/direct/publish' || path === '/direct/audit' || path === '/markets' || path === '/oracle' || path === '/receipts') {
       response.writeHead(302, { ...directHeaders, Location: path === '/' ? '/markets/' : path + '/' }).end();
       return;
     }
@@ -45,7 +49,7 @@ createServer(async (request, response) => {
       response.writeHead(404, directHeaders).end('Page not found.');
       return;
     }
-    const bytes = await readFile(new URL(asset.path, import.meta.url));
+    const bytes = asset.bytes ?? await readFile(new URL(asset.path, import.meta.url));
     response.writeHead(200, { ...directHeaders, ...directAssetHeaders[path], 'Content-Type': asset.contentType }).end(bytes);
   } catch {
     response.writeHead(500, directHeaders).end('Unable to load this file.');

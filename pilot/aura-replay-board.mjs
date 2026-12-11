@@ -87,6 +87,11 @@ function renderReplayCard(example) {
 
   const controls = element('div', '', 'headline-actions');
   controls.append(action, source, capture);
+  if (example.id === 'sandy-battery-water-level') {
+    const receipt = element('a', 'Open evidence receipt', 'headline-source-link');
+    receipt.href = '/receipts/';
+    controls.append(receipt);
+  }
   const evidence = element('details', '', 'sources official-release-digest');
   const hash = element('p');
   hash.append('Capture SHA-256 ', element('code', example.sha256));
