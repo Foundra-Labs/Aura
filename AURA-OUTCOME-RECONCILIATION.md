@@ -21,7 +21,9 @@ Two colluding reviewers can sign a false record. Reviewers who agree can also sh
 2. Let anyone publish or challenge a proposed outcome by supplying the original evidence, hashes, and a reproducible check against the same rule. Fix the challenge window and evidence deadline in advance. Use signatures as attributed attestations about particular records.
 3. Accept a result only when admissible evidence produces a unique verdict under the locked rule. A conflict may be resolved through the committed correction or fallback procedure. If evidence still conflicts at the deadline, mark the outcome unresolved and apply any precommitted refund rule.
 
-The current free board uses a hosted archive of publisher responses and a replayable verifier. Verifying an archive hash establishes the captured bytes. Its underlying observation depends on the named publisher. The existing Aura devnet contract demonstrates two matching reports and no-quorum refunds. A future challenge mechanism would need source-specific proof checks and adversarial review before use with funds. [Aura contract and proof scope](AURA-PROOF-MARKET.md)
+The free board replays responses saved from the locked HTTPS source. Replay checks that the archived bytes match the recorded hash and produce the verdict under the locked rule. The original observation and capture time still depend on the publisher and collector. The hosted archive is mutable by its maintainers. Correction review and open challenges are proposed.
+
+In the existing devnet contract, any two of three committed publisher keys can settle a wager by matching the verdict and evidence digest. The contract checks signer authority and agreement. It has no evidence replay, dissent veto, or challenge period. If no pair agrees by the report deadline, the contract refunds both stakes on close. [Aura contract and proof scope](AURA-PROOF-MARKET.md)
 
 ## Release cadence
 
