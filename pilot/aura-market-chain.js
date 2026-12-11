@@ -1,6 +1,7 @@
 import { AURA_PROOF_MARKET_SIZE, createAuraProofMarketCodec, hashAuraDocument, verifyAuraProgram } from './aura-proof-market-codec.mjs';
 import { readBlockTerms } from './aura-market-catalog.js';
 import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
+import { boardWagerDeadlines, readBoardWagerTerms, replayBoardWagerEvidence } from './aura-board-wager.mjs';
 import { readWagerPricing } from './aura-moneyline.js';
 import { createDevnetRequest, DEVNET_GENESIS } from '../direct/direct-chain.js';
 import { amount, hex, requireSignature, requireValue, same, toBase64 } from '../direct/direct-wire.js';
@@ -14,6 +15,7 @@ const bytes = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 const offerMessages = {
   funded: 'This market is already funded. Open the settlement verifier to follow it.',
   'acceptance-expired': 'The offer expired. Create a new offer.',
+  'pick-closed': 'This board pick is closed. Choose an upcoming pick.',
   'signature-expired': 'The wallet signature expired. Ask the Yes wallet to sign a fresh invite.',
   'quote-changed': 'The funding quote changed. Request a fresh invite.',
 };
@@ -56,10 +58,11 @@ export async function documentChecks(record, terms, evidence) {
     complete: Boolean(record.payout && termsStatus === 'matched' && ['matched', 'no-quorum'].includes(evidenceStatus)) };
 }
 
-export function createMarketChain(program, request = createDevnetRequest(), expectedBinaryHash) {
+export function createMarketChain(program, request = createDevnetRequest(), expectedBinaryHash, { now = Date.now } = {}) {
   let network;
   let trustedProgram;
   let checkedAt = 0;
+  const boardMarkets = new Set();
   const configured = () => requireValue(typeof program === 'string' && sdk.isAddress(program),
     'The trusted Aura v3 devnet deployment is pending.');
 
@@ -145,6 +148,19 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     return { blockhash: sdk.blockhash(block.blockhash), parentSlot: block.parentSlot, signatures: block.signatures };
   }
 
+  function boardOpen(board) {
+    return !board || now() < Date.parse(board.event.closesAt);
+  }
+
+  async function marketBoardWager(market) {
+    const board = market.termsDocument === undefined ? null : await readBoardWagerTerms(market.termsDocument);
+    if (board || boardMarkets.has(market.market)) {
+      requireValue(board && same(await hashAuraDocument(market.termsDocument), market.termsHash),
+        'Provide the exact committed board wager terms.');
+    }
+    return board;
+  }
+
   async function review(invite) {
     configured();
     requireValue(invite?.format === format && invite.program === program, 'The invitation uses a different Aura program.');
@@ -155,7 +171,9 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       yesStake: amount(invite.yesStake), noStake: amount(invite.noStake) });
     requireValue(expected.market === invite.market, 'The invitation changed the committed market terms.');
     readWagerPricing(invite.termsDocument, expected.yesStake, expected.noStake);
-    return { ...expected, termsDocument: invite.termsDocument };
+    const boardWager = await readBoardWagerTerms(invite.termsDocument);
+    if (boardWager) boardMarkets.add(expected.market);
+    return { ...expected, termsDocument: invite.termsDocument, ...(boardWager && { boardWager }) };
   }
 
   function funding(market, quote) {
@@ -174,20 +192,27 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
   }
 
   async function quote(market) {
+    const board = await marketBoardWager(market);
+    requireValue(boardOpen(board), offerMessages['pick-closed']);
     const status = await openingStatus(market);
     requireValue(status === 'available', offerMessages[status]);
     const [lifetime, rent] = await Promise.all([recentBlockhash(), rentQuote()]);
     const quote = { market: market.market, rent: String(rent), ...lifetime };
-    return { ...quote, fee: String(await feeQuote(funding(market, quote))) };
+    const fee = await feeQuote(funding(market, quote));
+    requireValue(boardOpen(board), offerMessages['pick-closed']);
+    return { ...quote, fee: String(fee) };
   }
 
   async function offerState(market, approval) {
     const transaction = await validateApproval(market, approval);
+    const board = await marketBoardWager(market);
     const status = await openingStatus(market);
     if (status !== 'available') return { status };
+    if (!boardOpen(board)) return { status: 'pick-closed' };
     const valid = await rpc('isBlockhashValid', [approval.quote.blockhash, { commitment: 'confirmed' }]);
     if (!valid?.value) return { status: 'signature-expired' };
     const [rent, fee] = await Promise.all([rentQuote(), feeQuote(transaction)]);
+    if (!boardOpen(board)) return { status: 'pick-closed' };
     if (rent !== amount(approval.quote.rent) || fee !== amount(approval.quote.fee)) return { status: 'quote-changed' };
     return { status: 'ready', transaction };
   }
@@ -202,6 +227,8 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     async makeInvite(input) {
       configured();
       readWagerPricing(input.termsDocument, input.yesStake, input.noStake);
+      const board = await readBoardWagerTerms(input.termsDocument);
+      requireValue(!board || input.challengeId === undefined, 'A board pick cannot use a fixed chain challenge.');
       const slot = await clock();
       const challenge = readLiveChallenge(input.challengeId);
       if (input.challengeId !== undefined) {
@@ -210,10 +237,18 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
         requireValue(readBlockTerms(input.termsDocument)?.minimumTransactions === challenge.minimumTransactions,
           'The challenge terms changed. Choose the live challenge again.');
       }
-      const acceptBy = challenge ? BigInt(challenge.acceptBy) : slot + BigInt(input.acceptSlots);
-      const cutoff = challenge ? BigInt(challenge.cutoff) : acceptBy + BigInt(input.observeSlots);
-      const reportBy = challenge ? BigInt(challenge.reportBy) : cutoff + BigInt(input.reportSlots);
+      let deadlines;
+      if (board) deadlines = boardWagerDeadlines(board.event, slot, now());
+      else if (challenge) deadlines = { acceptBy: BigInt(challenge.acceptBy), cutoff: BigInt(challenge.cutoff), reportBy: BigInt(challenge.reportBy) };
+      else {
+        const acceptBy = slot + BigInt(input.acceptSlots);
+        const cutoff = acceptBy + BigInt(input.observeSlots);
+        deadlines = { acceptBy, cutoff, reportBy: cutoff + BigInt(input.reportSlots) };
+      }
+      const { acceptBy, cutoff, reportBy } = deadlines;
       const market = await codec.prepare({ ...input, program, acceptBy, cutoff, reportBy });
+      requireValue(boardOpen(board), offerMessages['pick-closed']);
+      if (board) boardMarkets.add(market.market);
       return { format, program, market: market.market, termsDocument: input.termsDocument,
         yesWallet: market.yesWallet, noWallet: market.noWallet, publishers: market.publishers,
         yesStake: String(market.yesStake), noStake: String(market.noStake), acceptBy: String(acceptBy), cutoff: String(cutoff),
@@ -231,20 +266,44 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       const freshQuote = await quote(market);
       requireValue(freshQuote.rent === reviewedQuote.rent && freshQuote.fee === reviewedQuote.fee,
         'The funding costs changed. Review the updated quote before signing.');
+      const board = await marketBoardWager(market);
+      requireValue(boardOpen(board), offerMessages['pick-closed']);
       const result = await sign(funding(market, freshQuote), market.yesWallet);
+      requireValue(boardOpen(board), offerMessages['pick-closed']);
       return { quote: freshQuote, transaction: sdk.getBase64EncodedWireTransaction(result) };
     },
     async fund(market, approval, sign, acceptsOdds) {
       requireValue(!readWagerPricing(market.termsDocument, market.yesStake, market.noStake) || acceptsOdds === true,
         'Agree to the exact wager odds before signing.');
-      return send(await sign(await checkOffer(market, approval), market.noWallet));
+      const board = await marketBoardWager(market);
+      const transaction = await checkOffer(market, approval);
+      requireValue(boardOpen(board), offerMessages['pick-closed']);
+      const signed = await sign(transaction, market.noWallet);
+      requireValue(boardOpen(board), offerMessages['pick-closed']);
+      return send(signed);
     },
-    async report(market, payer, outcome, evidence, sign) {
+    async report(market, payer, outcome, evidence, sign, termsDocument) {
       const record = await read(market);
       const slot = await clock();
       requireValue(record.status === 'funded' && record.cutoff <= slot && slot < record.reportBy, 'The market is outside its reporting window.');
       requireValue(!record.reports.some(report => report.publisher === payer), 'Your report is already on chain.');
-      const instruction = codec.report(record, payer, outcome, await hashAuraDocument(evidence));
+      requireValue(termsDocument !== undefined || !boardMarkets.has(market), 'Provide the exact committed board wager terms.');
+      let board;
+      if (termsDocument !== undefined) {
+        const terms = termsDocument instanceof Uint8Array ? Uint8Array.from(termsDocument) : termsDocument;
+        requireValue((typeof terms === 'string' || terms instanceof Uint8Array) &&
+          same(await hashAuraDocument(terms), record.termsHash), 'Provide the exact committed market terms.');
+        board = await readBoardWagerTerms(terms);
+        if (board) boardMarkets.add(market);
+      }
+      const receipt = board && evidence instanceof Uint8Array ? Uint8Array.from(evidence) : evidence;
+      const evidenceHash = await hashAuraDocument(receipt);
+      if (board) {
+        const replay = await replayBoardWagerEvidence(board, receipt, { now: now() });
+        requireValue(replay && replay.verdict === outcome && replay.evidenceSha256 === hex(evidenceHash),
+          'The report verdict must match the board evidence.');
+      }
+      const instruction = codec.report(record, payer, outcome, evidenceHash);
       return send(await sign(compile(instruction, payer, await recentBlockhash()), payer));
     },
     async close(market, payer, sign) {

@@ -24,7 +24,7 @@
   <script type="module" src="/markets/replay-board.mjs"></script>
   <script type="module" src="/markets/prediction-request-form.mjs"></script>
 </head>
-<body class="aura-terminal-page aura-board">
+<body class="aura-terminal-page aura-board aura-markets-page">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="bar" id="top">
     <div class="bar-inner wrap">
@@ -41,12 +41,12 @@
   <main class="wrap" id="main-content" tabindex="-1">
     <div data-board-view="picks">
       <section id="picks" aria-labelledby="picks-title">
-        <header class="board-intro">
+        <header class="board-intro board-picks-intro">
           <div>
             <h1 id="picks-title" tabindex="-1">Prediction board</h1>
-            <p>Make free picks on real events and replay published results.</p>
+            <p>Free picks. Replay outcomes from the source.</p>
           </div>
-          <a class="board-text-link" href="#replay-demos">Explore past results</a>
+          <a class="board-text-link" href="#replay-demos">Replay past results</a>
         </header>
         <section class="board-feature" id="featured-pick" aria-label="Featured prediction" hidden></section>
 
@@ -174,18 +174,34 @@
           </div>
           <p class="inline-message" id="proof-status" role="status"></p>
           <p class="muted">The account records publisher agreements. Checking whether external evidence answers the question requires the agreed source.</p>
-          <details class="sources" id="publish-report" hidden><summary>Submit a publisher report</summary><div class="field"><label for="report-outcome">Verdict</label><select id="report-outcome"><option value="yes">Yes</option><option value="no">No</option><option value="void">Void</option></select></div><button id="publish-proof" type="button" class="button quiet">Sign report with reviewed evidence</button></details>
-          <div class="controls"><button id="close-market" type="button" class="button quiet">Close after reporting ends</button><button id="download-proof" type="button" class="button quiet" disabled>Download matching proof bundle</button></div>
+          <details class="sources" id="publish-report" hidden>
+            <summary>Submit a publisher report</summary>
+            <p id="board-report-guidance" class="board-commitment-note" role="status" hidden></p>
+            <div class="field"><label for="report-outcome">Verdict</label><select id="report-outcome"><option value="yes">Yes</option><option value="no">No</option><option value="void">Void</option></select></div>
+            <button id="publish-proof" type="button" class="button quiet">Sign report with reviewed evidence</button>
+          </details>
+          <div class="controls">
+            <button id="close-market" type="button" class="button quiet">Close after reporting ends</button>
+            <button id="download-proof" type="button" class="button quiet" disabled>Download matching proof bundle</button>
+            <a id="share-event-settlement" class="button quiet" hidden>Share event settlement</a>
+          </div>
         </div>
       </article>
     </section>
     </div>
     <div data-board-view="devnet">
-      <header class="board-intro" id="devnet">
-        <div><h1 tabindex="-1">Devnet lab</h1><p>Test SOL only · No cash value or prizes</p></div>
-        <button class="button primary" id="wallet-button" type="button">Connect wallet</button>
+      <header class="board-intro board-devnet-intro" id="devnet">
+        <div>
+          <h1 tabindex="-1">Devnet lab</h1>
+          <p>Peer-to-peer wagers on Solana. Test SOL only · No cash value or prizes</p>
+        </div>
+        <div class="board-devnet-actions">
+          <a class="button quiet" href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL</a>
+          <button class="button primary" id="wallet-button" type="button">Connect wallet</button>
+        </div>
       </header>
       <nav class="board-local-nav" aria-label="Devnet tools">
+        <a href="#picks">Find a real event</a>
         <a href="#wagers">Public wagers</a>
         <a href="#catalog">Create</a>
         <a href="#invite">Open an invite</a>
@@ -238,6 +254,7 @@
       <article class="panel editor" id="create" hidden>
         <div class="section-head"><h2>Wager ticket</h2><a class="button quiet" href="#picks">Back to picks</a></div>
         <p class="muted" id="draft-source"></p>
+        <p class="board-draft-funding"><strong>Test SOL only</strong><a href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a></p>
         <form id="market-form" class="wager-form">
           <div class="wager-fields">
           <div class="field"><label for="market-question">Yes or No question</label><input required id="market-question" maxlength="280"></div>
@@ -263,6 +280,7 @@
           <div class="field"><label for="market-opponent">Invitee wallet</label><input id="market-opponent" maxlength="44" spellcheck="false" autocomplete="off" placeholder="Solana address"></div>
           <details class="sources" open><summary>Deadlines and publishers</summary>
             <p class="muted" id="challenge-deadlines" hidden></p>
+            <p id="board-wager-deadlines" class="board-commitment-note" hidden></p>
             <div id="relative-deadlines">
             <div class="form-grid">
               <div class="field"><label for="market-accept">Set the on-chain acceptance deadline</label><select id="market-accept" aria-describedby="invite-lifetime"><option value="750">About 5 minutes</option><option value="2250" selected>About 15 minutes</option><option value="9000">About 1 hour</option></select></div>
@@ -429,7 +447,8 @@
   </footer>
   <dialog id="wallet-dialog" aria-labelledby="wallet-title">
     <header class="dialog-header"><h2 id="wallet-title">Connect a wallet</h2><button type="button" id="wallet-close" class="close" aria-label="Close">×</button></header>
-    <p class="muted">Choose a Solana Wallet Standard wallet with devnet enabled. <a href="https://faucet.solana.com/" target="_blank" rel="noopener noreferrer">Get free devnet test SOL</a>.</p>
+    <p class="muted">Choose a Solana Wallet Standard wallet with devnet enabled.</p>
+    <p class="board-wallet-faucet"><a class="button quiet" href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a></p>
     <div id="wallet-list" class="wallet-list"></div><p class="inline-message" id="wallet-error" role="status" hidden></p>
   </dialog>
 </body>

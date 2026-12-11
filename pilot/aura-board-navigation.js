@@ -11,7 +11,7 @@ function readLocation() {
   if (new URLSearchParams(fragment).has('invite')) return { view: 'devnet' };
   if (['top', 'main-content'].includes(fragment)) return { view: activeView ?? 'picks', target };
   if (url.searchParams.has('market')) return { view: 'evidence' };
-  if (url.searchParams.has('challenge')) return { view: 'devnet' };
+  if (url.searchParams.has('challenge') || url.searchParams.has('event')) return { view: 'devnet' };
   return { view: 'picks' };
 }
 
