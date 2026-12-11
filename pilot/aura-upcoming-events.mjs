@@ -1,5 +1,5 @@
 import { civicsEvent } from './aura-upcoming-civics.mjs';
-import { sportsEvent } from './aura-upcoming-sports.mjs';
+import { openFootballEvents, sportsEvent } from './aura-upcoming-sports.mjs';
 import { weatherEvent } from './aura-upcoming-weather.mjs';
 import { pancEventForDate } from './aura-rolling-weather.mjs';
 import { usgsEventForDate } from './aura-rolling-usgs.mjs';
@@ -10,6 +10,8 @@ import { findStateWeatherEvent, stateWeatherDue, stateWeatherPicks } from './aur
 export const upcomingEvents = [sportsEvent, weatherEvent, civicsEvent];
 
 const dayMs = 86_400_000;
+const sportsWindowMs = 14 * dayMs;
+const leagueFixtureById = new Map(openFootballEvents.map(event => [event.id, event]));
 const families = [
   { prefix: 'panc-daily-', first: '2026-12-15', last: '2026-12-19', ahead: 6, history: 7, build: pancEventForDate },
   { prefix: 'usgs-weekly-', first: '2026-12-21', ahead: 15, history: 23, weekday: 1, build: usgsEventForDate },
@@ -28,7 +30,7 @@ function eventForDate(family, day) {
 }
 
 export function findUpcomingEvent(id) {
-  const known = upcomingEvents.find(event => event.id === id);
+  const known = upcomingEvents.find(event => event.id === id) ?? leagueFixtureById.get(id);
   if (known) return known;
   if (typeof id !== 'string') return null;
   if (id.startsWith('weather-us-')) return findStateWeatherEvent(id);
@@ -60,7 +62,8 @@ export function upcomingPickEvents(now = Date.now()) {
     const recent = events.filter(event => now >= Date.parse(event.closesAt)).slice(-1);
     return [...open, ...recent];
   });
-  const events = [...upcomingEvents, ...rolling, ...stateWeatherPicks(now)];
+  const leaguePicks = openFootballEvents.filter(event => Math.abs(Date.parse(event.closesAt) - now) <= sportsWindowMs);
+  const events = [...upcomingEvents, ...leaguePicks, ...rolling, ...stateWeatherPicks(now)];
   const open = events.filter(event => now < Date.parse(event.closesAt)).sort((left, right) =>
     Date.parse(left.closesAt) - Date.parse(right.closesAt));
   const closed = events.filter(event => now >= Date.parse(event.closesAt)).sort((left, right) =>
@@ -71,5 +74,7 @@ export function upcomingPickEvents(now = Date.now()) {
 export function collectableUpcomingEvents(now = Date.now()) {
   const due = families.flatMap(family => windowEvents(family, now, -family.history, 0))
     .filter(event => now >= Date.parse(event.resolvesAfter) && now <= Date.parse(event.captureThrough));
-  return [...upcomingEvents, ...due, ...stateWeatherDue(now)];
+  const leagueDue = openFootballEvents.filter(event => now >= Date.parse(event.resolvesAfter) &&
+    now <= Date.parse(event.captureThrough));
+  return [...upcomingEvents, ...leagueDue, ...due, ...stateWeatherDue(now)];
 }

@@ -71,7 +71,10 @@ function element(tag, text, className) {
 }
 
 const board = document.getElementById('headline-picks');
+const spotlight = document.getElementById('pick-spotlight');
 const featuredBoard = document.getElementById('featured-pick');
+const closingSoon = document.getElementById('pick-closing');
+const closingList = document.getElementById('pick-closing-list');
 const categories = document.getElementById('pick-categories');
 const statusView = document.getElementById('pick-status-view');
 const pickCount = document.getElementById('pick-count');
@@ -249,11 +252,13 @@ function evidenceReplayForm({ label, publisher, rule, archiveLimit, verify }) {
 
 const categoryOf = headline => headline.category === 'Markets' ? 'Economy' : headline.category;
 const pickIsOpen = headline => Date.now() < Date.parse(headline.closesAt);
+const displayQuestion = headline => temperatureDisplay(headline.event)?.question ?? headline.question;
 
 function pickCard(headline) {
   const { id, closesAt, source, sourceUrl, rule } = headline;
+  const category = categoryOf(headline);
   const temperature = temperatureDisplay(headline.event);
-  const question = temperature?.question ?? headline.question;
+  const question = displayQuestion(headline);
   const labels = temperature ? temperatureSideLabels : sideLabels;
   const storageId = headline.termsSha256 ? `${id}:${headline.termsSha256}` : id;
   let pick = getSavedPick(storageId);
@@ -261,6 +266,7 @@ function pickCard(headline) {
   const isOpen = () => Date.now() < closeTime;
   const card = element('article', '', 'headline-pick board-event');
   card.id = id;
+  card.dataset.marketCategory = category;
   card.classList.toggle('shared-pick', id === openedId);
   const heading = element('h3', question);
   heading.id = `${id}-question`;
@@ -330,9 +336,11 @@ function pickCard(headline) {
   const upcomingReplay = headline.event && upcomingReplayControls(headline.event, headline.termsSha256, labels);
   if (upcomingReplay) resolution.append(upcomingReplay.section);
   const state = headline.event?.ruleData.state;
-  const category = categoryOf(headline);
   const copy = element('div', '', 'board-event-copy');
-  copy.append(element('p', state ? `${category} · ${state}` : category, 'headline-category'), heading);
+  const label = state ? `${category} · ${state}` : category === 'Sports' && headline.event?.ruleData.league
+    ? 'Sports · Premier League' : category;
+  copy.append(element('p', label, 'headline-category'), heading);
+  copy.append(element('p', source, 'board-feature-source'));
   if (temperature) {
     const note = element('p', temperature.note, 'headline-shared');
     note.id = `${id}-temperature-rule`;
@@ -358,18 +366,15 @@ function pickCard(headline) {
 
   function updateQuote() {
     if (!offerLine) return;
-    offerLine.hidden = devnet.hidden;
+    const { quote } = currentOfferQuote(id, headline.termsSha256);
+    offerLine.hidden = devnet.hidden || !quote;
     if (offerLine.hidden) return;
-    const { status, quote } = currentOfferQuote(id, headline.termsSha256);
-    const odds = quote && quoteMoneyline(quote);
-    const line = odds && temperature
+    const odds = quoteMoneyline(quote);
+    const line = temperature
       ? odds.replace('Yes ', labels.yes + ' ').replace(' / No ', ' / ' + labels.no + ' ')
       : odds;
-    const text = quote ? 'Signed test odds · ' + line : ({
-      loading: 'Checking signed test odds…', none: 'No signed test quote', unavailable: 'Signed test odds unavailable',
-    })[status];
+    const text = 'Signed test odds · ' + line;
     if (offerLine.textContent !== text) offerLine.textContent = text;
-    offerLine.dataset.status = status;
   }
 
   function update() {
@@ -443,6 +448,31 @@ function entryFor(topic) {
   return cards.get(topic.id);
 }
 
+function firstByCategory(topics) {
+  const leading = new Map();
+  for (const topic of topics) {
+    const category = categoryOf(topic);
+    if (!leading.has(category)) leading.set(category, topic);
+  }
+  return [...leading.values()];
+}
+
+function closingPick(topic) {
+  const category = categoryOf(topic);
+  const item = element('li', '');
+  const link = element('a', '', 'board-closing-link');
+  link.href = pickLink(topic).href;
+  const time = element('time', dateFormat.format(Date.parse(topic.closesAt)));
+  time.dateTime = topic.closesAt;
+  const label = element('span', '', 'board-closing-meta');
+  label.append(element('span', category, 'headline-category'), time);
+  const arrow = element('span', '', 'board-link-arrow');
+  arrow.setAttribute('aria-hidden', 'true');
+  link.append(label, element('span', displayQuestion(topic), 'board-closing-question'), arrow);
+  item.append(link);
+  return item;
+}
+
 async function renderPicks() {
   const request = ++renderRequest;
   const preceding = [...await scheduledHeadlines(), ...headlines];
@@ -462,18 +492,30 @@ async function renderPicks() {
   const lead = opened ?? (activeCategory === 'All' && statusView.value === 'open'
     ? matches.find(topic => categoryOf(topic) === 'Space weather') ?? matches[0]
     : undefined);
-  const rows = matches.filter(topic => topic.id !== lead?.id);
+  const remaining = matches.filter(topic => topic.id !== lead?.id);
+  const unfiltered = activeCategory === 'All' && statusView.value === 'open';
+  const leading = unfiltered ? firstByCategory(remaining) : [];
+  const soon = lead && !opened ? leading.slice(0, 3) : [];
+  const rows = [...new Set([...leading, ...remaining])];
   firstHiddenId = rows[firstPageSize]?.id;
   const visibleRows = showAllRows ? rows : rows.slice(0, firstPageSize);
-  const nextKey = [activeCategory, statusView.value, lead?.id, rows.length, ...visibleRows.map(topic => topic.id)].join(',');
+  const nextKey = JSON.stringify([activeCategory, statusView.value, lead?.id, rows.length,
+    visibleRows.map(topic => topic.id), soon.map(topic => topic.id)]);
   if (nextKey === renderedKey) return;
   if (openedId && !opened) status.textContent = 'This pick link is invalid.';
   if (opened?.event && sharedSide && url.searchParams.get('terms') !== opened.termsSha256) {
     status.textContent = 'This shared pick uses a different rule fingerprint.';
   }
   const focus = document.activeElement;
-  const focusInRows = board.contains(focus) || featuredBoard.contains(focus);
+  const focusInRows = board.contains(focus) || spotlight.contains(focus);
+  spotlight.hidden = !lead;
   featuredBoard.hidden = !lead;
+  closingSoon.hidden = !soon.length;
+  const nextClosingIds = soon.map(topic => topic.id).join(',');
+  if (closingList.dataset.picks !== nextClosingIds) {
+    closingList.dataset.picks = nextClosingIds;
+    closingList.replaceChildren(...soon.map(closingPick));
+  }
   if (lead) {
     const { card } = entryFor(lead);
     if (card.parentElement !== featuredBoard) featuredBoard.replaceChildren(card);
@@ -484,7 +526,8 @@ async function renderPicks() {
   if (rowNodes.length !== board.children.length || rowNodes.some((card, index) => card !== board.children[index])) {
     board.replaceChildren(...rowNodes);
   }
-  pickListTitle.textContent = { open: 'Upcoming picks', closed: 'Closed picks', all: 'All picks' }[statusView.value];
+  const qualifier = activeCategory === 'Sports' ? ' sports' : '';
+  pickListTitle.textContent = ({ open: 'Upcoming', closed: 'Closed', all: 'All' }[statusView.value]) + qualifier + ' picks';
   pickCount.textContent = `${rows.length} ${rows.length === 1 ? 'pick' : 'picks'}`;
   pickEmpty.hidden = rows.length !== 0;
   pickEmpty.textContent = lead && matches.length ? 'The current pick is featured above.' : 'No picks match these filters.';

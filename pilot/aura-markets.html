@@ -43,37 +43,46 @@
       <section id="picks" aria-labelledby="picks-title">
         <header class="board-intro board-picks-intro">
           <div>
-            <h1 id="picks-title" tabindex="-1">Aura’s devnet beta is open</h1>
-            <p>Make a free pick or test a wager with test SOL.</p>
+            <h1 id="picks-title" tabindex="-1">Make your call.</h1>
+            <p>Pick a side on real events. See the source behind each result.</p>
           </div>
-          <a class="board-text-link" href="#replay-demos">Replay past results</a>
+          <div class="board-picks-links">
+            <a class="board-beta-link" href="#devnet">Devnet beta is open <span class="board-link-arrow" aria-hidden="true"></span></a>
+            <a class="board-text-link" href="#replay-demos">Replay a result <span class="board-link-arrow" aria-hidden="true"></span></a>
+          </div>
         </header>
-        <section class="board-feature" id="featured-pick" aria-label="Featured prediction" hidden></section>
-
-        <div class="board-toolbar">
-          <div class="board-categories" id="pick-categories" role="group" aria-label="Filter by category"></div>
-          <div class="board-selectors">
-            <div class="field" id="weather-filter">
-              <label for="weather-state">Weather location</label>
-              <select id="weather-state">
-                <option value="featured">Featured states</option>
-                <option value="all">All 50 states</option>
-              </select>
-            </div>
-            <div class="field" id="pick-status-filter">
-              <label for="pick-status-view">Status</label>
-              <select id="pick-status-view">
-                <option value="open">Open picks</option>
-                <option value="closed">Closed picks</option>
-                <option value="all">All picks</option>
-              </select>
-            </div>
-          </div>
+        <div class="board-spotlight" id="pick-spotlight" hidden>
+          <section class="board-feature" id="featured-pick" aria-label="Featured prediction" hidden></section>
+          <aside class="board-closing" id="pick-closing" aria-labelledby="pick-closing-title" hidden>
+            <h2 id="pick-closing-title">Closing soon</h2>
+            <ul id="pick-closing-list"></ul>
+          </aside>
         </div>
+
         <section class="board-list-section" aria-labelledby="pick-list-title">
           <div class="board-list-heading">
             <h2 id="pick-list-title" tabindex="-1">Upcoming picks</h2>
             <p class="board-results" id="pick-count" role="status"></p>
+          </div>
+          <div class="board-toolbar">
+            <div class="board-categories" id="pick-categories" role="group" aria-label="Filter by category"></div>
+            <div class="board-selectors">
+              <div class="field" id="weather-filter">
+                <label for="weather-state">Weather location</label>
+                <select id="weather-state">
+                  <option value="featured">Featured states</option>
+                  <option value="all">All 50 states</option>
+                </select>
+              </div>
+              <div class="field" id="pick-status-filter">
+                <label for="pick-status-view">Status</label>
+                <select id="pick-status-view">
+                  <option value="open">Open picks</option>
+                  <option value="closed">Closed picks</option>
+                  <option value="all">All picks</option>
+                </select>
+              </div>
+            </div>
           </div>
           <p id="pick-empty" class="board-empty" hidden></p>
           <div class="board-event-list" id="headline-picks"></div>
