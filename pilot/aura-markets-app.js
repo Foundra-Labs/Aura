@@ -14,6 +14,7 @@ import { upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { currentOfferQuote, publishOfferQuote, watchOfferQuotes } from './aura-live-quote-feed.mjs';
 import { temperatureDisplay, temperatureRuleText, temperatureSideLabels } from './aura-temperature-display.mjs';
 import { makeWalletReplyLink, makeWalletRequestLink, readWalletRequestLink } from './aura-wallet-request-link.mjs';
+import { devnetReporterRosterPath, parseDevnetReporterRoster } from './aura-reporter-roster.mjs';
 
 const el = id => document.getElementById(id);
 const value = id => el(id).value.trim();
@@ -26,6 +27,9 @@ let awaitingInitialStakes = false;
 let draftRevision = 0;
 let reviewOnConnect;
 let automaticPublisherOwner;
+let listedReporterGroup;
+let selectedReporterGroup;
+let reporterLookup;
 let walletRequest;
 let requestMaker;
 let outgoing;
@@ -84,6 +88,7 @@ const wallet = createWalletAccess(() => {
   }
   el('draft-connect-wallet').hidden = Boolean(address);
   restoreSavedPublishers(address);
+  syncReporterGroup();
   updatePublisherLabel();
   updateWalletReply();
   el('publish-report').hidden = settlement?.record.status !== 'funded' ||
@@ -171,6 +176,7 @@ function selectTemplate(selected, question = selected.question) {
   boardTermsHash = undefined;
   awaitingInitialStakes = false;
   requestMaker = undefined;
+  resetReporterGroup();
   el('draft-wallet-request').hidden = true;
   el('request-invitee-wallet').hidden = true;
   el('draft-free-pick').hidden = true;
@@ -233,6 +239,7 @@ function selectBoardEvent(event) {
   el('market-target').readOnly = true;
   el('market-target').value = temperatureRuleText(event);
   el('draft-source').textContent = `Locked source · ${event.sourceLabel}`;
+  void loadReporterGroup(event);
   const freePick = el('draft-free-pick');
   freePick.href = `/markets/?${new URLSearchParams({ pick: event.id })}#picks`;
   freePick.hidden = false;
@@ -414,6 +421,65 @@ function fillPublishers(addresses) {
   updatePublisherLabel();
 }
 
+function reporterGroupAvailable(group) {
+  if (!group || !boardEventOpen(boardEvent) || Date.now() >= Date.parse(group.expiresAt)) return false;
+  const bettors = [wallet.account?.address, value('market-opponent')];
+  return group.reporters.every(address => !bettors.includes(address));
+}
+
+function syncReporterGroup() {
+  const available = reporterGroupAvailable(listedReporterGroup);
+  if (selectedReporterGroup && !available) {
+    selectedReporterGroup = undefined;
+    fillPublishers([]);
+    discardDraftReview();
+  }
+  const use = el('draft-use-reporter-group');
+  use.hidden = !available || Boolean(selectedReporterGroup);
+  if (available) use.textContent = `Use reporters from ${listedReporterGroup.label}`;
+  el('remember-reporters-choice').hidden = Boolean(selectedReporterGroup);
+  const message = selectedReporterGroup
+    ? `Result reporters provided by ${selectedReporterGroup.label}. Both bettors agree to the three listed wallets before funding.` : '';
+  if (el('draft-reporter-group-note').textContent !== message) notice('draft-reporter-group-note', message);
+}
+
+function resetReporterGroup() {
+  reporterLookup?.abort();
+  listedReporterGroup = undefined;
+  syncReporterGroup();
+}
+
+function useReporterGroup() {
+  if (!reporterGroupAvailable(listedReporterGroup)) return;
+  automaticPublisherOwner = undefined;
+  selectedReporterGroup = listedReporterGroup;
+  fillPublishers(selectedReporterGroup.reporters);
+  discardDraftReview();
+  notice('draft-roster-notice');
+  syncReporterGroup();
+}
+
+async function loadReporterGroup(event) {
+  if (!boardEventOpen(event)) return;
+  const lookup = new AbortController();
+  reporterLookup = lookup;
+  try {
+    const response = await fetch(`${devnetReporterRosterPath}?${new URLSearchParams({ event: event.id })}`, {
+      signal: AbortSignal.any([lookup.signal, AbortSignal.timeout(4_000)]),
+      cache: 'no-store',
+      redirect: 'error',
+    });
+    if (!response.ok) return;
+    const group = parseDevnetReporterRoster(await response.json(), event.id);
+    if (lookup.signal.aborted || boardEvent !== event || !group) return;
+    listedReporterGroup = group;
+    if (!publisherRoster().length && !publisherFields.some(id => value(id))) useReporterGroup();
+    syncReporterGroup();
+  } catch { /* Keep custom reporting available when there is no verified listing. */ }
+}
+
+el('draft-use-reporter-group').addEventListener('click', useReporterGroup);
+
 function restoreSavedPublishers(maker) {
   if (automaticPublisherOwner && automaticPublisherOwner !== maker) {
     automaticPublisherOwner = undefined;
@@ -421,10 +487,12 @@ function restoreSavedPublishers(maker) {
   }
   const saved = readLocal(publishersKey);
   el('remember-publishers').checked = Boolean(maker && saved?.maker === maker);
-  if (!maker || saved?.maker !== maker || publisherRoster().length || publisherFields.some(id => value(id))) return;
+  const customAddresses = !selectedReporterGroup && (publisherRoster().length || publisherFields.some(id => value(id)));
+  if (!maker || saved?.maker !== maker || customAddresses) return;
   try {
     const bettors = [maker, value('market-opponent')].filter(Boolean);
     checkPublishers(saved.addresses, bettors);
+    selectedReporterGroup = undefined;
     fillPublishers(saved.addresses);
     automaticPublisherOwner = maker;
     notice('draft-roster-notice', 'Restored your saved reporters. Confirm them before signing.');
@@ -432,6 +500,7 @@ function restoreSavedPublishers(maker) {
 }
 
 function rememberPublishers(maker, addresses) {
+  if (selectedReporterGroup) return;
   if (el('remember-publishers').checked) writeLocal(publishersKey, { maker, addresses });
   else if (readLocal(publishersKey)?.maker === maker) writeLocal(publishersKey, null);
 }
@@ -441,7 +510,9 @@ function applyDraftPublishers() {
   const bettors = new Set([wallet.account?.address, value('market-opponent')].filter(Boolean));
   checkPublishers(publishers, [...bettors]);
   automaticPublisherOwner = undefined;
+  selectedReporterGroup = undefined;
   fillPublishers(publishers);
+  syncReporterGroup();
   notice('draft-roster-notice', 'Three reporters added.');
 }
 
@@ -495,7 +566,7 @@ el('request-invitee-wallet').addEventListener('click', event => void action(even
   const yes = stake('market-yes-stake');
   const no = stake('market-no-stake');
   const current = publisherFields.map(value);
-  const publishers = new Set([maker, ...current]).size === 4 && current.every(isParticipant) ? current : [];
+  const publishers = !selectedReporterGroup && new Set([maker, ...current]).size === 4 && current.every(isParticipant) ? current : [];
   requireValue(writeLocal(walletRequestKey, { requestId, eventId: boardEvent.id, maker,
     yes: String(yes), no: String(no), publishers }), 'This browser could not save the request. Paste the invitee’s wallet address to continue.');
   el('wallet-request-link').value = makeWalletRequestLink(location.origin, { eventId: boardEvent.id, requestId });
@@ -613,6 +684,7 @@ el('market-form').addEventListener('input', event => {
   }
   if (event.target.id === 'draft-publisher-roster') {
     automaticPublisherOwner = undefined;
+    selectedReporterGroup = undefined;
     notice('draft-roster-notice');
     const publishers = publisherRoster();
     if (publishers.length === 3 && publishers.every(isParticipant)) {
@@ -621,10 +693,12 @@ el('market-form').addEventListener('input', event => {
     }
   } else if (publisherFields.includes(event.target.id)) {
     automaticPublisherOwner = undefined;
+    selectedReporterGroup = undefined;
     el('draft-publisher-roster').value = publisherFields.map(value).filter(Boolean).join('\n');
     notice('draft-roster-notice');
   }
   if (event.target.id === 'market-opponent') requestMaker = undefined;
+  syncReporterGroup();
   updatePublisherLabel();
   if (['market-yes-stake', 'market-no-stake'].includes(event.target.id)) updateDraftPayoff();
 });
@@ -641,6 +715,7 @@ el('match-stakes').addEventListener('click', event => void action(event.currentT
 el('market-form').addEventListener('submit', event => {
   event.preventDefault();
   void action(event.submitter, 'draft-notice', async () => {
+    syncReporterGroup();
     awaitingInitialStakes = false;
     discardDraftReview();
     const revision = draftRevision;
@@ -697,8 +772,9 @@ el('market-form').addEventListener('submit', event => {
     const quote = await chain.quote(market);
     // Discard a quote obtained while the user was editing the offer.
     if (revision !== draftRevision || wallet.account?.address !== yesWallet) return;
-    outgoing = { invite, market, quote, publicQuote };
-    details(el('offer-essentials'), reviewEssentials(market, quote, true));
+    outgoing = { invite, market, quote, publicQuote, reporterGroup: selectedReporterGroup };
+    details(el('offer-essentials'), [...reviewEssentials(market, quote, true),
+      ...(selectedReporterGroup ? [['Reporter group', selectedReporterGroup.label]] : [])]);
     details(el('market-commitments'), reviewFields(market, quote));
     el('market-review').hidden = false;
     el('sign-offer').textContent = 'Agree and sign invite';
@@ -718,6 +794,7 @@ el('sign-offer').addEventListener('click', event => void action(event.currentTar
   }
   const approval = await chain.approve(review.market, review.quote, (transaction, payer) => {
     requireValue(outgoing === review, 'Review and agree to the current odds before signing.');
+    requireValue(!review.reporterGroup || reporterGroupAvailable(review.reporterGroup), 'The listed reporters are no longer available for a new invite. Review the reporter wallets again.');
     return wallet.sign(transaction, payer);
   }, true);
   if (outgoing !== review) return;
@@ -1197,6 +1274,7 @@ function applyWalletReply(link, event) {
       fillPublishers(saved.publishers);
     }
     updatePublisherLabel();
+    syncReporterGroup();
     const ticket = new URL(location.href);
     ticket.hash = 'create';
     history.replaceState(history.state, '', ticket);

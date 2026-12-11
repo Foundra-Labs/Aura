@@ -339,6 +339,7 @@
           </div>
           <details class="sources ticket-publishers" id="draft-publisher-settings">
             <summary>Result reporters <span class="ticket-publisher-status" id="draft-publisher-label">0 of 3 added</span></summary>
+            <button id="draft-use-reporter-group" class="button quiet" type="button" hidden></button>
             <div class="field">
               <label for="draft-publisher-roster">Reporter wallet addresses</label>
               <p class="muted" id="draft-roster-help">One data source is enough. Three separate devnet wallets agree to report on that source. Two matching reports decide the payout.</p>
@@ -352,8 +353,9 @@
               <summary>Edit addresses individually</summary>
               <div id="market-publishers"></div>
             </details>
-            <label class="odds-consent ticket-remember"><input id="remember-publishers" type="checkbox"><span>Remember these reporters on this device</span></label>
+            <label class="odds-consent ticket-remember" id="remember-reporters-choice"><input id="remember-publishers" type="checkbox"><span>Remember these reporters on this device</span></label>
           </details>
+          <p class="muted" id="draft-reporter-group-note" role="status" hidden></p>
           <div class="ticket-deadlines">
             <p class="muted" id="challenge-deadlines" hidden></p>
             <p id="board-wager-deadlines" class="board-commitment-note" hidden></p>

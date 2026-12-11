@@ -81,6 +81,12 @@ Aura address lookups report `fresh` when the finalized account is read successfu
 
 The unfiltered example route can return a cached `stale` snapshot. The hosted Pages archive can serve the bundled example when live verification fails, including for an address lookup of that exact market. That response has `status: archived` and gives the release verification time in `observedAt`. Use `npm run verify:aura-market-example` with historical devnet RPC to reproduce the example's finalized transactions, balance changes, and original block evidence.
 
+## List a devnet reporting group
+
+Aura Pages reads `AURA_DEVNET_REPORTER_ROSTER` as public JSON. Set `format` to `foundra-aura/devnet-reporter-roster/v1`, `network` to `solana:devnet`, and `program` to the pinned address in `pilot/aura-market-deployment.js`. Supply the group's public `label`, three distinct devnet public addresses in the `reporters` array, the exact covered registry IDs in `eventIds`, and an ISO UTC `expiresAt` including milliseconds. The local direct server accepts the same environment variable. The listing returns public fields only. An absent, expired, malformed or out-of-scope configuration supplies no defaults.
+
+Before listing a group, verify that all three operators control their named wallets and agree to report during the covered events' windows. Rehearse one funded test wager with two separately run replays of the exact archive and confirm the matching evidence hash and finalized payout. Check `GET /api/aura-devnet-reporters?event=EVENT_ID` for the covered event. The listing adds convenience at draft time. Operators still submit their reports separately, and the program accepts two matching reports from the three wallets. Listing expiry stops new prefills while already signed terms retain their chosen wallets.
+
 ## Match a wager and run the keeper
 
 In a custom draft, expand **Match stake limits** to quote an exact split for a target payout under both entered stake caps. Review the proposed odds and both stakes before signing. The certified quote instruction runs independently in LiteSVM. Devnet funding uses the pinned v3 two-wallet program.

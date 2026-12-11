@@ -3,6 +3,7 @@ import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
 import { createOfferVerifier } from './aura-verify-offer.mjs';
+import { devnetReporterRosterPath, serveDevnetReporterRoster } from './aura-reporter-roster.mjs';
 
 let gateway;
 let quoteGateway;
@@ -14,6 +15,7 @@ function response(body, status = 200) {
 export default {
   async fetch(request, env) {
     const { pathname: path, search } = new URL(request.url);
+    if (path === devnetReporterRosterPath) return serveDevnetReporterRoster(request, env.AURA_DEVNET_REPORTER_ROSTER);
     if (path === offerQuotesPath) {
       const db = env.AURA_OFFER_QUOTES;
       const heliusApiKey = env.AURA_HELIUS_API_KEY;
