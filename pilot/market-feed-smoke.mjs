@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { listSourceMarkets, readSourceEvidence } from './market-sources.mjs';
 import { createMarketFeedRoutes, enabledMarketSources, marketFeedPaths } from './market-feed-routes.mjs';
+import { upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
 import { marketTerms, templates } from './aura-market-catalog.js';
 import { liveChallengeFeed, liveChallenges } from './aura-live-challenges.js';
 import { sameVenueTerms, venueSchedule } from './market-source-pin.js';
@@ -14,7 +15,7 @@ const example = JSON.parse(readFileSync(new URL('./aura-market-example.json', im
 assert.equal(guide.program.address, PROOF_MARKET_PROGRAM);
 assert.equal(guide.program.binarySha256, PROOF_MARKET_BINARY_SHA256);
 assert.equal(guide.example.market, example.market);
-assert.deepEqual(new Set(guide.readEndpoints.map(endpoint => endpoint.path)), marketFeedPaths);
+assert.deepEqual(new Set(guide.readEndpoints.map(endpoint => endpoint.path)), new Set([...marketFeedPaths, upcomingEvidencePath]));
 
 const boardRequest = new Request('https://example.test/api/aura-wagers');
 const emptyBoard = createMarketFeedRoutes({ fetchImpl: () => assert.fail('An empty board must not query RPC.') });
