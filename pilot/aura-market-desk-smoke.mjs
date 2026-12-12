@@ -36,6 +36,12 @@ assert.match(builtMarkets, /Yes received 0\.0004 test SOL/);
 assert.ok(builtMarkets.includes(`the finalized Solana block held ${demo.verification.source.count} transactions`));
 assert.ok(builtMarkets.includes(`https://explorer.solana.com/tx/${demo.verification.close.signature}?cluster=devnet`));
 assert.equal(createHash('sha256').update(demo.evidenceDocument).digest('hex'), demo.verification.evidenceSha256);
+const replayPath = 'markets/replay/aura-noaa-correction-v1.tgz';
+const replayPackage = readFileSync(new URL(`../build/direct-site/${replayPath}`, import.meta.url));
+const replayChecksum = readFileSync(new URL(`../build/direct-site/${replayPath}.sha256`, import.meta.url), 'utf8');
+assert.equal(replayChecksum, `${createHash('sha256').update(replayPackage).digest('hex')}  aura-noaa-correction-v1.tgz\n`);
+assert.match(builtMarkets, /id="noaa-correction"[^]*Simulation · Test SOL only/);
+assert.ok(builtMarkets.includes(`--package=https://markets.foundraaura.com/${replayPath} -- aura-noaa-correction`));
 const guide = JSON.parse(readFileSync(new URL('../build/direct-site/methodology/agent-guide.json', import.meta.url), 'utf8'));
 assert.equal(guide.network, 'solana:devnet');
 assert.deepEqual(guide.valuePolicy, {

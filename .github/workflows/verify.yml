@@ -65,6 +65,8 @@ jobs:
           npm run check:aura-binary
           npm run test:aura-proof-market
           npm run test:aura-market-desk
+          npm run verify:noaa-correction
+          node scripts/package-noaa-correction.mjs --check
           npm run check:aura-oracle
           npm run build:aura-block-oracle
           lake env lean --run AuraOracleExplorer.lean --check-evaluator-elf build/aura-block-oracle.so

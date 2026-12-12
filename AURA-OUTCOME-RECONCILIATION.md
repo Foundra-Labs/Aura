@@ -25,6 +25,27 @@ The free board replays responses saved from the locked HTTPS source. Replay chec
 
 In the existing devnet contract, any two of three committed publisher keys can settle a wager by matching the verdict and evidence digest. The contract checks signer authority and agreement. It has no evidence replay, dissent veto, or challenge period. If no pair agrees by the report deadline, the contract refunds both stakes on close. [Aura contract and proof scope](AURA-PROOF-MARKET.md)
 
+## Replay an Anchorage observation correction
+
+Run the versioned package on macOS or Linux with Node.js 24 or later. npm downloads the package and its pinned dependencies. The replay then runs locally. [Public replay](https://markets.foundraaura.com/markets/#noaa-correction)
+
+```sh
+npm exec --yes --ignore-scripts --package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v1.tgz -- aura-noaa-correction
+```
+
+With Node.js 24, dependencies installed via `npm ci`, and the certified ELF built via `npm run build:aura-proof-market`, run `npm run --silent verify:noaa-correction`. The offline command checks the ELF hash, funds four local LiteSVM markets with ephemeral wallets, and replays the two synthetic snapshots through Aura's collector, receipt verifier and reporting client. It prints the verdict, signed report digests, and both observed wallet balances before and after each close. Transaction signatures refer to the local simulation.
+
+Both wallets fund against the same pinned terms before the script reads either snapshot. The locked PANC rule uses the first valid capture within the collection window and resolves Yes at −5.0 °C or above. The [synthetic original](fixtures/noaa-correction/original.json) reports −5.0 °C. The [synthetic correction](fixtures/noaa-correction/correction.json) reports −5.1 °C for the same observation.
+
+| Rehearsal case | Close status | Yes wallet credit | No wallet credit |
+| --- | --- | ---: | ---: |
+| The original is archived and the later correction leaves that archive intact | Yes paid | 400,000 | 0 |
+| The original is unavailable and the correction is the first valid capture at the inclusive deadline | No paid | 0 | 400,000 |
+| Two reporters use different valid editions and the third abstains | No quorum, refunded | 120,000 | 280,000 |
+| The only response finishes one millisecond after the collection deadline | No quorum, refunded | 120,000 | 280,000 |
+
+Credits are in test lamports. The rehearsal checks retained rent and funding and closing fees separately. The fixture clock and response bodies are synthetic. In a live replay, the captured bytes and time depend on the collector. Proving which revision NOAA published first would require independent provenance. The compiled program applies publisher agreement to the signed verdicts and receipt hashes.
+
 ## Release cadence
 
 Ship one new prediction category per feature release. Each new category gets a documented permitted source, an exact forward rule, a bounded evidence window, examples for both Yes and No, and tests for missing or conflicting evidence. The first new category is **Space weather**, with NOAA's estimated three-hour planetary Kp values. The 50-state expansion gives the existing Weather category broader coverage. Use the same criteria when evaluating the next category.

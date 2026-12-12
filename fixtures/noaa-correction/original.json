@@ -1,0 +1,9 @@
+{
+  "type": "Feature",
+  "id": "https://api.weather.gov/stations/PANC/observations/2026-12-14T20:53:00+00:00",
+  "properties": {
+    "station": "https://api.weather.gov/stations/PANC",
+    "timestamp": "2026-12-14T20:53:00+00:00",
+    "rawMessage": "METAR PANC 142053Z 00000KT 10SM CLR M05/M07 A3000 RMK AO2 T10501072"
+  }
+}

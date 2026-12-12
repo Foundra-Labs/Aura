@@ -102,3 +102,24 @@ function renderReplayCard(example) {
 }
 
 document.getElementById('replay-demo-cards').replaceChildren(...examples.map(renderReplayCard));
+
+const copyReplay = document.getElementById('copy-noaa-replay');
+if (copyReplay) {
+  const command = document.getElementById('noaa-replay-command');
+  const status = document.getElementById('noaa-replay-status');
+  copyReplay.hidden = false;
+  copyReplay.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(command.textContent);
+      status.textContent = 'Replay command copied.';
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(command);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      status.textContent = 'Select and copy the replay command above.';
+    }
+    status.hidden = false;
+  });
+}
