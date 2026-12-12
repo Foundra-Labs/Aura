@@ -5,7 +5,7 @@ import { createMarketChain } from './aura-market-chain.js';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-deployment.js';
 import { DEVNET_GENESIS } from './direct-chain.js';
 import { discoverAnchorageMarket } from './aura-anchorage-discovery.mjs';
-import { anchorageEnd, anchorageEventId, anchorageReporters, runAnchorageSettlement } from './aura-anchorage-runner.mjs';
+import { anchorageEnd, anchorageEventId, anchorageReporters, anchorageStart, runAnchorageSettlement } from './aura-anchorage-runner.mjs';
 
 // Workerd provides secure Web Crypto but no browser secure-context flag. This
 // module is a private Worker entrypoint, and is never loaded by the wager UI.
@@ -13,7 +13,8 @@ if (typeof globalThis.isSecureContext === 'undefined' && crypto.subtle) {
   Object.defineProperty(globalThis, 'isSecureContext', { value: true });
 }
 
-const devnetEndpoints = ['https://api.devnet.solana.com/', 'https://explorer-api.devnet.solana.com/'];
+const devnetEndpoints = ['https://api.devnet.solana.com/', 'https://explorer-api.devnet.solana.com/',
+  'https://solana-devnet.api.onfinality.io/public'];
 const readMethods = new Set(['getGenesisHash', 'getProgramAccounts', 'getAccountInfo', 'getSlot', 'getBlockHeight',
   'getSignatureStatuses', 'getSignaturesForAddress', 'getTransaction', 'getLatestBlockhash', 'getFeeForMessage', 'getBalance']);
 const requiredMethods = new Set([...readMethods, 'sendTransaction']);
@@ -50,10 +51,18 @@ async function loadSigners({ AURA_DEVNET_ENVELOPE_KEY, AURA_DEVNET_SEALED_REPORT
   }
 }
 
-function createRequest() {
+function createRequest(heliusApiKey) {
   let id = 0;
+  let preferred;
+  let nextRequest = 0;
   const verified = new Set();
+  const endpoints = typeof heliusApiKey === 'string' && heliusApiKey.trim()
+    ? ['https://devnet.helius-rpc.com/?' + new URLSearchParams({ 'api-key': heliusApiKey.trim() }), ...devnetEndpoints]
+    : devnetEndpoints;
   async function rpc(endpoint, method, params) {
+    const waitUntil = Math.max(Date.now(), nextRequest);
+    nextRequest = waitUntil + 450;
+    if (waitUntil > Date.now()) await new Promise(resolve => setTimeout(resolve, waitUntil - Date.now()));
     const requestId = ++id;
     const response = await fetch(endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(7_000),
       headers: { 'Content-Type': 'application/json' },
@@ -66,7 +75,7 @@ function createRequest() {
   return async (method, params = []) => {
     checked(requiredMethods.has(method), 'Unexpected devnet method');
     let failure;
-    for (const endpoint of devnetEndpoints) {
+    for (const endpoint of preferred ? [preferred, ...endpoints.filter(other => other !== preferred)] : endpoints) {
       if (!verified.has(endpoint)) {
         try {
           checked(await rpc(endpoint, 'getGenesisHash', []) === DEVNET_GENESIS, 'Unexpected cluster');
@@ -76,10 +85,15 @@ function createRequest() {
           continue;
         }
       }
-      if (method === 'getGenesisHash') return DEVNET_GENESIS;
+      if (method === 'getGenesisHash') {
+        preferred = endpoint;
+        return DEVNET_GENESIS;
+      }
       if (method === 'sendTransaction') return rpc(endpoint, method, params);
       try {
-        return await rpc(endpoint, method, params);
+        const value = await rpc(endpoint, method, params);
+        preferred = endpoint;
+        return value;
       } catch (error) {
         failure = error;
       }
@@ -127,13 +141,15 @@ export class AnchorageSettlement extends DurableObject {
   async run() {
     const now = Date.now();
     if (now >= anchorageEnd) return { status: 'automation-ended' };
-    const request = createRequest();
+    const request = createRequest(this.env.AURA_HELIUS_API_KEY);
     const sql = this.ctx.storage.sql;
     if (!sql.exec('SELECT id FROM readiness WHERE id = 1').toArray().length) {
       await loadSigners(this.env);
       checked(await request('getGenesisHash') === DEVNET_GENESIS, 'Unexpected readiness cluster');
+      const markets = await discoverAnchorageMarket({ request, reporters: anchorageReporters, now: Math.max(now, anchorageStart) });
       sql.exec('INSERT INTO readiness (id) VALUES (1)');
-      console.log(JSON.stringify({ event: anchorageEventId, status: 'custody-ready', network: 'solana:devnet', reporters: 3 }));
+      console.log(JSON.stringify({ event: anchorageEventId, status: 'custody-ready', network: 'solana:devnet', reporters: 3,
+        marketScan: markets.status, finalizedSlot: markets.observedSlot }));
     }
     const chain = createMarketChain(PROOF_MARKET_PROGRAM, (method, params) => {
       if (method !== 'sendTransaction') return request(method, params);
