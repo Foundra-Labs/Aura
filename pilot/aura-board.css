@@ -50,7 +50,7 @@
   white-space: nowrap;
 }
 .board-suggest:hover { color: #fff; }
-.aura-board :is(#picks, #evidence, #devnet, #request-prediction, #wagers, #foundra-devnet-demo, #replay-demos, #official-releases) {
+.aura-board :is(#picks, #evidence, #devnet, #request-prediction, #wagers, #foundra-devnet-demo, #replay-demos, #noaa-correction, #official-releases) {
   scroll-margin-top: 82px;
 }
 .board-intro {
@@ -369,6 +369,22 @@
 .board-replay-list .replay-card :is(.headline-category, h3, p) { grid-column: 1; }
 .board-replay-list .replay-card .headline-options { grid-column: 2; grid-row: 2; }
 .board-replay-list .replay-card :is(.headline-actions, .headline-rules, .official-release-digest) { grid-column: 1 / -1; }
+.noaa-replay { border-block: 1px solid var(--board-line); padding: 20px 0; }
+.noaa-replay h3 { margin: 5px 0; }
+.noaa-replay p { max-width: 70ch; }
+.noaa-replay table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: .875rem; }
+.noaa-replay :is(th, td) { padding: 8px; border-bottom: 1px solid var(--board-line); text-align: right; }
+.noaa-replay th:first-child { padding-inline-start: 0; text-align: left; }
+.noaa-replay tbody th { font-weight: 600; }
+.noaa-replay td { font-variant-numeric: tabular-nums; }
+.noaa-replay pre {
+  padding: 12px;
+  border: 1px solid var(--board-line);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .82rem;
+}
 .aura-board [data-board-view="evidence"] :is(#replay-demos, #official-releases, .board-workspace),
 .aura-board [data-board-view="devnet"] :is(#wagers, .board-workspace) { margin-top: 25px; }
 .board-workspace > article { max-width: 850px; }

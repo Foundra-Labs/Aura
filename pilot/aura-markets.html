@@ -152,6 +152,30 @@
         <h2 id="replay-demos-title">Replay predictions</h2>
         <p>Pick a side, then check the result against an archived public record. No wallet needed.</p>
       </div></div>
+      <article class="noaa-replay" id="noaa-correction" aria-labelledby="noaa-correction-title">
+        <header>
+          <p class="headline-category">Simulation · Test SOL only</p>
+          <h3 id="noaa-correction-title">When a NOAA observation changes</h3>
+          <p>Replay two synthetic Anchorage readings against the same locked rule. The first valid capture decides the result. Yes wins at −5.0 °C or above.</p>
+        </header>
+        <table aria-label="Simulated settlement credits in test lamports">
+          <thead><tr><th scope="col">Scenario</th><th scope="col">Yes wallet</th><th scope="col">No wallet</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Original kept · Yes</th><td>400,000</td><td>0</td></tr>
+            <tr><th scope="row">Correction first · No</th><td>0</td><td>400,000</td></tr>
+            <tr><th scope="row">Reporters disagree · Refund</th><td>120,000</td><td>280,000</td></tr>
+            <tr><th scope="row">Correction arrives late · Refund</th><td>120,000</td><td>280,000</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Credits are in test lamports. The replay checks both wallet balances in local LiteSVM. Use Node.js 24 or later on macOS or Linux, including WSL. npm downloads the package and its pinned dependencies.</p>
+        <pre><code id="noaa-replay-command">npm exec --yes --ignore-scripts --package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v1.tgz -- aura-noaa-correction</code></pre>
+        <div class="headline-actions">
+          <button type="button" class="button primary" id="copy-noaa-replay" hidden>Copy replay command</button>
+          <a class="headline-source-link" href="/markets/replay/aura-noaa-correction-v1.tgz" download>Download replay package</a>
+          <a class="headline-source-link" href="/markets/replay/aura-noaa-correction-v1.tgz.sha256" download>Package checksum</a>
+        </div>
+        <p class="inline-message" id="noaa-replay-status" role="status" hidden></p>
+      </article>
       <div class="board-replay-list" id="replay-demo-cards"></div>
       <noscript><p class="inline-message">Enable JavaScript to replay the outcomes in your browser.</p></noscript>
       <details class="replay-note">
