@@ -51,7 +51,7 @@ function memoryJournal() {
 
 function archiveResponse(url, options) {
   assert.equal(url, 'https://markets.foundraaura.com/api/aura-upcoming-evidence?id=' + anchorageEventId);
-  assert.equal(options.redirect, 'error');
+  assert.equal(options.redirect, 'manual');
   return new Response(archiveBytes, { headers: { 'Content-Type': 'application/json' } });
 }
 

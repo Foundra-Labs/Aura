@@ -25,7 +25,7 @@ function requireValue(condition, message) {
 }
 
 async function readArchive(fetchEvidence) {
-  const response = await fetchEvidence(evidenceUrl, { redirect: 'error', signal: AbortSignal.timeout(8_000) });
+  const response = await fetchEvidence(evidenceUrl, { redirect: 'manual', signal: AbortSignal.timeout(8_000) });
   if (response.status === 404) return null;
   requireValue(response.ok && response.headers.get('Content-Type')?.startsWith('application/json'),
     'Anchorage archive unavailable');

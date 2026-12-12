@@ -7,6 +7,12 @@ import { DEVNET_GENESIS } from './direct-chain.js';
 import { discoverAnchorageMarket } from './aura-anchorage-discovery.mjs';
 import { anchorageEnd, anchorageEventId, anchorageReporters, runAnchorageSettlement } from './aura-anchorage-runner.mjs';
 
+// Workerd provides secure Web Crypto but no browser secure-context flag. This
+// module is a private Worker entrypoint, and is never loaded by the wager UI.
+if (typeof globalThis.isSecureContext === 'undefined' && crypto.subtle) {
+  Object.defineProperty(globalThis, 'isSecureContext', { value: true });
+}
+
 const devnetEndpoints = ['https://api.devnet.solana.com/', 'https://explorer-api.devnet.solana.com/'];
 const readMethods = new Set(['getGenesisHash', 'getProgramAccounts', 'getAccountInfo', 'getSlot', 'getBlockHeight',
   'getSignatureStatuses', 'getSignaturesForAddress', 'getTransaction', 'getLatestBlockhash', 'getFeeForMessage', 'getBalance']);
@@ -49,7 +55,7 @@ function createRequest() {
   const verified = new Set();
   async function rpc(endpoint, method, params) {
     const requestId = ++id;
-    const response = await fetch(endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7_000),
+    const response = await fetch(endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(7_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: requestId, method, params }) });
     checked(response.ok, 'Devnet RPC HTTP ' + response.status);
