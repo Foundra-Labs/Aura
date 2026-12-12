@@ -45,8 +45,8 @@ export async function decodeAuraProofMarket(program, market, bytes) {
 }
 
 export async function readAuraProofMarket(rpc, program, market) {
-  const { value } = await rpc.getAccountInfo(sdk.address(market), { commitment: 'finalized', encoding: 'base64' }).send();
-  return nodeRecord(await codec.readAccount(program, market, value));
+  const { context, value } = await rpc.getAccountInfo(sdk.address(market), { commitment: 'finalized', encoding: 'base64' }).send();
+  return nodeRecord(await codec.readAccount(program, market, value, context?.slot ?? null));
 }
 
 export function matchesAuraProofTerms(market, document) {

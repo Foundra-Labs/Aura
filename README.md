@@ -104,7 +104,7 @@ Set `AURA_HELIUS_API_KEY` as a server-side secret to use Helius devnet for final
 
 Install Elan and run `npm ci` with Node.js 24. Run `npm run verify:aura-release` to build the certified program, compare its hash with the devnet deployment, and replay the finalized example. The replay reads Solana devnet without signing a transaction. [Proofs and verification commands](AURA-PROOF-MARKET.md)
 
-Run `npm run check:aura-axioms` to check the recorded axiom dependencies of six release theorems. They cover quorum agreement, sealed market state, exact published odds, order fill prices, and admission roster invariants. The largest footprint among these theorems is `propext`, `Classical.choice`, and `Quot.sound`. [Lean axiom checks](AuraReleaseAxioms.lean)
+Run `npm run check:aura-axioms` to check the recorded axiom dependencies of eight release theorems. They cover executable quorum selection, report deadlines, sealed market state, exact published odds, order fill prices, and admission roster invariants. The largest footprint among these theorems is `propext`, `Classical.choice`, and `Quot.sound`. [Lean axiom checks](AuraReleaseAxioms.lean)
 
 To run the same settlement checks offline after installing dependencies, use `npm run verify:aura-market-example -- --replay`. The command checks the pinned SHA-256 of the captured devnet RPC observations and replays the accounts, transactions, and source block. Its result is conditional on the captured RPC responses. Run `npm run verify:aura-market-example` for fresh observations of the same market through Solana devnet. Both modes are read-only. [Captured observations](fixtures/aura-market-example-devnet.json)
 

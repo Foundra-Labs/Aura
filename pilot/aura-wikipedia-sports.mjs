@@ -62,9 +62,10 @@ export function createWikipediaSportsEvent({ id, leagueKey, leagueLabel, questio
     sourceUrl: `${api}/page/${pagePath}`,
     rule: ruleText,
     ruleData,
-    replay(bytes) {
+    replay(bytes, { capturedAt = ends } = {}) {
       const revision = readWikipediaRevision(bytes, { pageId: ruleData.wikipediaPageId, title: ruleData.wikipediaTitle });
-      if (revision.id < ruleData.scheduleRevisionId || revision.time < earliest || revision.time > ends) return null;
+      if (revision.id < ruleData.scheduleRevisionId || revision.time < earliest ||
+          revision.time > Math.min(ends, capturedAt)) return null;
       return replay(revision.wikitext);
     },
   });

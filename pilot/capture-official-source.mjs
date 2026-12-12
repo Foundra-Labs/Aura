@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readUpcomingBytes } from './aura-upcoming-evidence.mjs';
 
 const timeoutMs = 15_000;
 const dateName = new Intl.DateTimeFormat('en-US', {
@@ -81,29 +82,6 @@ function sourceEdition({ sourceId, recordId, releaseDate, releaseId }) {
   }
 }
 
-async function readBounded(body, maxBytes) {
-  if (!body) throw new Error('The official source returned no response body.');
-  const reader = body.getReader();
-  const chunks = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error('The official source response exceeded its byte limit.');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  if (length === 0) throw new Error('The official source returned an empty response body.');
-  return Buffer.concat(chunks, length);
-}
-
 export async function captureOfficialSource(edition, { fetcher = fetch, now = () => new Date() } = {}) {
   const source = sourceEdition(edition);
   const response = await fetcher(source.url, {
@@ -117,7 +95,9 @@ export async function captureOfficialSource(edition, { fetcher = fetch, now = ()
     await response.body?.cancel().catch(() => {});
     throw new Error(`Unexpected official source response (HTTP ${response.status}).`);
   }
-  const bytes = await readBounded(response.body, source.maxBytes);
+  const captured = await readUpcomingBytes(response, source.maxBytes);
+  if (!captured.length) throw new Error('The official source returned an empty response body.');
+  const bytes = Buffer.from(captured.buffer, captured.byteOffset, captured.byteLength);
   const observedAt = now().toISOString();
   const publisher = source.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   const manifest = {

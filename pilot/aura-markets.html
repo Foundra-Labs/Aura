@@ -168,11 +168,11 @@
           </tbody>
         </table>
         <p class="muted">Credits are in test lamports. The replay checks both wallet balances in local LiteSVM. Use Node.js 24 or later on macOS or Linux, including WSL. npm downloads the package and its pinned dependencies.</p>
-        <pre><code id="noaa-replay-command">npm exec --yes --ignore-scripts --package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v1.tgz -- aura-noaa-correction</code></pre>
+        <pre><code id="noaa-replay-command">npm exec --yes --ignore-scripts --package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v2.tgz -- aura-noaa-correction</code></pre>
         <div class="headline-actions">
           <button type="button" class="button primary" id="copy-noaa-replay" hidden>Copy replay command</button>
-          <a class="headline-source-link" href="/markets/replay/aura-noaa-correction-v1.tgz" download>Download replay package</a>
-          <a class="headline-source-link" href="/markets/replay/aura-noaa-correction-v1.tgz.sha256" download>Package checksum</a>
+          <a class="headline-source-link" href="/markets/replay/aura-noaa-correction-v2.tgz" download>Download replay package</a>
+          <a class="headline-source-link" href="/markets/replay/aura-noaa-correction-v2.tgz.sha256" download>Package checksum</a>
         </div>
         <p class="inline-message" id="noaa-replay-status" role="status" hidden></p>
       </article>
@@ -214,6 +214,7 @@
           <p class="muted">The account records publisher agreements. Checking whether external evidence answers the question requires the agreed source.</p>
           <details class="sources" id="publish-report" hidden>
             <summary>Submit a publisher report</summary>
+            <p class="muted">Load the exact terms and evidence before signing.</p>
             <p id="board-report-guidance" class="board-commitment-note" role="status" hidden></p>
             <div class="field"><label for="report-outcome">Verdict</label><select id="report-outcome"><option value="yes">Yes</option><option value="no">No</option><option value="void">Void</option></select></div>
             <button id="publish-proof" type="button" class="button quiet">Sign report with reviewed evidence</button>

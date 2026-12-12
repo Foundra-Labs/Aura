@@ -47,8 +47,8 @@ function buildCityEvent(city, date, window) {
     sourceUrl, closesAt, resolvesAfter, captureThrough,
     rule: `Use the single eligible routine ${city.station} METAR between 18:40 and 18:59 UTC. Yes at ${threshold} °F or higher. No below. The threshold is this station’s NOAA 1991–2020 monthly mean for the selected month. Compare before rounding the display. Missing or conflicting evidence stays unresolved.`,
     ruleData,
-    replay(bytes) {
-      const reading = readCityMetar(bytes, ruleData);
+    replay(bytes, { capturedAt } = {}) {
+      const reading = readCityMetar(bytes, ruleData, capturedAt);
       if (reading === null) return null;
       // Compare exact integers in fifths of a tenth °F after converting the signed-tenths °C value.
       const numerator = reading * 9 + 1600;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { usgsEventForDate } from './aura-rolling-usgs.mjs';
+import { createUpcomingEvidence, replayUpcomingEvidence } from './aura-upcoming-evidence.mjs';
 
 const event = usgsEventForDate('2026-12-21');
 const opens = Date.parse(event.closesAt);
@@ -73,6 +74,15 @@ test('only a complete empty catalog from the capture window resolves No', () => 
   assert.throws(() => event.replay(bytes({ status: 204 })), /complete USGS catalog/);
   assert.throws(() => event.replay(bytes(catalog([], { count: 1 }))), /complete USGS catalog/);
   assert.throws(() => event.replay(bytes(catalog(Array(20_000).fill(null)))), /complete USGS catalog/);
+});
+
+test('catalog generation cannot postdate the recorded capture', async () => {
+  const original = bytes(catalog([], { generated: capture + 1 }));
+  const early = new Date(capture).toISOString();
+  const exact = new Date(capture + 1).toISOString();
+  assert.equal(await createUpcomingEvidence(event, original, early), null);
+  const archive = await createUpcomingEvidence(event, original, exact);
+  assert.equal((await replayUpcomingEvidence(event, archive)).verdict, 'no');
 });
 
 test('matches the official echoed query despite encoding order and rejects different scope', () => {

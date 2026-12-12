@@ -3,20 +3,15 @@
 For a bug, include the route or command, what you expected, and what happened. Use a public devnet address or a synthetic fixture when it helps reproduce the result. Report vulnerabilities privately. [Beta feedback](mailto:info@foundralabs.com?subject=Foundra%20Aura%20beta%20feedback) · [Security policy](SECURITY.md)
 
 1. Fork the repository and install Node.js 24 and Elan. Elan reads the Lean version from `lean-toolchain`.
-2. Run `npm ci`, then use `npm run pilot:direct` to open the desk at `http://localhost:3000/markets/`.
+2. Run `npm ci --ignore-scripts`, then use `npm run pilot:direct` to open the desk at `http://localhost:3000/markets/`.
 3. Propose your change from a branch or fork. If you change a wager rule or serialized value, describe its effect on previously signed invites and existing market accounts in the pull request. Maintainers review proposed changes and handle deployment.
 4. Run the checks below before opening the pull request. Describe what you verified and include a screenshot for visible app changes.
 
 ```sh
-npm run test:aura-feeds
-npm run test:aura-link
-npm run test:official-sources
-npm run test:aura-replay
-npm run build:aura-proof-market
+npm test
 npm run check:aura-axioms
 npm run check:aura-binary
-npm run test:aura-proof-market
-npm run test:aura-market-desk
+npm run smoke:aura-market-desk
 npm run build:aura-match
 npm run build:aura-order-fill
 npm run test:aura-match

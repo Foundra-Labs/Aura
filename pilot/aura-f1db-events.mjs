@@ -1,3 +1,5 @@
+import { readUpcomingBytes } from './aura-upcoming-evidence.mjs';
+
 const api = 'https://api.github.com/repos/f1db/f1db';
 const raw = 'https://raw.githubusercontent.com/f1db/f1db';
 const sourceUrl = api + '/releases/latest';
@@ -27,7 +29,7 @@ const iso = milliseconds => new Date(milliseconds).toISOString().replace('.000Z'
 const racePath = ({ season, round, grandPrixId }) =>
   `src/data/seasons/${season}/races/${String(round).padStart(2, '0')}-${grandPrixId}`;
 
-function parseRelease(bytes, rule) {
+function parseRelease(bytes, rule, capturedAt = Infinity) {
   const release = JSON.parse(decoder.decode(bytes));
   if (!object(release) || typeof release.tag_name !== 'string' ||
       !/^v[0-9]{4}\.[0-9]{1,3}\.[0-9]{1,3}$/u.test(release.tag_name) ||
@@ -41,7 +43,7 @@ function parseRelease(bytes, rule) {
     throw new Error('Invalid F1DB release publication timestamp.');
   }
   if (Number(release.tag_name.slice(1, 5)) !== rule.season ||
-      published < Date.parse(rule.localDayStarts) || published > Date.parse(rule.captureThrough)) return null;
+      published < Date.parse(rule.localDayStarts) || published > Math.min(Date.parse(rule.captureThrough), capturedAt)) return null;
   return release.tag_name;
 }
 
@@ -155,7 +157,7 @@ function displaySlug(value) {
   return value.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join(' ');
 }
 
-export function replayF1dbArchive(bytes, rule) {
+export function replayF1dbArchive(bytes, rule, capturedAt) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > archiveLimit) {
     throw new Error('F1DB evidence must contain a bounded, nonempty release capture.');
   }
@@ -164,7 +166,7 @@ export function replayF1dbArchive(bytes, rule) {
       Object.keys(bundle).length !== 8 || !Object.hasOwn(bundle, 'tag')) {
     throw new Error('Invalid F1DB release capture format.');
   }
-  const releaseTag = parseRelease(captureBytes(bundle, 'release'), rule);
+  const releaseTag = parseRelease(captureBytes(bundle, 'release'), rule, capturedAt);
   if (releaseTag === null) return null;
   const ref = parseRef(captureBytes(bundle, 'ref'), releaseTag);
   const resolved = ref.type === 'tag' ? parseAnnotatedTag(captureBytes(bundle, 'tag'), releaseTag, ref.sha) : ref.sha;
@@ -214,7 +216,7 @@ function createEvent([grandPrixId, country, circuitId, round, raceId, date, time
     captureThrough,
     rule: `Yes if the exact Grand Prix race classification lists a ${labels[predictedConstructor]} driver in first place. Another constructor winning gives No. Use the complete F1DB race and grid records from one published edition for ${date}. A moved or cancelled race, incomplete classification or unavailable edition stays unresolved.`,
     ruleData,
-    replay: bytes => replayF1dbArchive(bytes, ruleData),
+    replay: (bytes, { capturedAt } = {}) => replayF1dbArchive(bytes, ruleData, capturedAt),
   });
 }
 
@@ -230,28 +232,14 @@ async function readSource(url, limit, fetcher) {
     signal: AbortSignal.timeout(6000),
     headers: { Accept: url.startsWith(api + '/') ? 'application/vnd.github+json' : 'text/plain' },
   });
-  if (response.redirected || (response.url && response.url !== url)) throw new Error('Unexpected F1DB source location.');
-  if (response.status === 404) return null;
-  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > limit) {
-    throw new Error('F1DB capture is unavailable or exceeds its limit.');
+  const exactSource = !response.redirected && (!response.url || response.url === url);
+  if (!exactSource || response.status !== 200) {
+    await response.body?.cancel().catch(() => {});
+    if (!exactSource) throw new Error('Unexpected F1DB source location.');
+    if (response.status === 404) return null;
+    throw new Error(`F1DB capture is unavailable (HTTP ${response.status}).`);
   }
-  const reader = response.body.getReader();
-  const buffer = new Uint8Array(limit);
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return buffer.subarray(0, length);
-      if (length + value.byteLength > limit) {
-        await reader.cancel();
-        throw new Error('F1DB capture exceeded its stream limit.');
-      }
-      buffer.set(value, length);
-      length += value.byteLength;
-    }
-  } finally {
-    reader.releaseLock();
-  }
+  return readUpcomingBytes(response, limit);
 }
 
 function encodeBytes(bytes) {

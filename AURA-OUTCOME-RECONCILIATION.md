@@ -21,7 +21,7 @@ Two colluding reviewers can sign a false record. Reviewers who agree can also sh
 2. Let anyone publish or challenge a proposed outcome by supplying the original evidence, hashes, and a reproducible check against the same rule. Fix the challenge window and evidence deadline in advance. Use signatures as attributed attestations about particular records.
 3. Accept a result only when admissible evidence produces a unique verdict under the locked rule. A conflict may be resolved through the committed correction or fallback procedure. If evidence still conflicts at the deadline, mark the outcome unresolved and apply any precommitted refund rule.
 
-The free board replays responses saved from the locked HTTPS source. Replay checks that the archived bytes match the recorded hash and produce the verdict under the locked rule. The original observation and capture time still depend on the publisher and collector. The hosted archive is mutable by its maintainers. Correction review and open challenges are proposed.
+The archive endpoint checks the event terms, capture timestamp, source byte hash, and replayed verdict before serving a record. The free board and offline verifier independently replay the record. When a source supplies a publication or report time used by the rule, it must be at or before the recorded capture time. The original observation and capture time still depend on the publisher and collector. The hosted archive is mutable by its maintainers. Correction review and open challenges are proposed.
 
 In the existing devnet contract, any two of three committed publisher keys can settle a wager by matching the verdict and evidence digest. The contract checks signer authority and agreement. It has no evidence replay, dissent veto, or challenge period. If no pair agrees by the report deadline, the contract refunds both stakes on close. [Aura contract and proof scope](AURA-PROOF-MARKET.md)
 
@@ -30,7 +30,7 @@ In the existing devnet contract, any two of three committed publisher keys can s
 Run the versioned package on macOS or Linux with Node.js 24 or later. npm downloads the package and its pinned dependencies. The replay then runs locally. [Public replay](https://markets.foundraaura.com/markets/#noaa-correction)
 
 ```sh
-npm exec --yes --ignore-scripts --package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v1.tgz -- aura-noaa-correction
+npm exec --yes --ignore-scripts --package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v2.tgz -- aura-noaa-correction
 ```
 
 With Node.js 24, dependencies installed via `npm ci`, and the certified ELF built via `npm run build:aura-proof-market`, run `npm run --silent verify:noaa-correction`. The offline command checks the ELF hash, funds four local LiteSVM markets with ephemeral wallets, and replays the two synthetic snapshots through Aura's collector, receipt verifier and reporting client. It prints the verdict, signed report digests, and both observed wallet balances before and after each close. Transaction signatures refer to the local simulation.

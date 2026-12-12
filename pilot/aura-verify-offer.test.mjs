@@ -14,7 +14,8 @@ const weather = getBoardWagerEvent('anchorage-panc-temperature-2026-12-14');
 const now = Date.parse(weather.closesAt) - 30 * 60_000;
 const slot = 530_800_000;
 const loader = 'BPFLoaderUpgradeab1e11111111111111111111111';
-const programData = sdk.getAddressDecoder().decode(new Uint8Array(32).fill(11));
+const [programData] = await sdk.getProgramDerivedAddress({ programAddress: loader,
+  seeds: [sdk.getAddressEncoder().encode(PROOF_MARKET_PROGRAM)] });
 const blockhash = sdk.getBase58Decoder().decode(new Uint8Array(32).fill(12));
 const fee = 10_000;
 const rent = 3_888_000;

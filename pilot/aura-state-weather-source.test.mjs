@@ -30,6 +30,8 @@ test('reads the exact signed tenths from one on-time routine METAR for the chose
   const other = metar('M40/M50 RMK T14001500', { icaoId: 'KLGA' });
   const late = metar('01/M01 RMK T00081011', { reportTime: '2026-12-10T19:15:00.001Z' });
   assert.equal(readCityMetar(encode(other, special, late, actual), rule), 111);
+  assert.equal(readCityMetar(encode(actual), rule, Date.parse(actual.reportTime) - 1), null);
+  assert.equal(readCityMetar(encode(actual), rule, Date.parse(actual.reportTime)), 111);
   assert.equal(readCityMetar(encode(metar('M05/M07 RMK T10501069=', {
     reportTime: '2026-12-10T19:15:00Z',
   })), rule), -50);

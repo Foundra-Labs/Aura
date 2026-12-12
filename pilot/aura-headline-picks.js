@@ -1,6 +1,7 @@
 import { cpiPickArchiveLimit, cpiPickRule, replayCpiPick } from './aura-cpi-pick.mjs';
 import { fedPickArchiveLimit, fedPickRule, replayFedPick } from './aura-fed-pick.mjs';
-import { replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { readUpcomingArchive, readUpcomingBytes, replayUpcomingEvidence,
+  upcomingArchiveLimit, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { stateWeatherCities } from './aura-state-weather-cities.mjs';
 import { boardEventOpen } from './aura-board-wager.mjs';
@@ -171,15 +172,18 @@ function upcomingReplayControls(event, termsHash, labels) {
     message.textContent = 'Checking the archived evidence…';
     try {
       const response = await fetch(endpoint, { credentials: 'omit', signal: AbortSignal.timeout(10_000) });
-      const bytes = await response.arrayBuffer();
-      const archive = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-      if (response.status === 404 && ['pending', 'awaiting_capture', 'unresolved'].includes(archive.status)) {
-        message.textContent = archive.status === 'unresolved'
+      if (response.status === 404) {
+        const body = await readUpcomingBytes(response, 4096);
+        const { status } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
+        if (!['pending', 'awaiting_capture', 'unresolved'].includes(status)) throw new Error('Archive unavailable');
+        message.textContent = status === 'unresolved'
           ? 'Unresolved. No usable record was captured within the collection window.'
           : 'The verified capture is not available yet. Try again later.';
         return;
       }
       if (!response.ok) throw new Error('Archive unavailable');
+      const bytes = await readUpcomingBytes(response, upcomingArchiveLimit);
+      const archive = readUpcomingArchive(bytes);
       const result = await replayUpcomingEvidence(event, archive);
       message.textContent = `${labels[result.verdict]} · ${result.displayValue}. Capture SHA-256 ${result.evidenceSha256}`;
       downloadUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }));

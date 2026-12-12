@@ -5,7 +5,6 @@ import { collectableUpcomingEvents } from '../pilot/aura-upcoming-events.mjs';
 import { createUpcomingEvidence, readUpcomingBytes } from '../pilot/aura-upcoming-evidence.mjs';
 import { captureF1dbEvidence } from '../pilot/aura-f1db-events.mjs';
 
-const maxBytes = 2 * 1024 * 1024;
 const timeoutMs = 15_000;
 const userAgent = 'Foundra-Aura-Evidence/1.0 (+https://github.com/Foundra-Labs/Aura)';
 
@@ -77,7 +76,7 @@ async function captureSource(url, fetcher, now) {
     return { status: 'failed', phase: 'source request', httpStatus: response.status };
   }
   try {
-    return { bytes: await readUpcomingBytes(response, maxBytes), capturedAt: now() };
+    return { bytes: await readUpcomingBytes(response), capturedAt: now() };
   } catch {
     await response.body?.cancel().catch(() => {});
     return { status: 'failed', phase: 'read source bytes' };

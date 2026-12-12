@@ -86,7 +86,11 @@ test('replays exact original archived bytes only after the registered evidence w
   const verdict = await replayBoardWagerEvidence(board, archiveBytes, { now: resolvesAt });
   assert.deepEqual(verdict, { verdict: 'yes', displayValue: '−5.0 °C', evidenceSha256: hash(archiveBytes) });
   assert.notEqual(verdict.evidenceSha256, archive.evidenceSha256);
-  assert.notEqual(verdict.evidenceSha256, hash(encode(JSON.stringify(archive))));
+  const compact = encode(JSON.stringify(archive));
+  assert.equal((await replayBoardWagerEvidence(board, compact, { now: resolvesAt })).evidenceSha256, hash(compact));
+  assert.notEqual(verdict.evidenceSha256, hash(compact));
+  await assert.rejects(replayBoardWagerEvidence(board, encode(JSON.stringify(archive, null, 4)), { now: resolvesAt }),
+    /archive encoding/);
   await assert.rejects(replayBoardWagerEvidence(board, archiveBytes, { now: resolvesAt - 1 }), /waiting/);
   await assert.rejects(replayBoardWagerEvidence({ ...board, termsSha256: '0'.repeat(64) }, archiveBytes, {
     now: resolvesAt,

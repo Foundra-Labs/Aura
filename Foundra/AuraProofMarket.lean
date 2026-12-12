@@ -154,6 +154,14 @@ theorem reportsCloseAtDeadline (now cutoff reportBy : UInt64) (state : SvmState)
   have closed : ¬now < reportBy := UInt64.not_lt.mpr late
   simp [requireReportWindow, SolanaM.runEntry, SolanaM.require, SolanaM.fail, closed]
 
+/-- The report handler accepts the cutoff slot and excludes the report deadline. -/
+theorem reportWindowMatchesDeadlines (now cutoff reportBy : UInt64) (state : SvmState) :
+    requireReportWindow now cutoff reportBy state =
+      if cutoff ≤ now ∧ now < reportBy then .ok () state
+      else .err PositionTrading.outsideTradingWindow state := by
+  simp only [requireReportWindow, SolanaM.require, Bool.and_eq_true, decide_eq_true_eq]
+  split <;> rfl
+
 @[noinline] def report (record publisher : AccountView) (ix : LeanSVM.ByteSlice) (program : Ptr) : SolanaM Unit := do
   PublicMarket.writableOwned record program recordSize
   requireLive record
@@ -216,6 +224,96 @@ theorem matchingVerdictReadsExactPair (first second : Ptr) (state : SvmState) :
   let secondPair ← matchingVerdict votes third
   if secondPair != 0 then return secondPair
   matchingVerdict second third
+
+/-- Read a report's verdict and all 32 evidence bytes. An empty report has verdict zero. -/
+def reportAt (state : SvmState) (vote : Ptr) : Option (UInt64 × Verify.Pubkey) :=
+  let verdict := state.readU64 vote
+  if verdict = 0 then none else some (verdict, Verify.readPubkey state (vote + 16))
+
+private def pairVerdict : Option (UInt64 × Verify.Pubkey) → Option (UInt64 × Verify.Pubkey) → UInt64
+  | some a, some b => if a = b then a.1 else 0
+  | _, _ => 0
+
+private theorem matchingVerdictReadsReports (first second : Ptr) (state : SvmState) :
+    matchingVerdict first second state = .ok (pairVerdict (reportAt state first) (reportAt state second)) state := by
+  rw [matchingVerdictReadsExactPair]
+  by_cases firstEmpty : state.readU64 first = 0
+  · simp [pairVerdict, reportAt, firstEmpty]
+  · by_cases secondEmpty : state.readU64 second = 0
+    · simp [pairVerdict, reportAt, firstEmpty, secondEmpty]
+    · simp [pairVerdict, reportAt, firstEmpty, secondEmpty]
+
+private theorem pairVerdictMatches {a b : Option (UInt64 × Verify.Pubkey)} {verdict : UInt64}
+    (nonzero : verdict ≠ 0) :
+    pairVerdict a b = verdict ↔ ∃ digest, a = some (verdict, digest) ∧ b = some (verdict, digest) := by
+  cases a with
+  | none => simp [pairVerdict, Ne.symm nonzero]
+  | some first =>
+    cases b with
+    | none => simp [pairVerdict, Ne.symm nonzero]
+    | some second =>
+      by_cases equal : first = second
+      · subst second
+        rcases first with ⟨result, digest⟩
+        simp [pairVerdict]
+      · simp only [pairVerdict, ite_eq_right equal, Ne.symm nonzero, false_iff]
+        rintro ⟨digest, firstEqual, secondEqual⟩
+        exact equal ((Option.some.inj firstEqual).trans (Option.some.inj secondEqual).symm)
+
+private theorem chooseQuorumVerdict (a b c : Option (UInt64 × Verify.Pubkey)) (verdict : UInt64)
+    (nonzero : verdict ≠ 0) :
+    (if pairVerdict a b ≠ 0 then pairVerdict a b
+      else if pairVerdict a c ≠ 0 then pairVerdict a c else pairVerdict b c) = verdict ↔
+      ∃ digest, HasQuorum a b c (verdict, digest) := by
+  have keepVerdict {actual : UInt64} (quorum : ∃ digest, HasQuorum a b c (actual, digest))
+      (expected : ∃ digest, HasQuorum a b c (verdict, digest)) : actual = verdict := by
+    obtain ⟨_, actualQuorum⟩ := quorum
+    obtain ⟨_, expectedQuorum⟩ := expected
+    exact congrArg Prod.fst (conflictingQuorumsImpossible actualQuorum expectedQuorum)
+  by_cases firstMatches : pairVerdict a b ≠ 0
+  · simp only [ite_eq_left firstMatches]
+    constructor
+    · intro result
+      obtain ⟨digest, pair⟩ := (pairVerdictMatches nonzero).mp result
+      exact ⟨digest, .inl pair⟩
+    · apply keepVerdict
+      obtain ⟨digest, pair⟩ := (pairVerdictMatches firstMatches).mp rfl
+      exact ⟨digest, .inl pair⟩
+  · by_cases secondMatches : pairVerdict a c ≠ 0
+    · simp only [ite_eq_right firstMatches, ite_eq_left secondMatches]
+      constructor
+      · intro result
+        obtain ⟨digest, pair⟩ := (pairVerdictMatches nonzero).mp result
+        exact ⟨digest, .inr (.inl pair)⟩
+      · apply keepVerdict
+        obtain ⟨digest, pair⟩ := (pairVerdictMatches secondMatches).mp rfl
+        exact ⟨digest, .inr (.inl pair)⟩
+    · simp only [ite_eq_right firstMatches, ite_eq_right secondMatches]
+      constructor
+      · intro result
+        obtain ⟨digest, pair⟩ := (pairVerdictMatches nonzero).mp result
+        exact ⟨digest, .inr (.inr pair)⟩
+      · rintro ⟨digest, pair | pair | pair⟩
+        · exact False.elim (firstMatches (fun zero =>
+            nonzero (((pairVerdictMatches nonzero).mpr ⟨digest, pair⟩).symm.trans zero)))
+        · exact False.elim (secondMatches (fun zero =>
+            nonzero (((pairVerdictMatches nonzero).mpr ⟨digest, pair⟩).symm.trans zero)))
+        · exact (pairVerdictMatches nonzero).mpr ⟨digest, pair⟩
+
+/-- A nonzero close verdict is returned exactly when two recorded reports match in full. -/
+theorem acceptedVerdictExactlyQuorum (votes : Ptr) (state : SvmState) (verdict : UInt64)
+    (nonzero : verdict ≠ 0) :
+    acceptedVerdict votes state = .ok verdict state ↔
+      ∃ digest, HasQuorum (reportAt state votes) (reportAt state (votes + voteSize))
+        (reportAt state (votes + voteSize + voteSize)) (verdict, digest) := by
+  rw [← chooseQuorumVerdict _ _ _ verdict nonzero]
+  simp only [acceptedVerdict, Bind.bind, SolanaM.bind, matchingVerdictReadsReports, bne_iff_ne]
+  split
+  · simp [Pure.pure, SolanaM.pure]
+  · simp only [SolanaM.bind, matchingVerdictReadsReports]
+    split
+    · simp [Pure.pure, SolanaM.pure]
+    · simp [matchingVerdictReadsReports]
 
 @[noinline] def closeMarket (record yesWallet noWallet : AccountView) (program : Ptr) : SolanaM Unit := do
   PublicMarket.writableOwned record program recordSize

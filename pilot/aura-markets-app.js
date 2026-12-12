@@ -9,7 +9,7 @@ import { matchStakeCaps } from './aura-stake-match.js';
 import { americanOdds, readWagerPricing, wagerPricing } from './aura-moneyline.js';
 import { boardEventOpen, getBoardWagerEvent, makeBoardWagerTerms, readBoardWagerTerms,
   replayBoardWagerEvidence } from './aura-board-wager.mjs';
-import { readUpcomingBytes, upcomingEvidenceLimit, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { readUpcomingBytes, upcomingArchiveLimit, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 import { upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { currentOfferQuote, publishOfferQuote, watchOfferQuotes } from './aura-live-quote-feed.mjs';
 import { temperatureDisplay, temperatureRuleText, temperatureSideLabels } from './aura-temperature-display.mjs';
@@ -44,8 +44,7 @@ let checkRevision = 0;
 let watchedMarket;
 let watchTimer;
 let watchRevision = 0;
-const archiveLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
-const maxProofBundle = 4 * Math.ceil(archiveLimit / 3) + 32_768;
+const maxProofBundle = 4 * Math.ceil(upcomingArchiveLimit / 3) + 32_768;
 const walletRequestKey = 'foundra.aura.pending-wallet-request.v1';
 const publishersKey = 'foundra.aura.saved-publishers.v1';
 
@@ -972,7 +971,7 @@ async function checkProofFiles() {
   proofFiles = undefined;
   el('download-proof').disabled = true;
   if (!snapshot) return;
-  const [uploadedTerms, uploadedEvidence] = await Promise.all([fileBytes('terms-file'), fileBytes('evidence-file', archiveLimit)]);
+  const [uploadedTerms, uploadedEvidence] = await Promise.all([fileBytes('terms-file'), fileBytes('evidence-file', upcomingArchiveLimit)]);
   const terms = uploadedTerms ?? suppliedDocuments?.terms;
   const evidence = uploadedEvidence ?? suppliedDocuments?.evidence;
   const checks = await documentChecks(snapshot.record, terms, evidence);
@@ -1155,7 +1154,7 @@ async function readBoardArchive(board) {
       'The official archive is still pending. Check again after a capture is published.');
   }
   requireValue(response.ok, 'The official archive could not be read.');
-  const document = await readUpcomingBytes(response, archiveLimit);
+  const document = await readUpcomingBytes(response, upcomingArchiveLimit);
   return { ...(await replayBoardWagerEvidence(board, document)), document };
 }
 
@@ -1199,18 +1198,19 @@ el('publish-proof').addEventListener('click', event => void action(event.current
   const snapshot = settlement;
   const revision = checkRevision;
   const terms = await fileBytes('terms-file') ?? suppliedDocuments?.terms;
-  const board = await readBoardWagerTerms(terms) ?? await readBoardWagerTerms(suppliedDocuments?.terms);
-  const uploaded = await fileBytes('evidence-file', archiveLimit);
+  requireValue((await documentChecks(snapshot.record, terms)).terms === 'matched',
+    'Provide the exact committed terms for this market.');
+  const board = await readBoardWagerTerms(terms);
+  const uploaded = await fileBytes('evidence-file', upcomingArchiveLimit);
   const usesSource = !uploaded && sourceEvidence?.market === market;
   const evidence = uploaded ?? (usesSource ? suppliedDocuments?.evidence : undefined);
   requireValue(evidence, 'Choose the exact evidence file.');
-  if (board) requireValue((await documentChecks(snapshot.record, terms)).terms === 'matched', 'The board terms do not match this market.');
   const outcome = board ? (await replayBoardWagerEvidence(board, evidence)).verdict : value('report-outcome');
   requireValue(!usesSource || outcome === sourceEvidence.verdict, 'Use the verdict recorded in the fetched source evidence.');
   const signature = await chain.report(market, payer, outcome, evidence, (transaction, signer) => {
     requireValue(market === value('audit-market') && revision === checkRevision, 'The market or proof files changed. Review the report again.');
     return wallet.sign(transaction, signer);
-  }, board ? terms : undefined);
+  }, terms);
   notice('audit-notice', `Report submitted. Refresh the record after finalization. Transaction ${signature}`);
 }));
 el('close-market').addEventListener('click', event => void action(event.currentTarget, 'audit-notice', async () => {

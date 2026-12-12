@@ -1,9 +1,9 @@
 import { historicalOracleExamples } from './aura-historical-oracles.mjs';
-import { replayUpcomingEvidence, upcomingArchiveFormat, upcomingEvidenceLimit } from './aura-upcoming-evidence.mjs';
+import { readUpcomingArchive, replayUpcomingEvidence, upcomingArchiveFormat, upcomingArchiveLimit } from './aura-upcoming-evidence.mjs';
 import { findUpcomingEvent } from './aura-upcoming-events.mjs';
 
 export const historicalNoaaReceiptId = 'sandy-battery-water-level';
-export const noaaReceiptLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
+export const noaaReceiptLimit = upcomingArchiveLimit;
 
 const historicalFormat = 'foundra-aura/historical-noaa-receipt/v1';
 const historicalTermsFormat = 'foundra-aura/historical-noaa-terms/v1';
@@ -109,7 +109,7 @@ export async function verifyNoaaReceipt(receiptBytes, { expectedSha256, expected
   if (archive?.format === historicalFormat) {
     verified = await verifyHistorical(archive);
   } else if (archive?.format === upcomingArchiveFormat) {
-    verified = await verifyForward(archive);
+    verified = await verifyForward(readUpcomingArchive(bytes));
   } else {
     throw new Error('Unsupported NOAA receipt format.');
   }

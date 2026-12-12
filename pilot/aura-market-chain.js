@@ -4,7 +4,7 @@ import { liveChallenges, readLiveChallenge } from './aura-live-challenges.js';
 import { boardWagerDeadlines, readBoardWagerTerms, replayBoardWagerEvidence } from './aura-board-wager.mjs';
 import { readWagerPricing } from './aura-moneyline.js';
 import { createDevnetRequest, DEVNET_GENESIS } from './direct-chain.js';
-import { amount, hex, requireSignature, requireValue, same, toBase64 } from './direct-wire.js';
+import { SYSTEM, amount, hex, requireSignature, requireValue, same, toBase64 } from './direct-wire.js';
 
 const format = 'foundra-aura/proof-market/v1';
 const utf8 = new TextEncoder();
@@ -62,7 +62,6 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
   let network;
   let trustedProgram;
   let checkedAt = 0;
-  const boardMarkets = new Set();
   const configured = () => requireValue(typeof program === 'string' && sdk.isAddress(program),
     'The trusted Aura v3 devnet deployment is pending.');
 
@@ -81,10 +80,11 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       checkedAt = 0;
     }
     const getAccount = async key => (await rpc('getAccountInfo', [key, { commitment: 'finalized', encoding: 'base64' }])).value;
-    trustedProgram ??= verifyAuraProgram(sdk, program, getAccount, expectedBinaryHash).then(() => {
+    trustedProgram ??= verifyAuraProgram(sdk, program, getAccount, expectedBinaryHash).then(deployment => {
       checkedAt = Date.now();
+      return deployment;
     }).catch(error => { trustedProgram = undefined; throw error; });
-    await trustedProgram;
+    return trustedProgram;
   }
 
   async function clock(commitment = 'confirmed') {
@@ -106,15 +106,18 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
   }
 
   async function openingStatus(market) {
-    await checkProgram();
+    const deployment = await checkProgram();
     const { context, value } = await rpc('getAccountInfo', [market.market, { commitment: 'confirmed', encoding: 'base64' }]);
+    const slot = integer(context?.slot, 'slot');
+    requireValue(!deployment || deployment.deploymentSlot <= slot, 'The verified program postdates this account snapshot.');
     if (value?.owner === program) {
-      await codec.readAccount(program, market.market, value);
+      await codec.readAccount(program, market.market, value, slot);
       return 'funded';
     }
-    requireValue(!value || (value.owner === '11111111111111111111111111111111' && !value.executable && value.data[0] === ''),
+    requireValue(value === null || (value?.owner === SYSTEM && value.executable === false &&
+      value.data?.[0] === '' && value.data[1] === 'base64'),
       'Another account occupies this market address.');
-    return market.acceptBy > integer(context.slot, 'slot') ? 'available' : 'acceptance-expired';
+    return market.acceptBy > slot ? 'available' : 'acceptance-expired';
   }
 
   async function send(transaction) {
@@ -132,11 +135,19 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     return compile(sdk, codec.close(record), payer, await recentBlockhash());
   }
 
-  async function read(market) {
-    await checkProgram();
+  async function exportRecord(market, { allowMissing = false } = {}) {
+    const deployment = await checkProgram();
     const key = sdk.address(market);
-    const { value } = await rpc('getAccountInfo', [key, { commitment: 'finalized', encoding: 'base64' }]);
-    return codec.readAccount(program, key, value);
+    const { context, value } = await rpc('getAccountInfo', [key, { commitment: 'finalized', encoding: 'base64' }]);
+    const slot = integer(context?.slot, 'slot');
+    requireValue(!deployment || deployment.deploymentSlot <= slot, 'The verified program postdates this account snapshot.');
+    if (allowMissing && value === null) return null;
+    const record = await codec.readAccount(program, key, value, slot);
+    return { program, market: key, finalizedSlot: context.slot, account: value, record };
+  }
+
+  async function read(market) {
+    return (await exportRecord(market)).record;
   }
 
   async function finalizedBlock(slot, cutoff) {
@@ -153,12 +164,15 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
   }
 
   async function marketBoardWager(market) {
-    const board = market.termsDocument === undefined ? null : await readBoardWagerTerms(market.termsDocument);
-    if (board || boardMarkets.has(market.market)) {
-      requireValue(board && same(await hashAuraDocument(market.termsDocument), market.termsHash),
-        'Provide the exact committed board wager terms.');
-    }
-    return board;
+    const terms = await committedTerms(market, market.termsDocument);
+    return readBoardWagerTerms(terms);
+  }
+
+  async function committedTerms(record, document) {
+    const terms = document instanceof Uint8Array ? Uint8Array.from(document) : document;
+    requireValue((typeof terms === 'string' || terms instanceof Uint8Array) && terms.length > 0 &&
+      same(await hashAuraDocument(terms), record.termsHash), 'Provide the exact committed market terms.');
+    return terms;
   }
 
   async function review(invite) {
@@ -172,7 +186,6 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     requireValue(expected.market === invite.market, 'The invitation changed the committed market terms.');
     readWagerPricing(invite.termsDocument, expected.yesStake, expected.noStake);
     const boardWager = await readBoardWagerTerms(invite.termsDocument);
-    if (boardWager) boardMarkets.add(expected.market);
     return { ...expected, termsDocument: invite.termsDocument, ...(boardWager && { boardWager }) };
   }
 
@@ -181,16 +194,30 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     return compile(sdk, codec.fund(market, amount(quote.rent)), market.yesWallet, quote);
   }
 
-  async function validateApproval(market, approval, canonicalWire) {
+  async function validateApproval(market, approval) {
     const expected = funding(market, approval?.quote);
     requireValue(typeof approval.transaction === 'string' && approval.transaction.length <= 1644, 'Invalid wallet approval.');
     const wire = bytes(approval.transaction);
     const actual = sdk.getTransactionDecoder().decode(wire);
     requireValue(same(actual.messageBytes, expected.messageBytes) && actual.signatures[market.noWallet] === null,
       'The signing message changed the reviewed terms.');
-    if (canonicalWire) requireValue(same(wire, sdk.getTransactionEncoder().encode(actual)), 'Invalid wallet approval encoding.');
+    requireValue(same(wire, sdk.getTransactionEncoder().encode(actual)), 'Invalid wallet approval encoding.');
     await requireSignature(actual, market.yesWallet, actual.signatures[market.yesWallet], sdk);
     return actual;
+  }
+
+  async function signReviewed(transaction, signer, sign) {
+    const expected = { ...transaction, messageBytes: Uint8Array.from(transaction.messageBytes),
+      signatures: Object.fromEntries(Object.entries(transaction.signatures).map(([address, signature]) =>
+        [address, signature && Uint8Array.from(signature)])) };
+    const signed = await sign(transaction, signer);
+    requireValue(signed?.messageBytes instanceof Uint8Array && same(expected.messageBytes, signed.messageBytes),
+      'The signer changed the reviewed transaction.');
+    const signature = signed.signatures?.[signer];
+    requireValue(signature instanceof Uint8Array && signature.length === 64, 'Invalid approval for the reviewed transaction.');
+    const verified = Uint8Array.from(signature);
+    await requireSignature(expected, signer, verified, sdk);
+    return { ...expected, signatures: { ...expected.signatures, [signer]: verified } };
   }
 
   async function quote(market) {
@@ -206,7 +233,7 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
   }
 
   async function offerState(market, approval, publicQuote) {
-    const transaction = await validateApproval(market, approval, publicQuote);
+    const transaction = await validateApproval(market, approval);
     const board = await marketBoardWager(market);
     if (publicQuote) {
       requireValue(board?.publicQuote === true, 'The maker did not authorize a public quote in the signed terms.');
@@ -231,6 +258,27 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
     const { status, transaction } = await offerState(market, approval, publicQuote);
     requireValue(status === 'ready', offerMessages[status]);
     return transaction;
+  }
+
+  async function observeBlock(record, observation) {
+    const cutoff = Number(record.cutoff);
+    const end = cutoff + 63;
+    requireValue(Number.isSafeInteger(end) && cutoff > 0, 'The cutoff slot is outside the supported range.');
+    requireValue(await clock('finalized') >= BigInt(end), 'Wait for the 64-slot observation window to finalize.');
+    const slots = await rpc('getBlocks', [cutoff, end, { commitment: 'finalized', minContextSlot: end }]);
+    requireValue(Array.isArray(slots) && slots.length > 0 && slots.every((slot, index) =>
+      Number.isSafeInteger(slot) && slot >= cutoff && slot <= end && (!index || slots[index - 1] < slot)),
+    'Devnet did not return a usable finalized block list for the observation window.');
+    const slot = slots[0];
+    const block = await finalizedBlock(slot, cutoff);
+    const count = block.signatures.length;
+    const verdict = count >= observation.minimumTransactions ? 'yes' : 'no';
+    const signaturesSha256 = hex(await hashAuraDocument(JSON.stringify(block.signatures)));
+    const document = JSON.stringify({
+      format: observation.format, cutoff, slot, parentSlot: block.parentSlot, blockhash: block.blockhash,
+      signaturesSha256, count, minimumTransactions: observation.minimumTransactions, verdict,
+    });
+    return { document, verdict, evidenceSha256: hex(await hashAuraDocument(document)), slot, count };
   }
 
   return {
@@ -258,7 +306,6 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       const { acceptBy, cutoff, reportBy } = deadlines;
       const market = await codec.prepare({ ...input, program, acceptBy, cutoff, reportBy });
       requireValue(boardOpen(board), offerMessages['pick-closed']);
-      if (board) boardMarkets.add(market.market);
       return { format, program, market: market.market, termsDocument: input.termsDocument,
         yesWallet: market.yesWallet, noWallet: market.noWallet, publishers: market.publishers,
         yesStake: String(market.yesStake), noStake: String(market.noStake), acceptBy: String(acceptBy), cutoff: String(cutoff),
@@ -278,7 +325,7 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
         'The funding costs changed. Review the updated quote before signing.');
       const board = await marketBoardWager(market);
       requireValue(boardOpen(board), offerMessages['pick-closed']);
-      const result = await sign(funding(market, freshQuote), market.yesWallet);
+      const result = await signReviewed(funding(market, freshQuote), market.yesWallet, sign);
       requireValue(boardOpen(board), offerMessages['pick-closed']);
       return { quote: freshQuote, transaction: sdk.getBase64EncodedWireTransaction(result) };
     },
@@ -288,7 +335,7 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       const board = await marketBoardWager(market);
       const transaction = await checkOffer(market, approval);
       requireValue(boardOpen(board), offerMessages['pick-closed']);
-      const signed = await sign(transaction, market.noWallet);
+      const signed = await signReviewed(transaction, market.noWallet, sign);
       requireValue(boardOpen(board), offerMessages['pick-closed']);
       return send(signed);
     },
@@ -297,28 +344,22 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       const slot = await clock();
       requireValue(record.status === 'funded' && record.cutoff <= slot && slot < record.reportBy, 'The market is outside its reporting window.');
       requireValue(!record.reports.some(report => report.publisher === payer), 'Your report is already on chain.');
-      requireValue(termsDocument !== undefined || !boardMarkets.has(market), 'Provide the exact committed board wager terms.');
-      let board;
-      if (termsDocument !== undefined) {
-        const terms = termsDocument instanceof Uint8Array ? Uint8Array.from(termsDocument) : termsDocument;
-        requireValue((typeof terms === 'string' || terms instanceof Uint8Array) &&
-          same(await hashAuraDocument(terms), record.termsHash), 'Provide the exact committed market terms.');
-        board = await readBoardWagerTerms(terms);
-        if (board) boardMarkets.add(market);
-      }
-      const receipt = board && evidence instanceof Uint8Array ? Uint8Array.from(evidence) : evidence;
+      const terms = await committedTerms(record, termsDocument);
+      const board = await readBoardWagerTerms(terms);
+      const block = readBlockTerms(terms);
+      const receipt = evidence instanceof Uint8Array ? Uint8Array.from(evidence) : evidence;
       const evidenceHash = await hashAuraDocument(receipt);
-      if (board) {
-        const replay = await replayBoardWagerEvidence(board, receipt, { now: now() });
-        requireValue(replay && replay.verdict === outcome && replay.evidenceSha256 === hex(evidenceHash),
-          'The report verdict must match the board evidence.');
-      }
       const instruction = codec.report(record, payer, outcome, evidenceHash);
-      return send(await sign(compile(sdk, instruction, payer, await recentBlockhash()), payer));
+      const replay = board ? await replayBoardWagerEvidence(board, receipt, { now: now() }) :
+        block ? await observeBlock(record, block) : null;
+      if (replay) requireValue(replay.verdict === outcome && replay.evidenceSha256 === hex(evidenceHash),
+        'The report verdict must match the replayed source evidence.');
+      const transaction = compile(sdk, instruction, payer, await recentBlockhash());
+      return send(await signReviewed(transaction, payer, sign));
     },
     async close(market, payer, sign) {
       const record = await read(market);
-      return send(await sign(await closeTransaction(record, payer), payer));
+      return send(await signReviewed(await closeTransaction(record, payer), payer, sign));
     },
     async quoteCloseCosts(record, payer) {
       const transaction = await closeTransaction(record, payer);
@@ -330,13 +371,7 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
         rentExemptMinimumLamports: String(minimumRent),
       };
     },
-    async exportRecord(market, { allowMissing = false } = {}) {
-      await checkProgram();
-      const { context, value } = await rpc('getAccountInfo', [sdk.address(market), { commitment: 'finalized', encoding: 'base64' }]);
-      if (allowMissing && value === null) return null;
-      const record = await codec.readAccount(program, market, value);
-      return { program, market, finalizedSlot: context.slot, account: value, record };
-    },
+    exportRecord,
     async replayBlockExample(record, termsDocument, evidenceDocument) {
       const terms = JSON.parse(termsDocument);
       const evidence = JSON.parse(evidenceDocument);
@@ -356,27 +391,9 @@ export function createMarketChain(program, request = createDevnetRequest(), expe
       return { slot, count };
     },
     async observeFinalizedBlock(record, termsDocument) {
-      const observation = readBlockTerms(termsDocument);
-      const { terms: status } = await documentChecks(record, termsDocument);
-      requireValue(observation && status === 'matched', 'Provide the exact committed Solana block terms.');
-      const cutoff = Number(record.cutoff);
-      const end = cutoff + 63;
-      requireValue(Number.isSafeInteger(end) && cutoff > 0, 'The cutoff slot is outside the supported range.');
-      requireValue(await clock('finalized') >= BigInt(end), 'Wait for the 64-slot observation window to finalize.');
-      const slots = await rpc('getBlocks', [cutoff, end, { commitment: 'finalized', minContextSlot: end }]);
-      requireValue(Array.isArray(slots) && slots.length > 0 && slots.every((slot, index) =>
-        Number.isSafeInteger(slot) && slot >= cutoff && slot <= end && (!index || slots[index - 1] < slot)),
-      'Devnet did not return a usable finalized block list for the observation window.');
-      const slot = slots[0];
-      const block = await finalizedBlock(slot, cutoff);
-      const count = block.signatures.length;
-      const verdict = count >= observation.minimumTransactions ? 'yes' : 'no';
-      const signaturesSha256 = hex(await hashAuraDocument(JSON.stringify(block.signatures)));
-      const document = JSON.stringify({
-        format: observation.format, cutoff, slot, parentSlot: block.parentSlot, blockhash: block.blockhash,
-        signaturesSha256, count, minimumTransactions: observation.minimumTransactions, verdict,
-      });
-      return { document, verdict, evidenceSha256: hex(await hashAuraDocument(document)), slot, count };
+      const observation = readBlockTerms(await committedTerms(record, termsDocument));
+      requireValue(observation, 'Provide the exact committed Solana block terms.');
+      return observeBlock(record, observation);
     },
   };
 }
