@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "test": "npm run build:aura-proof-market && AURA_TEST_SPORTS_LEAN=1 node --test '*.test.mjs' 'pilot/**/*.test.mjs' 'scripts/**/*.test.mjs' pilot/market-feed-smoke.mjs pilot/aura-link-smoke.mjs && npm run test:aura-proof-market",
     "build:aura-proof-market": "lake build && lake exe lean-svm build Foundra.AuraProofMarket Foundra.AuraProofMarket.entrypoint -o build/aura-proof-market.so --certify",
     "check:aura-axioms": "lake build Foundra && lake env lean AuraReleaseAxioms.lean",
     "check:aura-binary": "node verify-aura-binary.mjs",
@@ -14,7 +15,7 @@
     "build:aura-match": "lake build Foundra.AuraMatch && lake exe lean-svm build Foundra.AuraMatch Foundra.AuraMatch.quoteEntrypoint -o build/aura-match.so --certify",
     "build:aura-order-fill": "lake build Foundra.AuraOrderFill && mkdir -p build && lake exe lean-svm build Foundra.AuraOrderFill Foundra.AuraOrderFill.quoteEntrypoint -o build/aura-order-fill.so --certify",
     "build:aura-block-oracle": "lake build Foundra.AuraBlockOracle && mkdir -p build && lake exe lean-svm build Foundra.AuraBlockOracle Foundra.AuraBlockOracle.evaluateEntrypoint -o build/aura-block-oracle.so --certify",
-    "pilot:direct": "node pilot/direct-server.mjs",
+    "pilot:direct": "node --use-env-proxy pilot/direct-server.mjs",
     "build:aura-static": "node pilot/build-direct.mjs",
     "build:aura-market-worker": "node pilot/aura-market-pages.mjs routes && esbuild pilot/aura-market-worker.mjs --bundle --minify --format=esm --platform=browser --conditions=browser --target=es2022 --outfile=build/direct-site/_worker.js",
     "build:aura-oracle": "lake build Foundra.AuraBlockOracle LeanSVM.Verify.CryptoPda && lake env lean --run AuraOracleExplorer.lean --site pilot/aura-market-example.json pilot/oracle",
@@ -37,7 +38,8 @@
     "capture:official-source": "node --use-env-proxy pilot/capture-official-source.mjs",
     "capture:cpi-pick": "node --use-env-proxy pilot/capture-aura-cpi-pick.mjs",
     "capture:fed-pick": "node --use-env-proxy pilot/capture-aura-fed-pick.mjs",
-    "test:aura-market-desk": "node --test pilot/aura-settlement-step.test.mjs pilot/aura-verify-offer.test.mjs pilot/aura-wallet-request-link.test.mjs pilot/aura-reporter-roster.test.mjs && npm run build:aura-static && node pilot/aura-market-desk-smoke.mjs && npm run build:aura-market-worker",
+    "test:aura-market-desk": "node --test pilot/aura-settlement-step.test.mjs pilot/aura-verify-offer.test.mjs pilot/aura-wallet-request-link.test.mjs pilot/aura-reporter-roster.test.mjs && npm run smoke:aura-market-desk",
+    "smoke:aura-market-desk": "npm run build:aura-static && node pilot/aura-market-desk-smoke.mjs && npm run build:aura-market-worker",
     "test:aura-rehearsal": "lake build Foundra.AuraRehearsal && npm run build:aura-static && lake env lean --run AuraRehearsalVectors.lean > build/aura-rehearsal-vectors.txt && node pilot/aura-rehearsal-smoke.mjs",
     "keeper:aura": "node --use-env-proxy pilot/aura-settlement-keeper.mjs",
     "verify:aura-market-example": "node --use-env-proxy verify-aura-market-example.mjs",

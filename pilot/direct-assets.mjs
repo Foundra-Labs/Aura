@@ -68,6 +68,8 @@ export const directAssets = [
   ['markets/replay/noaa-sandy-battery-water-level.json', '../fixtures/aura-board-replay/noaa-sandy-battery-water-level.json', 'application/json'],
   ['markets/replay/aura-noaa-correction-v1.tgz', '../fixtures/noaa-correction/aura-noaa-correction-v1.tgz', 'application/gzip'],
   ['markets/replay/aura-noaa-correction-v1.tgz.sha256', '../fixtures/noaa-correction/aura-noaa-correction-v1.tgz.sha256', 'text/plain'],
+  ['markets/replay/aura-noaa-correction-v2.tgz', '../fixtures/noaa-correction/aura-noaa-correction-v2.tgz', 'application/gzip'],
+  ['markets/replay/aura-noaa-correction-v2.tgz.sha256', '../fixtures/noaa-correction/aura-noaa-correction-v2.tgz.sha256', 'text/plain'],
   ['markets/replay/treasury-debt-to-the-penny-2024-12-31.json', '../fixtures/aura-board-replay/treasury-debt-to-the-penny-2024-12-31.json', 'application/json'],
   ['markets/replay/usgs-ridgecrest-2019.csv', '../fixtures/usgs-ridgecrest-2019/ci38457511.csv', 'text/csv'],
   ['markets/official-releases.mjs', 'aura-official-releases.mjs', 'text/javascript'],

@@ -89,7 +89,7 @@ export function mountLiveChallenges(onDraft) {
 
   async function refresh() {
     try {
-      const response = await fetch('/api/aura-challenges', { signal: AbortSignal.timeout(9_000) });
+      const response = await fetch('/api/aura-challenges', { signal: AbortSignal.timeout(14_000) });
       const feed = await response.json();
       const valid = response.ok && feed.format === liveChallengeFeed && feed.network === 'solana:devnet';
       render(valid ? feed.finalizedSlot : null, valid && feed.status === 'fresh');

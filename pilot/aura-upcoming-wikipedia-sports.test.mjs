@@ -21,6 +21,7 @@ test('licensed Wikimedia page and immutable revision responses replay the same s
   assert.deepEqual(readWikipediaRevision(encode(page), source), readWikipediaRevision(encode(snapshot), source));
   const archive = await createUpcomingEvidence(event, encode(page), '2027-01-02T13:00:00.000Z');
   assert.equal((await replayUpcomingEvidence(event, archive)).verdict, 'yes');
+  assert.equal(await createUpcomingEvidence(event, encode(page), '2027-01-02T11:59:59.999Z'), null);
   assert.equal(event.ruleData.scheduleSnapshotUrl, 'https://en.wikipedia.org/w/rest.php/v1/revision/700');
   assert.equal(event.ruleData.sourcePageUrl, 'https://en.wikipedia.org/wiki/Example_team_season');
 });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
+import { getAddressDecoder } from '@solana/addresses';
+import { createAuraDevnetReader, createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
+import { auraDevnetGenesis } from './aura-published-feed.mjs';
 import { upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 import { marketTerms, templates } from './aura-market-catalog.js';
 import { liveChallengeFeed, liveChallenges } from './aura-live-challenges.js';
@@ -9,6 +11,7 @@ import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './aura-market-
 
 const guide = JSON.parse(readFileSync(new URL('./aura-agent-guide.json', import.meta.url), 'utf8'));
 const example = JSON.parse(readFileSync(new URL('./aura-market-example.json', import.meta.url), 'utf8'));
+const rpcResponse = (id, result) => Response.json({ jsonrpc: '2.0', id, result });
 assert.equal(guide.program.address, PROOF_MARKET_PROGRAM);
 assert.equal(guide.program.binarySha256, PROOF_MARKET_BINARY_SHA256);
 assert.equal(guide.example.market, example.market);
@@ -31,6 +34,9 @@ bytes.fill(0, 288);
 const fundedAccount = { ...settledAccount, data: [bytes.toString('base64'), 'base64'] };
 const missingAccount = '11111111111111111111111111111111';
 let boardTime = Date.parse('2026-12-08T08:00:00Z');
+const finalized = { commitment: 'finalized', encoding: 'base64' };
+let boardSlot = Number(example.finalSlot) + 1;
+let boardMinimum;
 let boardAccount = fundedAccount;
 let boardAvailable = true;
 const allowlistedBoard = createMarketFeedRoutes({ publicWagers: `bad,${example.market},${missingAccount},${example.market}`,
@@ -38,11 +44,12 @@ const allowlistedBoard = createMarketFeedRoutes({ publicWagers: `bad,${example.m
     const { id, method, params } = JSON.parse(body);
     if (!boardAvailable) return new Response(null, { status: 503 });
     if (method === 'getMultipleAccounts') {
-      assert.deepEqual(params, [[example.market, missingAccount], { commitment: 'finalized', encoding: 'base64' }]);
-      return Response.json({ id, result: { context: { slot: Number(example.finalSlot) + 1 }, value: [boardAccount, null] } });
+      assert.deepEqual(params, [[example.market, missingAccount], boardMinimum ? { ...finalized, minContextSlot: boardMinimum } : finalized]);
+      return rpcResponse(id, { context: { slot: boardSlot }, value: [boardAccount, null] });
     }
-    return Response.json({ id, result: method === 'getGenesisHash' ? 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' :
-      { value: accounts.get(params[0]) } });
+    if (method === 'getGenesisHash') return rpcResponse(id, auraDevnetGenesis);
+    assert.deepEqual(params[1], { ...finalized, minContextSlot: boardSlot });
+    return rpcResponse(id, { context: { slot: boardSlot }, value: accounts.get(params[0]) });
   },
 });
 const fundedBoard = await (await allowlistedBoard(boardRequest)).json();
@@ -55,10 +62,15 @@ assert.deepEqual(Object.keys(fundedBoard.wagers[0]).sort(), [
   'cutoffSlot', 'market', 'observedSlot', 'reportBySlot', 'stakeLamports', 'state', 'verification',
 ]);
 boardTime += 30_000;
+boardSlot += 1;
+boardMinimum = boardSlot;
 boardAccount = settledAccount;
 const settledBoard = await (await allowlistedBoard(boardRequest)).json();
 assert.equal(settledBoard.wagers[0].state, 'paid-yes');
 assert.deepEqual(settledBoard.wagers[0].payoutLamports, { yes: '400000', no: '0' });
+boardTime += 30_000;
+boardMinimum = boardSlot + 1;
+assert.equal(await (await allowlistedBoard(boardRequest)).json().then(result => result.status), 'stale');
 boardTime += 30_000;
 boardAvailable = false;
 assert.equal(await (await allowlistedBoard(boardRequest)).json().then(result => result.status), 'stale');
@@ -106,12 +118,12 @@ const challenges = createMarketFeedRoutes({ now: () => challengeNow, fetchImpl: 
   assert.match(host, /^(api\.devnet|explorer-api\.devnet)\.solana\.com$/);
   if (challengeSlot === null) return new Response(null, { status: 503 });
   if (method === 'getGenesisHash') {
-    return Response.json({ id, result: host.startsWith('api.') ? 'another-network' : 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' });
+    return rpcResponse(id, host.startsWith('api.') ? 'another-network' : auraDevnetGenesis);
   }
   assert.equal(host, 'explorer-api.devnet.solana.com');
   assert.equal(method, 'getSlot');
   assert.deepEqual(params, [{ commitment: 'finalized' }]);
-  return Response.json({ id, result: challengeSlot });
+  return rpcResponse(id, challengeSlot);
 } });
 const readChallenges = () => challenges(request('/api/aura-challenges'));
 assert.equal((await challenges(request('/api/aura-challenges?slot=1'))).status, 400);
@@ -136,9 +148,10 @@ const devnet = createMarketFeedRoutes({ fetchImpl: async (url, options) => {
   const { id, method, params } = JSON.parse(options.body);
   rpcCalls.push(new URL(url).hostname + ' ' + method);
   if (url === 'https://api.devnet.solana.com/' && !primaryAvailable) return new Response(null, { status: 503 });
-  if (method === 'getGenesisHash') return Response.json({ id, result: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' });
-  assert.deepEqual(params, ['11111111111111111111111111111111', { commitment: 'finalized', encoding: 'base64' }]);
-  return Response.json({ id, result: { context: { slot: 12 }, value: null } });
+  if (method === 'getGenesisHash') return rpcResponse(id, auraDevnetGenesis);
+  assert.ok([missingAccount, example.market].includes(params[0]));
+  assert.deepEqual(params[1], finalized);
+  return rpcResponse(id, { context: { slot: 12 }, value: null });
 } });
 assert.equal((await devnet(request('/api/aura-feed?market=not-an-address'))).status, 400);
 assert.equal((await devnet(request('/api/aura-feed?market=11111111111111111111111111111111&market=duplicate'))).status, 400);
@@ -147,17 +160,86 @@ assert.equal((await devnet(request('/api/aura-feed?market=1111111111111111111111
 assert.deepEqual(rpcCalls, ['api.devnet.solana.com getGenesisHash', 'api.devnet.solana.com getAccountInfo']);
 primaryAvailable = false;
 assert.equal((await devnet(request('/api/aura-feed?market=11111111111111111111111111111111'))).status, 404);
-assert.deepEqual(rpcCalls.slice(2), ['api.devnet.solana.com getGenesisHash',
+assert.deepEqual(rpcCalls.slice(2), ['api.devnet.solana.com getAccountInfo',
   'explorer-api.devnet.solana.com getGenesisHash', 'explorer-api.devnet.solana.com getAccountInfo']);
 const offline = createMarketFeedRoutes({ fetchImpl: async () => new Response(null, { status: 503 }) });
-const archivedMarket = '5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj';
+const archivedMarket = example.market;
 const archive = { format: 'foundra-aura/verified-market-feed/v1', network: 'solana:devnet', status: 'archived',
-  observedAt, markets: [{ market: archivedMarket }] };
+  observedAt, markets: [{ ...settledBoard.wagers[0], title: JSON.parse(example.terms).question, proofPath: '/markets/example.json' }] };
 const unavailableExample = () => { throw new Error('Unavailable live example'); };
 const lookupArchived = () => archive;
 assert.deepEqual(await (await offline(request('/api/aura-feed'), unavailableExample, lookupArchived)).json(), archive);
 assert.deepEqual(await (await offline(request('/api/aura-feed?market=' + archivedMarket), undefined, lookupArchived)).json(), archive);
 assert.equal((await offline(request('/api/aura-feed?market=11111111111111111111111111111111'), undefined, lookupArchived)).status, 503);
+assert.equal((await offline(request('/api/aura-feed'), unavailableExample, () => { throw new Error('Archive unavailable'); })).status, 503);
+assert.equal((await offline(request('/api/aura-feed'), unavailableExample, () => ({ ...archive, markets: [null] }))).status, 503);
+assert.deepEqual(await (await devnet(request('/api/aura-feed?market=' + archivedMarket), undefined, lookupArchived)).json(), archive);
+
+let lookupTime = Date.parse(observedAt);
+const lookupCalls = [];
+const settledLookup = createMarketFeedRoutes({ now: () => lookupTime, fetchImpl: async (endpoint, options) => {
+  const { id, method, params } = JSON.parse(options.body);
+  lookupCalls.push({ endpoint, method, signal: options.signal });
+  if (method === 'getGenesisHash') return rpcResponse(id, auraDevnetGenesis);
+  const earliest = params[1].minContextSlot;
+  const slot = Number(example.finalSlot) + (params[0] === PROOF_MARKET_PROGRAM ? 2 : 1);
+  if (params[0] === example.market) assert.equal(earliest, undefined);
+  else if (params[0] === PROOF_MARKET_PROGRAM) assert.equal(earliest, slot - 1);
+  else assert.equal(earliest, slot + 1);
+  return rpcResponse(id, { context: { slot: endpoint.startsWith('https://api.devnet') ? slot : Math.max(slot, earliest ?? 0) },
+    value: accounts.get(params[0]) });
+} });
+const settledRequest = request('/api/aura-feed?market=' + example.market);
+const [firstLookup, duplicateLookup] = await Promise.all([settledLookup(settledRequest), settledLookup(settledRequest)]);
+assert.equal(firstLookup.status, 200);
+const settled = await firstLookup.json();
+assert.deepEqual(await duplicateLookup.json(), settled);
+assert.equal(lookupCalls.length, 8);
+for (const call of lookupCalls.slice(0, 4)) assert.equal(call.signal, lookupCalls[0].signal);
+assert.notEqual(lookupCalls[0].signal, lookupCalls[4].signal);
+lookupTime += 29_999;
+assert.deepEqual(await (await settledLookup(settledRequest)).json(), settled);
+assert.equal(lookupCalls.length, 8);
+lookupTime += 1;
+assert.equal((await (await settledLookup(settledRequest)).json()).observedAt, new Date(lookupTime).toISOString());
+assert.equal(lookupCalls.length, 16);
+
+const gate = Promise.withResolvers();
+const boundedLookup = createMarketFeedRoutes({ fetchImpl: async (_, options) => {
+  await gate.promise;
+  const { id, method } = JSON.parse(options.body);
+  return rpcResponse(id, method === 'getGenesisHash' ? auraDevnetGenesis : { context: { slot: 12 }, value: null });
+} });
+const decoder = getAddressDecoder();
+const lookupRequests = Array.from({ length: 25 }, (_, index) => request('/api/aura-feed?market=' +
+  decoder.decode(new Uint8Array(32).fill(index + 1))));
+const overloaded = lookupRequests.map(lookupRequest => boundedLookup(lookupRequest));
+gate.resolve();
+const statuses = (await Promise.all(overloaded)).map(response => response.status);
+assert.deepEqual(statuses, [...Array(24).fill(404), 503]);
+assert.equal((await boundedLookup(lookupRequests.at(-1))).status, 404);
+
+const defensiveCalls = [];
+const readDevnet = createAuraDevnetReader({ heliusApiKey: 'test-key', fetchImpl: async (endpoint, options) => {
+  const host = new URL(endpoint).hostname;
+  const { id, method } = JSON.parse(options.body);
+  defensiveCalls.push([host, method]);
+  if (host === 'devnet.helius-rpc.com') return rpcResponse(id, 'wrong-chain');
+  if (method === 'getGenesisHash') return rpcResponse(id, auraDevnetGenesis);
+  if (host === 'api.devnet.solana.com') return Response.json({ jsonrpc: '1.0', id, result: 999 });
+  return rpcResponse(id, 100);
+} });
+assert.equal(await readDevnet(rpc => rpc('getSlot', [{ commitment: 'finalized' }])), 100);
+assert.deepEqual(defensiveCalls, [
+  ['devnet.helius-rpc.com', 'getGenesisHash'], ['api.devnet.solana.com', 'getGenesisHash'],
+  ['api.devnet.solana.com', 'getSlot'], ['explorer-api.devnet.solana.com', 'getGenesisHash'], ['explorer-api.devnet.solana.com', 'getSlot'],
+]);
+
+const malformedSnapshot = createMarketFeedRoutes({ fetchImpl: async (_, options) => {
+  const { id, method } = JSON.parse(options.body);
+  return rpcResponse(id, method === 'getGenesisHash' ? auraDevnetGenesis : { value: null });
+} });
+assert.equal((await malformedSnapshot(request('/api/aura-feed?market=' + missingAccount))).status, 503);
 
 let heliusAvailable = true;
 const premiumHosts = [];
@@ -168,8 +250,7 @@ const premium = createMarketFeedRoutes({ heliusApiKey: key, fetchImpl: async (en
   assert.equal(url.searchParams.get('api-key'), url.hostname === 'devnet.helius-rpc.com' ? key : null);
   if (url.hostname === 'devnet.helius-rpc.com' && !heliusAvailable) return new Response(null, { status: 429 });
   const { id, method } = JSON.parse(options.body);
-  return Response.json({ id, result: method === 'getGenesisHash' ? 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG' :
-    { context: { slot: 12 }, value: null } });
+  return rpcResponse(id, method === 'getGenesisHash' ? auraDevnetGenesis : { context: { slot: 12 }, value: null });
 } });
 const validLookup = request('/api/aura-feed?market=11111111111111111111111111111111');
 const premiumResponse = await premium(validLookup);

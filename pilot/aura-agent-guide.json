@@ -66,7 +66,7 @@
     { "path": "/api/aura-upcoming-evidence", "query": ["id"], "format": "foundra-aura/upcoming-evidence/v1",
       "verification": "Replay the exact source bytes against the committed event terms and compare the displayed verdict. HTTP 404 while pending or unresolved." },
     { "path": "/api/aura-wagers", "query": [], "format": "foundra-aura/wager-board/v1", "pollSeconds": 30,
-      "verification": "Publisher-configured public devnet addresses, checked against the pinned program and finalized account state. Funded rows track observation and reporting slots. Invite links and party identities are never included." },
+      "verification": "Publisher-configured public devnet addresses, checked against the pinned program and finalized account state. Fresh samples advance the finalized slot. Funded rows track observation and reporting slots. Invite links and party identities are never included." },
     { "path": "/api/aura-challenges", "query": [], "format": "foundra-aura/devnet-challenges/v1", "pollSeconds": 30,
       "fields": ["status", "observedAt", "finalizedSlot", "challenges"],
       "challenge": "Public draft with a minimum transaction count and fixed integer acceptBy, cutoff, and reportBy slots. Fresh snapshots can start drafts. Two designated wallets still have to fund each wager." },
@@ -77,7 +77,7 @@
       "settlementStatuses": ["fresh", "stale", "archived", "unavailable"],
       "verification": "Checks the pinned program and finalized market account, returns commitments, and reconstructs payouts from account state.",
       "example": "The unfiltered route also matches the bundled document bytes and links the example proof package.",
-      "archive": "The hosted fallback serves the bundled example only. Its observedAt is the release verification time.",
+      "archive": "The fallback serves only the verified example. Its observedAt is the release verification time on the hosted desk or the capture time of the pinned RPC observations on the local desk.",
       "addressLookup": {
         "successStatuses": ["fresh", "archived"],
         "errors": { "invalid_market": 400, "not_found": 404, "pending": 409, "unavailable": 503 }

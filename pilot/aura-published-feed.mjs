@@ -8,11 +8,39 @@ const codec = createAuraProofMarketCodec(sdk);
 const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 
 export function isAuraMarketAddress(value) {
-  return typeof value === 'string' && sdk.isAddress(value);
+  return typeof value === 'string' && value.length >= 32 && value.length <= 44 && sdk.isAddress(value);
 }
 
-function settlementRecord(record, observedSlot) {
-  if (BigInt(observedSlot) < record.finalSlot) throw new Error('The finalized Aura settlement slot could not be verified.');
+function finalizedConfig(minimumSlot) {
+  return minimumSlot === undefined ? config : { ...config, minContextSlot: minimumSlot };
+}
+
+function finalizedSlot(snapshot, minimumSlot = 0) {
+  const slot = snapshot?.context?.slot;
+  if (!Number.isSafeInteger(slot) || slot < minimumSlot || !Object.hasOwn(snapshot, 'value')) {
+    throw new Error('Expected a finalized Solana account snapshot.');
+  }
+  return slot;
+}
+
+function isAuraAccount(account) {
+  if (account === null) return false;
+  if (!isAuraMarketAddress(account?.owner)) throw new Error('Invalid finalized Solana account.');
+  return account.owner === PROOF_MARKET_PROGRAM;
+}
+
+async function verifySnapshotProgram(rpc, slot) {
+  let minimumSlot = slot;
+  const getAccount = async key => {
+    const snapshot = await rpc('getAccountInfo', [key, finalizedConfig(minimumSlot)]);
+    minimumSlot = finalizedSlot(snapshot, minimumSlot);
+    return snapshot.value;
+  };
+  const { deploymentSlot } = await verifyAuraProgram(sdk, PROOF_MARKET_PROGRAM, getAccount, PROOF_MARKET_BINARY_SHA256);
+  if (deploymentSlot > BigInt(slot)) throw new Error('The pinned Aura program postdates the account snapshot.');
+}
+
+export function settlementRecord(record, observedSlot) {
   return {
     market: record.market, program: record.program, binarySha256: PROOF_MARKET_BINARY_SHA256,
     state: record.status, outcome: record.quorum?.outcome ?? null,
@@ -24,33 +52,33 @@ function settlementRecord(record, observedSlot) {
   };
 }
 
-export async function readAuraSettlement(market, rpc) {
-  if (await rpc('getGenesisHash', []) !== auraDevnetGenesis) throw new Error('The Aura devnet proof is unavailable.');
-  const snapshot = await rpc('getAccountInfo', [market, config]);
-  if (snapshot.value?.owner !== PROOF_MARKET_PROGRAM) return { status: 'not_found' };
-  const getAccount = async key => (await rpc('getAccountInfo', [key, config])).value;
-  await verifyAuraProgram(sdk, PROOF_MARKET_PROGRAM, getAccount, PROOF_MARKET_BINARY_SHA256);
-  const record = await codec.readAccount(PROOF_MARKET_PROGRAM, market, snapshot.value);
-  if (!record.payout) return { status: 'pending' };
-  if (!Number.isSafeInteger(snapshot.context?.slot)) {
-    throw new Error('The finalized Aura settlement slot could not be verified.');
-  }
-  return { status: 'settled', settlement: settlementRecord(record, snapshot.context.slot) };
+export function withPublishedProof(settlement, terms) {
+  const { question } = JSON.parse(terms);
+  if (typeof question !== 'string' || !question.trim()) throw new Error('The Aura proof package has no question.');
+  return { ...settlement, title: question, proofPath: '/markets/example.json' };
 }
 
-export async function readPublicAuraWagers(markets, rpc) {
-  if (!markets.length) return [];
-  if (await rpc('getGenesisHash', []) !== auraDevnetGenesis) throw new Error('The Aura devnet board is unavailable.');
-  const snapshot = await rpc('getMultipleAccounts', [markets, config]);
-  const slot = snapshot.context?.slot;
-  if (!Number.isSafeInteger(slot) || slot < 0 || !Array.isArray(snapshot.value) || snapshot.value.length !== markets.length) {
+export async function readAuraSettlement(market, rpc, minimumSlot) {
+  const snapshot = await rpc('getAccountInfo', [market, finalizedConfig(minimumSlot)]);
+  const slot = finalizedSlot(snapshot, minimumSlot);
+  if (!isAuraAccount(snapshot.value)) return { status: 'not_found' };
+  await verifySnapshotProgram(rpc, slot);
+  const record = await codec.readAccount(PROOF_MARKET_PROGRAM, market, snapshot.value, slot);
+  if (!record.payout) return { status: 'pending' };
+  return { status: 'settled', settlement: settlementRecord(record, slot) };
+}
+
+export async function readPublicAuraWagers(markets, rpc, minimumSlot) {
+  const snapshot = await rpc('getMultipleAccounts', [markets, finalizedConfig(minimumSlot)]);
+  const slot = finalizedSlot(snapshot, minimumSlot);
+  if (!Array.isArray(snapshot.value) || snapshot.value.length !== markets.length) {
     throw new Error('The finalized Aura wager accounts are unavailable.');
   }
-  const getAccount = async key => (await rpc('getAccountInfo', [key, config])).value;
-  await verifyAuraProgram(sdk, PROOF_MARKET_PROGRAM, getAccount, PROOF_MARKET_BINARY_SHA256);
-  const wagers = await Promise.all(snapshot.value.map(async (account, index) => {
-    if (account?.owner !== PROOF_MARKET_PROGRAM) return null;
-    const record = await codec.readAccount(PROOF_MARKET_PROGRAM, markets[index], account);
+  const owned = snapshot.value.map(isAuraAccount);
+  if (owned.includes(true)) await verifySnapshotProgram(rpc, slot);
+  const values = await Promise.all(snapshot.value.map(async (account, index) => {
+    if (!owned[index]) return null;
+    const record = await codec.readAccount(PROOF_MARKET_PROGRAM, markets[index], account, slot);
     if (record.payout) return settlementRecord(record, slot);
     return {
       market: record.market, state: record.status, observedSlot: String(slot),
@@ -59,14 +87,14 @@ export async function readPublicAuraWagers(markets, rpc) {
       verification: 'pinned-program-and-finalized-account',
     };
   }));
-  return wagers.filter(Boolean);
+  return { slot, values: values.filter(Boolean) };
 }
 
-export async function readPublishedAuraMarket(example, rpc) {
+export async function readPublishedAuraMarket(example, rpc, minimumSlot) {
   if (example?.program !== PROOF_MARKET_PROGRAM || !isAuraMarketAddress(example.market)) {
     throw new Error('The Aura devnet proof is unavailable.');
   }
-  const { settlement } = await readAuraSettlement(example.market, rpc);
+  const { settlement } = await readAuraSettlement(example.market, rpc, minimumSlot);
   const termsHash = hex(await hashAuraDocument(example.terms));
   const evidenceHash = hex(await hashAuraDocument(example.evidence));
   if (!settlement || termsHash !== settlement.termsSha256 || evidenceHash !== settlement.evidenceSha256 ||
@@ -74,5 +102,5 @@ export async function readPublishedAuraMarket(example, rpc) {
       settlement.payoutLamports.no !== example.payout?.noAmount) {
     throw new Error('The Aura proof package differs from the finalized record.');
   }
-  return { ...settlement, title: JSON.parse(example.terms).question, proofPath: '/markets/example.json' };
+  return withPublishedProof(settlement, example.terms);
 }

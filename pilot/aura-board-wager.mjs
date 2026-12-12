@@ -1,5 +1,6 @@
 import { findUpcomingEvent } from './aura-upcoming-events.mjs';
-import { replayUpcomingEvidence, upcomingEvidenceLimit, upcomingTerms, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { readUpcomingArchive, replayUpcomingEvidence, upcomingArchiveLimit,
+  upcomingTerms, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 
 const format = 'foundra-aura/board-wager/v1';
 const minimumLeadMs = 10 * 60_000;
@@ -7,7 +8,6 @@ const acceptanceSlots = 750n;
 const reportGraceMs = 60n * 60_000n;
 const maxSlot = (1n << 64n) - 1n;
 const encoder = new TextEncoder();
-const boardWagerEvidenceLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
 
 export function getBoardWagerEvent(id) {
   return findUpcomingEvent(id);
@@ -111,11 +111,11 @@ export async function replayBoardWagerEvidence(board, bytes, { now = Date.now() 
   if (!Number.isSafeInteger(now) || now < Date.parse(event.resolvesAfter)) {
     throw new Error('This board wager is still waiting for its evidence window to open.');
   }
-  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > boardWagerEvidenceLimit) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > upcomingArchiveLimit) {
     throw new Error('Invalid board wager archive size.');
   }
   const copy = Uint8Array.from(bytes);
-  const archive = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(copy));
+  const archive = readUpcomingArchive(copy);
   if (Date.parse(archive?.capturedAt) > now) throw new Error('The recorded capture time is in the future.');
   const { verdict, displayValue } = await replayUpcomingEvidence(event, archive);
   const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', copy));

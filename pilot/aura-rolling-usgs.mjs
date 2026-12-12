@@ -37,7 +37,7 @@ function matchesQuery(value, lockedUrl) {
     Array.from(expected.searchParams).every(([key, entry]) => observed.searchParams.get(key) === entry);
 }
 
-function replayCatalog(bytes, { sourceUrl, weekStart, weekEnd, firstCapture, lastCapture }) {
+function replayCatalog(bytes, { sourceUrl, weekStart, weekEnd, firstCapture, lastCapture }, capturedAt) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
     throw new Error('Invalid USGS capture length.');
   }
@@ -51,7 +51,7 @@ function replayCatalog(bytes, { sourceUrl, weekStart, weekEnd, firstCapture, las
       (Object.hasOwn(metadata, 'count') && metadata.count !== features.length)) {
     throw new Error('Expected a complete USGS catalog response for the locked weekly query.');
   }
-  if (metadata.generated < firstCapture || metadata.generated > lastCapture) return null;
+  if (metadata.generated < firstCapture || metadata.generated > Math.min(lastCapture, capturedAt)) return null;
 
   const ids = new Set();
   let previousTime = weekStart;
@@ -137,6 +137,7 @@ export function usgsEventForDate(date) {
       maxBytes,
       unavailable: 'unresolved',
     },
-    replay: bytes => replayCatalog(bytes, { sourceUrl, weekStart, weekEnd, firstCapture, lastCapture }),
+    replay: (bytes, { capturedAt = lastCapture } = {}) =>
+      replayCatalog(bytes, { sourceUrl, weekStart, weekEnd, firstCapture, lastCapture }, capturedAt),
   };
 }

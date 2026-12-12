@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { collectableUpcomingEvents, findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
-import { upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { createUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 
 const time = value => Date.parse(value);
 const feedRequest = (query = '', method = 'GET') => new Request('https://aura.example' + upcomingFeedPath + query, { method });
@@ -116,14 +116,21 @@ test('a past rolling ID retains an archive URL after it leaves the visible feed'
   const now = time('2027-02-01T13:00:00Z');
   const id = 'panc-daily-2026-12-18';
   assert.ok(!get(upcomingPickEvents(now), id));
-  assert.ok(findUpcomingEvent(id));
+  const event = findUpcomingEvent(id);
+  const station = event.ruleData.stationUrl;
+  const timestamp = '2026-12-18T20:53:00+00:00';
+  const capture = new TextEncoder().encode(JSON.stringify({
+    type: 'FeatureCollection', features: [{ type: 'Feature', id: `${station}/observations/${timestamp}`,
+      properties: { station, timestamp, rawMessage: 'PANC 182053Z RMK AO2 T10501069' } }],
+  }));
+  const record = await createUpcomingEvidence(event, capture, '2026-12-18T21:15:00.000Z');
   const response = await serveUpcomingEvidence(new Request(`https://aura.example${upcomingEvidencePath}?id=${id}`), {
     now,
     requestArchive: async url => {
       assert.match(url, /\/aura-event-evidence\/evidence\/panc-daily-2026-12-18\.json$/);
-      return new Response('{ "olderArchive": true }');
+      return Response.json(record);
     },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { olderArchive: true });
+  assert.deepEqual(await response.json(), record);
 });

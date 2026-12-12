@@ -4,6 +4,14 @@ import Foundra
 #guard_msgs (whitespace := lax) in
 #print axioms Foundra.AuraProofMarket.conflictingQuorumsImpossible
 
+/-- info: 'Foundra.AuraProofMarket.acceptedVerdictExactlyQuorum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Foundra.AuraProofMarket.acceptedVerdictExactlyQuorum
+
+/-- info: 'Foundra.AuraProofMarket.reportWindowMatchesDeadlines' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Foundra.AuraProofMarket.reportWindowMatchesDeadlines
+
 /-- info: 'Foundra.AuraProofMarket.sealedMarketRejectsReportsAndClosing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Foundra.AuraProofMarket.sealedMarketRejectsReportsAndClosing

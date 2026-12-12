@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { captureF1dbEvidence, formulaOneEvents } from './aura-f1db-events.mjs';
+import { createUpcomingEvidence } from './aura-upcoming-evidence.mjs';
 
 const [bahrain, saudi, australia] = formulaOneEvents;
 const api = 'https://api.github.com/repos/f1db/f1db';
@@ -95,4 +96,13 @@ test('duplicate classified positions, wrong commit and over-limit capture are re
   const altered = { ...JSON.parse(decoder.decode(valid)), commit: 'c'.repeat(40) };
   assert.throws(() => bahrain.replay(encoder.encode(JSON.stringify(altered))), /pinned by the published tag/);
   assert.throws(() => bahrain.replay(new Uint8Array(400 * 1024 + 1)), /bounded/);
+});
+
+test('F1DB reads complete HTTP responses and keeps the archive inside the edition timeline', async () => {
+  await assert.rejects(captureF1dbEvidence(bahrain, async () =>
+    new Response(JSON.stringify(release), { status: 206 })), /HTTP 206/);
+  const postdated = { ...release, published_at: '2027-03-14T21:00:01Z' };
+  const bytes = await captureF1dbEvidence(bahrain, fixtures({ releaseRecord: postdated }).fetcher);
+  assert.equal(await createUpcomingEvidence(bahrain, bytes, '2027-03-14T21:00:00.000Z'), null);
+  assert.equal((await createUpcomingEvidence(bahrain, bytes, '2027-03-14T21:00:01.000Z')).verdict, 'yes');
 });

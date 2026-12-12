@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createUpcomingEvidence, readUpcomingBytes, replayUpcomingEvidence, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { createUpcomingEvidence, readUpcomingArchive, readUpcomingBytes, replayUpcomingEvidence,
+  upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 import { serveUpcomingEvidence, upcomingEvidencePath } from './aura-upcoming-evidence-route.mjs';
 import { upcomingEvents } from './aura-upcoming-events.mjs';
 
@@ -41,6 +42,7 @@ test('replay verifies exact terms and bytes and derives the verdict again', asyn
   for (const artifact of [
     { ...bundle, verdict: 'no' },
     { ...bundle, captureBase64: 'MC0w' },
+    { ...bundle, captureBase64: `${bundle.captureBase64}\n` },
     { ...bundle, terms: { ...bundle.terms, sourceUrl: 'https://another.example/public' } },
     { ...bundle, capturedAt: new Date(opens - 1).toISOString() },
   ]) {
@@ -50,6 +52,14 @@ test('replay verifies exact terms and bytes and derives the verdict again', asyn
   await assert.rejects(() => createUpcomingEvidence(fakeEvent, encode('2–0'),
     new Date(Date.parse(fakeEvent.captureThrough) + 1).toISOString()));
   assert.equal(await createUpcomingEvidence(fakeEvent, encode('pending'), capturedAt), null);
+});
+
+test('the collector and compact receipt encodings decode to the same exact envelope', async () => {
+  const bundle = await createUpcomingEvidence(fakeEvent, encode('2–0'), new Date(opens).toISOString());
+  assert.deepEqual(readUpcomingArchive(encode(`${JSON.stringify(bundle, null, 2)}\n`)), bundle);
+  assert.deepEqual(readUpcomingArchive(encode(JSON.stringify(bundle))), bundle);
+  assert.throws(() => readUpcomingArchive(encode(JSON.stringify({ ...bundle, extension: true }))), /encoding/);
+  assert.throws(() => readUpcomingArchive(encode(JSON.stringify(bundle, null, 4))), /encoding/);
 });
 
 test('the evidence endpoint rejects arbitrary IDs and keeps archives hidden before the release time', async () => {
@@ -66,18 +76,30 @@ test('the evidence endpoint rejects arbitrary IDs and keeps archives hidden befo
 });
 
 test('a late valid archive is downloadable, and an absent archive never supplies a verdict', async () => {
-  const checked = await createUpcomingEvidence(fakeEvent, encode('2–0'), new Date(opens).toISOString());
+  const capture = encode(JSON.stringify({ name: sports.ruleData.league, matches: [{
+    round: sports.ruleData.stage, date: sports.ruleData.date, time: sports.ruleData.localKickoff,
+    team1: sports.ruleData.home, team2: sports.ruleData.away, score: { ft: [2, 0] },
+  }] }));
+  const checked = await createUpcomingEvidence(sports, capture, new Date(opens).toISOString());
+  const text = `${JSON.stringify(checked, null, 2)}\n`;
   const reply = await serveUpcomingEvidence(request(sportsQuery), {
     now: opens,
     requestArchive: async (url, options) => {
       assert.equal(url, `https://raw.githubusercontent.com/Foundra-Labs/Aura/aura-event-evidence/evidence/${sports.id}.json`);
       assert.equal(options.redirect, 'error');
-      return Response.json(checked);
+      return new Response(text);
     },
   });
   assert.equal(reply.status, 200);
   assert.match(reply.headers.get('content-disposition'), /^attachment;/);
-  assert.deepEqual(await reply.json(), checked);
+  assert.equal(await reply.text(), text);
+  for (const unavailable of [Response.json({ ...checked, verdict: 'no' }),
+    Response.json({ ...checked, capturedAt: new Date(opens + 1).toISOString() }),
+    new Response(text, { status: 206 }), Response.redirect('https://elsewhere.example')]) {
+    const refused = await serveUpcomingEvidence(request(sportsQuery), { now: opens, requestArchive: async () => unavailable });
+    assert.equal(refused.status, 503);
+    assert.deepEqual(await refused.json(), { status: 'archive_unavailable' });
+  }
   const missing = async () => new Response(null, { status: 404 });
   assert.deepEqual(await (await serveUpcomingEvidence(request(sportsQuery), { now: opens, requestArchive: missing })).json(),
     { status: 'awaiting_capture' });
@@ -87,7 +109,9 @@ test('a late valid archive is downloadable, and an absent archive never supplies
 });
 
 test('the bounded reader rejects both declared and streamed oversized records', async () => {
-  await assert.rejects(() => readUpcomingBytes(new Response('1234', { headers: { 'Content-Length': '4' } }), 3));
+  const declared = new Response('1234', { headers: { 'Content-Length': '4' } });
+  await assert.rejects(() => readUpcomingBytes(declared, 3), /byte limit/);
+  assert.equal(declared.bodyUsed, true);
   await assert.rejects(() => readUpcomingBytes(new Response('1234'), 3));
   assert.deepEqual(await readUpcomingBytes(new Response('123'), 3), encode('123'));
 });
