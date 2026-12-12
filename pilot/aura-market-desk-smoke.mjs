@@ -26,6 +26,16 @@ assert.equal(builtOracleStyle, readFileSync(new URL('./oracle/style.css', import
 const builtMarkets = readFileSync(new URL('../build/direct-site/markets/index.html', import.meta.url), 'utf8');
 assert.match(builtMarkets, /href="\/oracle\/"/);
 assert.match(builtMarkets, /Test SOL only · No cash value or prizes/);
+const demo = JSON.parse(readFileSync(new URL('../build/direct-site/markets/receipts/foundra-devnet-demo.json', import.meta.url), 'utf8'));
+assert.equal(demo.network, 'solana:devnet');
+assert.equal(demo.verification.status, 'paid-yes');
+assert.match(builtMarkets, /Foundra demo · Solana devnet/);
+assert.ok(builtMarkets.includes(`data-market="${demo.verification.market}"`));
+assert.equal(demo.verification.payoutsLamports.yes, '400000');
+assert.match(builtMarkets, /Yes received 0\.0004 test SOL/);
+assert.ok(builtMarkets.includes(`the finalized Solana block held ${demo.verification.source.count} transactions`));
+assert.ok(builtMarkets.includes(`https://explorer.solana.com/tx/${demo.verification.close.signature}?cluster=devnet`));
+assert.equal(createHash('sha256').update(demo.evidenceDocument).digest('hex'), demo.verification.evidenceSha256);
 const guide = JSON.parse(readFileSync(new URL('../build/direct-site/methodology/agent-guide.json', import.meta.url), 'utf8'));
 assert.equal(guide.network, 'solana:devnet');
 assert.deepEqual(guide.valuePolicy, {

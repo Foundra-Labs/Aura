@@ -3,6 +3,7 @@ const numbers = new Intl.NumberFormat('en-US');
 const amount = value => numbers.format(BigInt(value));
 const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const integer = /^\d{1,20}$/;
+const demoMarket = document.getElementById('foundra-devnet-demo')?.dataset.market;
 const payoutLabels = {
   'paid-yes': 'Yes paid', 'paid-no': 'No paid', 'refunded-void': 'Void · refunded',
   'refunded-no-quorum': 'No quorum · refunded',
@@ -83,7 +84,7 @@ async function refresh() {
     status('status', current ? 'Current public board' : 'Current wager status is unavailable. Try refreshing.', current ? 'fresh' : 'unavailable');
 
     const archived = example.status === 'fulfilled' ? example.value.markets : [];
-    const activity = [...new Map([...wagers, ...archived].filter(row => address.test(row?.market) &&
+    const activity = [...new Map([...wagers, ...archived].filter(row => address.test(row?.market) && row.market !== demoMarket &&
       Object.hasOwn(payoutLabels, row.state) && integer.test(row.settlementSlot) && validAmounts(row.payoutLamports))
       .map(row => [row.market, row])).values()].sort((left, right) =>
       Math.sign(Number(BigInt(right.settlementSlot) - BigInt(left.settlementSlot))));
@@ -92,7 +93,7 @@ async function refresh() {
     const freshActivity = (example.status === 'fulfilled' && example.value.status === 'fresh' && archived.length > 0) ||
       (current && wagers.some(row => Object.hasOwn(payoutLabels, row?.state)));
     status('activity-status', activity.length ? freshActivity ? 'Finalized records verified' : 'Previously verified records' :
-      'Verified activity is unavailable. Try refreshing.', freshActivity ? 'fresh' : 'stale');
+      'Live settlement feed is unavailable. Try refreshing.', freshActivity ? 'fresh' : 'stale');
   } finally {
     pending = false;
     el('refresh').disabled = false;
