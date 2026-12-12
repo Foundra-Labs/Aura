@@ -49,6 +49,7 @@
           <div class="board-picks-links">
             <a class="board-beta-link" href="#devnet">Devnet beta is open <span class="board-link-arrow" aria-hidden="true"></span></a>
             <a class="board-text-link" href="#replay-demos">Replay a result <span class="board-link-arrow" aria-hidden="true"></span></a>
+            <a class="board-text-link" href="#foundra-devnet-demo">See a test payout <span class="board-link-arrow" aria-hidden="true"></span></a>
           </div>
         </header>
         <div class="board-spotlight" id="pick-spotlight" hidden>
@@ -241,6 +242,17 @@
         </section>
         <section class="wager-column" aria-labelledby="wagers-activity-title">
           <div class="wager-column-head"><h3 id="wagers-activity-title">Verified activity</h3><a href="/api/aura-feed">Settlement feed</a></div>
+          <article class="wager-record" id="foundra-devnet-demo" data-market="FTvY7wkDAbPyXhpHFshXnC39EZxUJ8LAAjFBwPvGyZLA" aria-labelledby="foundra-demo-title">
+            <div>
+              <span class="wager-stage">Foundra demo · Solana devnet</span>
+              <h4 id="foundra-demo-title">Yes received 0.0004 test SOL</h4>
+              <p>Two test wallets funded the wager. Two Foundra reporters agreed the finalized Solana block held 13 transactions.</p>
+            </div>
+            <div class="wager-record-actions">
+              <a class="button quiet" href="https://explorer.solana.com/tx/2JRkkLLKieM4eHtzhN1UYNQQz9S7jmDFKLAALq1dfd8hRPAkX8TyMzQy7XGgLRLsu9z6s72L1a5aLfTFaQfNwiRJ?cluster=devnet" target="_blank" rel="noopener noreferrer">View finalized payout</a>
+              <a href="/markets/receipts/foundra-devnet-demo.json" download>Download receipt</a>
+            </div>
+          </article>
           <p class="feed-status" id="wagers-activity-status" role="status">Checking finalized settlements…</p>
           <ul class="wager-list" id="wagers-activity" hidden></ul>
           <a class="button quiet" href="/oracle/">Replay a devnet settlement</a>

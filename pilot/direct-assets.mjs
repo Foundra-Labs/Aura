@@ -79,6 +79,7 @@ export const directAssets = [
   ['markets/aura-proof-market-codec.mjs', '../aura-proof-market-codec.mjs', 'text/javascript'],
   ['aura-proof-market-codec.mjs', '../aura-proof-market-codec.mjs', 'text/javascript'],
   ['markets/example.json', 'aura-market-example.json', 'application/json'],
+  ['markets/receipts/foundra-devnet-demo.json', 'aura-managed-reporter-demo.json', 'application/json'],
   ['markets/aura-orbit.webp', '../web/aura-orbit.webp', 'image/webp'],
   ['markets/aura-p2p-header.png', '../web/aura-p2p-header.png', 'image/png'],
   ['markets/aura-icon.svg', '../web/aura-icon.svg', 'image/svg+xml'],
