@@ -50,7 +50,7 @@
   white-space: nowrap;
 }
 .board-suggest:hover { color: #fff; }
-.aura-board :is(#picks, #evidence, #devnet, #request-prediction, #wagers, #replay-demos, #official-releases) {
+.aura-board :is(#picks, #evidence, #devnet, #request-prediction, #wagers, #foundra-devnet-demo, #replay-demos, #official-releases) {
   scroll-margin-top: 82px;
 }
 .board-intro {
