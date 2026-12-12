@@ -78,10 +78,14 @@ export async function readMarketExampleFixture(path = FIXTURE) {
   assert.equal(fixture.network, 'solana:devnet');
   assert.equal(fixture.rpc, RPC_URL);
   const records = new Map();
+  const accountSlots = new Map();
   for (const { method, params, result } of fixture.records) {
     const key = keyFor(method, params);
     assert.ok(!records.has(key), 'Repeated fixture record.');
     records.set(key, result);
+    if (method === 'getAccountInfo' && params[1]?.commitment === 'finalized') {
+      accountSlots.set(params[0], result.context.slot);
+    }
   }
   return {
     ...boundedInputs(async (method, params) => {
@@ -91,6 +95,8 @@ export async function readMarketExampleFixture(path = FIXTURE) {
       records.delete(key);
       return result;
     }),
+    observedAt: fixture.observedAt,
+    finalizedAccountSlot: address => accountSlots.get(address),
     verifyConsumed: () => assert.equal(records.size, 0, 'Fixture contains unused RPC responses.'),
   };
 }

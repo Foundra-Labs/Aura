@@ -36,12 +36,15 @@ assert.match(builtMarkets, /Yes received 0\.0004 test SOL/);
 assert.ok(builtMarkets.includes(`the finalized Solana block held ${demo.verification.source.count} transactions`));
 assert.ok(builtMarkets.includes(`https://explorer.solana.com/tx/${demo.verification.close.signature}?cluster=devnet`));
 assert.equal(createHash('sha256').update(demo.evidenceDocument).digest('hex'), demo.verification.evidenceSha256);
-const replayPath = 'markets/replay/aura-noaa-correction-v1.tgz';
-const replayPackage = readFileSync(new URL(`../build/direct-site/${replayPath}`, import.meta.url));
-const replayChecksum = readFileSync(new URL(`../build/direct-site/${replayPath}.sha256`, import.meta.url), 'utf8');
-assert.equal(replayChecksum, `${createHash('sha256').update(replayPackage).digest('hex')}  aura-noaa-correction-v1.tgz\n`);
+for (const version of [1, 2]) {
+  const name = `aura-noaa-correction-v${version}.tgz`;
+  const asset = new URL(`../build/direct-site/markets/replay/${name}`, import.meta.url);
+  const hash = createHash('sha256').update(readFileSync(asset)).digest('hex');
+  assert.equal(readFileSync(new URL(asset.href + '.sha256'), 'utf8'), `${hash}  ${name}\n`);
+  if (version === 1) assert.equal(hash, '7eb7a5eddc0269fa016d0c3b54ee9f0beb5228d26554d9e883657845907df582');
+}
 assert.match(builtMarkets, /id="noaa-correction"[^]*Simulation · Test SOL only/);
-assert.ok(builtMarkets.includes(`--package=https://markets.foundraaura.com/${replayPath} -- aura-noaa-correction`));
+assert.ok(builtMarkets.includes('--package=https://markets.foundraaura.com/markets/replay/aura-noaa-correction-v2.tgz -- aura-noaa-correction'));
 const guide = JSON.parse(readFileSync(new URL('../build/direct-site/methodology/agent-guide.json', import.meta.url), 'utf8'));
 assert.equal(guide.network, 'solana:devnet');
 assert.deepEqual(guide.valuePolicy, {
@@ -158,6 +161,8 @@ assert.deepEqual(mainnetCalls, Array(3).fill('getGenesisHash'));
 await assert.rejects(() => signInWallet({}, { address: yes.address, chains: ['solana:mainnet'] },
   undefined, yes.address), /Enable Solana devnet/);
 await assert.rejects(() => chain.approve(market, quote, () => assert.fail('Yes must agree first.')), /Agree to the exact wager odds/);
+await assert.rejects(() => chain.approve(market, quote, async transaction => ({ ...transaction, signatures: {} }), true),
+  /Invalid approval for the reviewed transaction/);
 const firstApproval = await chain.approve(market, quote, signerFor(yes), true);
 await chain.checkOffer(market, firstApproval);
 assert.equal((await chain.inspectOffer(market, firstApproval)).status, 'ready');
@@ -177,6 +182,10 @@ await assert.rejects(() => chain.review({ ...shared.invite, termsDocument: share
 const reviewed = await chain.review(shared.invite);
 await assert.rejects(() => chain.fund(reviewed, shared.approval, () => assert.fail('No must agree first.')), /Agree to the exact wager odds/);
 await assert.rejects(() => chain.fund(market, { ...shared.approval, quote: { ...approval.quote, fee: '0' } }, signerFor(no), true), /quote changed/);
+await assert.rejects(() => chain.fund(reviewed, shared.approval, async (transaction, signer) => {
+  const signed = await signerFor(no)(transaction, signer);
+  return { ...signed, messageBytes: signed.messageBytes.slice(1) };
+}, true), /signer changed the reviewed transaction/);
 await chain.fund(reviewed, shared.approval, signerFor(no), true);
 assert.equal(svm.getBalance(invite.market), BigInt(quote.rent) + 400_000n);
 assert.equal((await chain.inspectOffer(reviewed, firstApproval)).status, 'funded',
@@ -188,7 +197,9 @@ assert.equal((await runSettlementStep(chain, invite.market, () => assert.fail('T
 
 const evidence = new TextEncoder().encode('{"observation":"signed test observation"}');
 svm.warpToSlot(market.cutoff);
-for (const publisher of publishers.slice(0, 2)) await chain.report(invite.market, publisher.address, 'yes', evidence, signerFor(publisher));
+for (const publisher of publishers.slice(0, 2)) {
+  await chain.report(invite.market, publisher.address, 'yes', evidence, signerFor(publisher), terms);
+}
 svm.warpToSlot(market.reportBy);
 const plan = await runSettlementStep(chain, invite.market);
 assert.equal(plan.action, 'close-ready');
@@ -295,10 +306,14 @@ assert.equal(nativeEvidence.slot, blockCutoff + 2);
 assert.equal(nativeEvidence.count, 2);
 assert.equal(nativeEvidence.verdict, 'yes');
 assert.match(JSON.parse(nativeEvidence.document).signaturesSha256, /^[a-f0-9]{64}$/);
+await assert.rejects(() => chain.report(blockInvite.market, publishers[0].address, 'no', encoder.encode(nativeEvidence.document),
+  () => assert.fail('A different verdict must not reach the signer.'), blockTerms), /verdict must match/);
+await assert.rejects(() => chain.report(blockInvite.market, publishers[0].address, 'yes', encoder.encode(nativeEvidence.document + '\n'),
+  () => assert.fail('Different evidence bytes must not reach the signer.'), blockTerms), /verdict must match/);
 for (const publisher of publishers) {
   const report = await chain.observeFinalizedBlock(fundedBlock, encoder.encode(blockTerms));
   assert.deepEqual(report, nativeEvidence);
-  await chain.report(blockInvite.market, publisher.address, report.verdict, encoder.encode(report.document), signerFor(publisher));
+  await chain.report(blockInvite.market, publisher.address, report.verdict, encoder.encode(report.document), signerFor(publisher), blockTerms);
 }
 svm.warpToSlot(fundedBlock.reportBy);
 await chain.close(blockInvite.market, relayer.address, signerFor(relayer));
@@ -383,8 +398,9 @@ weatherNow = resolvesAt - 1;
 await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
   noWalletPrompt, weatherTerms), /waiting for its evidence window/);
 weatherNow = resolvesAt;
-await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
-  noWalletPrompt), /exact committed board wager terms/);
+const freshReporter = createMarketChain(program.address, request, undefined, { now: () => weatherNow });
+await assert.rejects(() => freshReporter.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
+  noWalletPrompt), /exact committed market terms/);
 await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'yes', originalReceipt,
   noWalletPrompt, weatherTerms + '\n'), /exact committed market terms/);
 await assert.rejects(() => weatherChain.report(weatherInvite.market, publishers[0].address, 'no', originalReceipt,

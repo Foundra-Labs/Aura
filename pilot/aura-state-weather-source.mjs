@@ -44,7 +44,7 @@ function metarTemperature(message, station, observed) {
 }
 
 /** Replay one station from an archived AWC batch. The caller binds bytes to the official request. */
-export function readCityMetar(bytes, { station, observationStart, observationEnd, reportThrough }) {
+export function readCityMetar(bytes, { station, observationStart, observationEnd, reportThrough }, capturedAt = Infinity) {
   if (typeof station !== 'string' || !/^[A-Z]{4}$/.test(station)) throw new Error('Invalid ICAO station.');
   const start = utcTime(observationStart, 'observation start');
   const end = utcTime(observationEnd, 'observation end');
@@ -70,7 +70,7 @@ export function readCityMetar(bytes, { station, observationStart, observationEnd
     if (row.metarType !== 'METAR') throw new Error('Invalid AWC report type.');
     const reported = utcTime(row.reportTime, 'AWC report time');
     if (reported < observed) throw new Error('The AWC report time precedes its routine observation.');
-    if (reported > cutoff) continue;
+    if (reported > Math.min(cutoff, capturedAt)) continue;
 
     const next = metarTemperature(row.rawOb, station, observed);
     if (next === null) continue;

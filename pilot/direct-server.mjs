@@ -2,9 +2,12 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
+import { readMarketExampleFixture } from '../aura-market-example-fixture.mjs';
+import { verifyMarketExample } from '../verify-aura-market-example.mjs';
 import { directAssetHeaders, directAssets, directHeaders } from './direct-assets.mjs';
 import { buildNoaaReceiptAssets } from './build-noaa-receipt-assets.mjs';
-import { createAuraDevnetReader, createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
+import { auraFeed, createAuraDevnetReader, createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
+import { settlementRecord, withPublishedProof } from './aura-published-feed.mjs';
 import { isRetiredAuraLinkPath } from './aura-link-disabled.mjs';
 import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
@@ -19,6 +22,18 @@ const marketFeed = createMarketFeedRoutes({
   heliusApiKey: process.env.AURA_HELIUS_API_KEY,
   publicWagers: process.env.AURA_PUBLIC_WAGERS,
 });
+const loadExample = async () => JSON.parse(await readFile(new URL('./aura-market-example.json', import.meta.url), 'utf8'));
+let archive;
+function loadArchive() {
+  return archive ??= (async () => {
+    const fixture = await readMarketExampleFixture();
+    const { record, example } = await verifyMarketExample(fixture);
+    fixture.verifyConsumed();
+    const settlement = settlementRecord(record, fixture.finalizedAccountSlot(record.market));
+    return { ...auraFeed, status: 'archived', observedAt: fixture.observedAt,
+      markets: [withPublishedProof(settlement, example.terms)] };
+  })();
+}
 
 const localQuotes = new DatabaseSync(':memory:');
 localQuotes.exec(await readFile(new URL('./aura-offer-quotes.sql', import.meta.url), 'utf8'));
@@ -78,8 +93,7 @@ createServer(async (request, response) => {
       return;
     }
     if (marketFeedPaths.has(path)) {
-      const feed = await marketFeed(new Request(url, { method: request.method }),
-        async () => JSON.parse(await readFile(new URL('./aura-market-example.json', import.meta.url), 'utf8')));
+      const feed = await marketFeed(new Request(url, { method: request.method }), loadExample, loadArchive);
       response.writeHead(feed.status, Object.fromEntries(feed.headers)).end(await feed.text());
       return;
     }

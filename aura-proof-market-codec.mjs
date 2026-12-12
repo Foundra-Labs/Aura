@@ -12,6 +12,9 @@ const labels = new Map([[LIVE, 'funded'], [YES, 'paid-yes'], [NO, 'paid-no'],
   [VOID, 'refunded-void'], [NO_QUORUM, 'refunded-no-quorum']]);
 const SYSTEM = '11111111111111111111111111111111';
 const LOADER = 'BPFLoaderUpgradeab1e11111111111111111111111';
+const PROGRAM_ACCOUNT_SIZE = 36;
+const PROGRAM_DATA_HEADER_SIZE = 45;
+const MAX_ACCOUNT_SIZE = 10 * 1024 * 1024;
 const utf8 = new TextEncoder();
 const tag = utf8.encode('AUR3');
 
@@ -45,6 +48,15 @@ const sha256 = async bytes => new Uint8Array(await crypto.subtle.digest('SHA-256
 const nonzero = bytes => bytes.length === 32 && bytes.some(byte => byte !== 0);
 const fromBase64 = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 
+function accountBytes(account, maxSize, message) {
+  const data = account?.data;
+  requireValue(Array.isArray(data) && data.length === 2 && data[1] === 'base64' && typeof data[0] === 'string' &&
+    data[0].length <= 4 * Math.ceil(maxSize / 3), message);
+  const bytes = fromBase64(data[0]);
+  requireValue(bytes.length <= maxSize, message);
+  return bytes;
+}
+
 export function hashAuraDocument(document) {
   const bytes = typeof document === 'string' ? utf8.encode(document) : document;
   requireValue(bytes instanceof Uint8Array && bytes.length > 0, 'Provide the exact nonempty document bytes.');
@@ -53,17 +65,24 @@ export function hashAuraDocument(document) {
 
 export async function verifyAuraProgram(sdk, program, getAccount, expectedHash) {
   const account = await getAccount(program);
-  requireValue(account?.executable, 'The trusted v3 program is unavailable on devnet.');
+  requireValue(account?.executable === true, 'The trusted v3 program is unavailable on devnet.');
   if (!expectedHash) return;
-  const stored = fromBase64(account.data?.[0] ?? '');
-  requireValue(account.owner === LOADER && stored.length === 36 &&
-    new DataView(stored.buffer).getUint32(0, true) === 2, 'Unexpected Aura program account.');
-  const programData = sdk.getAddressDecoder().decode(stored.subarray(4));
+  const programError = 'Unexpected Aura program account.';
+  requireValue(account.owner === LOADER, programError);
+  const stored = accountBytes(account, PROGRAM_ACCOUNT_SIZE, programError);
+  requireValue(stored.length === PROGRAM_ACCOUNT_SIZE && new DataView(stored.buffer).getUint32(0, true) === 2, programError);
+  const addressEncoder = sdk.getAddressEncoder();
+  const [programData] = await sdk.getProgramDerivedAddress({ programAddress: LOADER, seeds: [addressEncoder.encode(program)] });
+  requireValue(sdk.getAddressDecoder().decode(stored.subarray(4)) === programData, programError);
   const deployed = await getAccount(programData);
-  const code = fromBase64(deployed?.data?.[0] ?? '');
-  requireValue(deployed?.owner === LOADER && !deployed.executable && code.length > 45 &&
-    new DataView(code.buffer).getUint32(0, true) === 3 && hex(await sha256(code.subarray(45))) === expectedHash,
-  'The deployed binary differs from the certified Aura build.');
+  const dataError = 'Unexpected Aura ProgramData account.';
+  requireValue(deployed?.owner === LOADER && deployed.executable === false, dataError);
+  const code = accountBytes(deployed, MAX_ACCOUNT_SIZE, dataError);
+  const metadata = new DataView(code.buffer);
+  requireValue(code.length > PROGRAM_DATA_HEADER_SIZE && metadata.getUint32(0, true) === 3 && code[12] <= 1, dataError);
+  requireValue(hex(await sha256(code.subarray(PROGRAM_DATA_HEADER_SIZE))) === expectedHash,
+    'The deployed binary differs from the certified Aura build.');
+  return { deploymentSlot: metadata.getBigUint64(4, true) };
 }
 
 export function findAuraReportQuorum(reports) {
@@ -197,10 +216,17 @@ export function createAuraProofMarketCodec(sdk) {
     return { program, market, ...fields, termsHash, nonce, status: labels.get(status), finalSlot, reports, quorum, payout };
   }
 
-  function readAccount(program, market, account) {
-    requireValue(account && account.owner === address(program) && !account.executable && account.data?.[1] === 'base64',
-      'Expected a finalized account owned by the trusted Aura program.');
-    return decode(program, market, fromBase64(account.data[0]));
+  async function readAccount(program, market, account, observedSlot) {
+    const message = 'Expected a finalized account owned by the trusted Aura program.';
+    requireValue(account?.owner === address(program) && account.executable === false, message);
+    const record = await decode(program, market, accountBytes(account, AURA_PROOF_MARKET_SIZE, message));
+    if (observedSlot !== undefined) {
+      const slot = Number.isSafeInteger(observedSlot) ? BigInt(observedSlot) : observedSlot;
+      requireValue(isU64(slot), 'Invalid Aura account snapshot slot.');
+      requireValue(record.finalSlot <= slot && record.reports.every(report => report.slot <= slot),
+        'The recorded settlement or report postdates the account snapshot.');
+    }
+    return record;
   }
 
   return { prepare, fund, report, close, decode, readAccount };

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { getAddressDecoder } from '@solana/kit';
+import * as sdk from '@solana/kit';
 import { readMarketExampleFixture, recordMarketExampleFixture } from './aura-market-example-fixture.mjs';
+import { verifyAuraProgram } from './aura-proof-market-codec.mjs';
 import {
   closeAuraProofMarket, fundAuraProofMarket, matchesAuraProofEvidence, matchesAuraProofTerms,
   prepareAuraProofMarket, readAuraProofMarket, reportAuraProofMarket,
@@ -10,19 +10,13 @@ import {
 import { connectDevnet } from './forecast-proof.mjs';
 import { PROOF_MARKET_BINARY_SHA256, PROOF_MARKET_PROGRAM } from './pilot/aura-market-deployment.js';
 import { connectBlockRpc, measureBlockObservation } from './range-block-observation.mjs';
-import { balances, checkInstruction, finalizedTransaction, getAccount } from './settlement-reserve-devnet.mjs';
+import { balances, checkInstruction, finalizedTransaction, timeout } from './settlement-reserve-devnet.mjs';
 
 export async function verifyMarketSettlement(rpc, example) {
   assert.equal(example.program, PROOF_MARKET_PROGRAM);
-  const loader = 'BPFLoaderUpgradeab1e11111111111111111111111';
-  const program = await getAccount(rpc, example.program);
-  assert.ok(program.executable && program.programAddress === loader);
-  assert.equal(program.data.length, 36);
-  assert.equal(program.data.readUInt32LE(0), 2);
-  const programData = await getAccount(rpc, getAddressDecoder().decode(program.data.subarray(4)));
-  assert.ok(!programData.executable && programData.programAddress === loader && programData.data.length > 45);
-  assert.equal(programData.data.readUInt32LE(0), 3);
-  assert.equal(createHash('sha256').update(programData.data.subarray(45)).digest('hex'), PROOF_MARKET_BINARY_SHA256);
+  const getAccount = async key => (await rpc.getAccountInfo(sdk.address(key),
+    { encoding: 'base64', commitment: 'finalized' }).send(timeout())).value;
+  const { deploymentSlot } = await verifyAuraProgram(sdk, example.program, getAccount, PROOF_MARKET_BINARY_SHA256);
 
   const record = await readAuraProofMarket(rpc, example.program, example.market);
   assert.ok(matchesAuraProofTerms(record, example.terms) && matchesAuraProofEvidence(record, example.evidence));
@@ -33,7 +27,7 @@ export async function verifyMarketSettlement(rpc, example) {
   const [opening, closing, ...reports] = await Promise.all(
     [example.opening, example.closing, ...example.reports].map(id => finalizedTransaction(rpc, id)),
   );
-  assert.ok(programData.data.readBigUInt64LE(4) <= opening.slot,
+  assert.ok(deploymentSlot <= opening.slot,
     'The verified program version must predate wager funding.');
   const market = await prepareAuraProofMarket({ ...record, termsDocument: example.terms });
   assert.equal(market.market, example.market);
@@ -74,7 +68,7 @@ export async function verifyMarketExample({ rpc, connectSource }) {
   assert.equal(JSON.stringify(source), example.evidence, 'The finalized source returned different evidence bytes.');
   const threshold = BigInt(JSON.parse(example.terms).threshold);
   assert.equal(record.quorum.outcome, BigInt(source.bounds[0]) >= threshold ? 'yes' : 'no');
-  return { record, source };
+  return { record, source, example };
 }
 
 if (import.meta.main) {

@@ -1,10 +1,10 @@
-import { upcomingEvidenceLimit, readUpcomingBytes, upcomingTerms, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
+import { readUpcomingArchive, readUpcomingBytes, replayUpcomingEvidence,
+  upcomingArchiveLimit, upcomingTerms, upcomingTermsSha256 } from './aura-upcoming-evidence.mjs';
 import { findUpcomingEvent, upcomingPickEvents } from './aura-upcoming-events.mjs';
 
 export const upcomingEvidencePath = '/api/aura-upcoming-evidence';
 export const upcomingFeedPath = '/api/aura-upcoming';
 const archiveBase = 'https://raw.githubusercontent.com/Foundra-Labs/Aura/aura-event-evidence/evidence/';
-const archiveLimit = 4 * Math.ceil(upcomingEvidenceLimit / 3) + 32_768;
 
 function statusResponse(status, http, cacheSeconds = 0) {
   return Response.json({ status }, { status: http, headers: {
@@ -38,15 +38,27 @@ export async function serveUpcomingEvidence(request, { requestArchive = fetch, n
   if (now < Date.parse(event.resolvesAfter)) return statusResponse('pending', 404, 60);
 
   try {
-    const response = await requestArchive(archiveBase + event.id + '.json', {
-      redirect: 'error', signal: AbortSignal.timeout(6000),
+    const url = archiveBase + event.id + '.json';
+    const response = await requestArchive(url, {
+      redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(6000),
       cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 3600, '404': 120, '500-599': 0 } },
     });
+    if (response.redirected || (response.url && response.url !== url)) {
+      await response.body?.cancel().catch(() => {});
+      return statusResponse('archive_unavailable', 503, 60);
+    }
     if (response.status === 404) {
+      await response.body?.cancel().catch(() => {});
       return statusResponse(now > Date.parse(event.captureThrough) ? 'unresolved' : 'awaiting_capture', 404, 120);
     }
-    if (!response.ok) return statusResponse('archive_unavailable', 503, 60);
-    const bytes = await readUpcomingBytes(response, archiveLimit);
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => {});
+      return statusResponse('archive_unavailable', 503, 60);
+    }
+    const bytes = await readUpcomingBytes(response, upcomingArchiveLimit);
+    const archive = readUpcomingArchive(bytes);
+    const result = await replayUpcomingEvidence(event, archive);
+    if (Date.parse(result.capturedAt) > now) return statusResponse('archive_unavailable', 503, 60);
     return new Response(bytes, { headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'public, max-age=3600, no-transform',

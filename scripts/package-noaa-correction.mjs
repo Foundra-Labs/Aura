@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 import { PROOF_MARKET_BINARY_SHA256 } from '../pilot/aura-market-deployment.js';
 
 const root = new URL('../', import.meta.url);
-const artifact = 'aura-noaa-correction-v1.tgz';
+const artifact = 'aura-noaa-correction-v2.tgz';
 const entry = 'scripts/verify-noaa-correction.mjs';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const json = data => JSON.stringify(data, null, 2) + '\n';
@@ -19,7 +19,7 @@ const dependencies = Object.fromEntries(['@solana/kit', 'litesvm'].map(name =>
   [name, lock.packages['node_modules/' + name].version]));
 const manifest = {
   name: 'foundra-aura-noaa-correction',
-  version: '1.0.0',
+  version: '2.0.0',
   description: 'Replay Aura’s synthetic NOAA correction wager locally with test SOL.',
   type: 'module',
   bin: { 'aura-noaa-correction': 'bin/replay.mjs' },
