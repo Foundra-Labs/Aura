@@ -92,8 +92,10 @@ async function refresh() {
     el('activity').hidden = !activity.length;
     const freshActivity = (example.status === 'fulfilled' && example.value.status === 'fresh' && archived.length > 0) ||
       (current && wagers.some(row => Object.hasOwn(payoutLabels, row?.state)));
-    status('activity-status', activity.length ? freshActivity ? 'Finalized records verified' : 'Previously verified records' :
-      'Live settlement feed is unavailable. Try refreshing.', freshActivity ? 'fresh' : 'stale');
+    const activityAvailable = current || example.status === 'fulfilled';
+    const emptyActivity = activityAvailable ? 'No additional settlements to show.' : 'Live settlement feed is unavailable. Try refreshing.';
+    const recordStatus = freshActivity ? 'Finalized records verified' : 'Previously verified records';
+    status('activity-status', activity.length ? recordStatus : emptyActivity, freshActivity ? 'fresh' : 'stale');
   } finally {
     pending = false;
     el('refresh').disabled = false;
