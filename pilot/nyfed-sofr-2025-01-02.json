@@ -1,0 +1,1 @@
+{ "refRates": [ { "effectiveDate": "2025-01-02", "type": "SOFR" ,"percentRate": 4.40 ,"percentPercentile1": 4.28 ,"percentPercentile25": 4.36 ,"percentPercentile75": 4.48 ,"percentPercentile99": 4.56 ,"revisionIndicator": "" } ] }

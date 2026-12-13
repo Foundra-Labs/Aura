@@ -1,0 +1,115 @@
+name: Archive Aura upcoming event evidence
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aura-upcoming-event-evidence
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ARCHIVE_BRANCH: aura-event-evidence
+    steps:
+      - name: Check out the source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check out the existing archive branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/${{ env.ARCHIVE_BRANCH }}
+          path: .archive
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+
+      - name: Collect due evidence
+        run: node scripts/collect-upcoming-evidence.mjs .archive
+
+      - name: Prepare an append-only archive commit
+        shell: bash
+        run: |
+          git -C .archive diff --quiet
+          git -C .archive diff --cached --quiet
+          node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const git = (...args) => execFileSync('git', ['-C', '.archive', ...args], { encoding: 'utf8' });
+          const paths = git('ls-files', '--others', '-z').split('\0').filter(Boolean).sort();
+          if (paths.length === 0) process.exit(0);
+          const additions = paths.map(path => {
+            const fullPath = join('.archive', path);
+            if (!/^evidence\/[a-z0-9][a-z0-9-]{0,127}\.json$/u.test(path) ||
+                !lstatSync(fullPath).isFile()) {
+              throw new Error('Unexpected new file in the evidence archive checkout.');
+            }
+            return { path, contents: readFileSync(fullPath).toString('base64') };
+          });
+          const query = `mutation ($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) {
+              commit {
+                oid
+                signature { isValid wasSignedByGitHub }
+              }
+            }
+          }`;
+          const input = {
+            branch: { repositoryNameWithOwner: process.env.GITHUB_REPOSITORY, branchName: process.env.ARCHIVE_BRANCH },
+            expectedHeadOid: git('rev-parse', 'HEAD').trim(),
+            message: { headline: 'Archive Aura event evidence' },
+            fileChanges: { additions },
+          };
+          writeFileSync(join(process.env.RUNNER_TEMP, 'aura-archive-commit.json'),
+            JSON.stringify({ query, variables: { input } }), { flag: 'wx', mode: 0o600 });
+          JS
+
+      - name: Append the GitHub-signed commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          request="$RUNNER_TEMP/aura-archive-commit.json"
+          if [[ ! -f "$request" ]]; then
+            echo 'No new evidence to archive.'
+            exit 0
+          fi
+          response="$RUNNER_TEMP/aura-archive-response.json"
+          if ! gh api graphql --input "$request" > "$response" 2>/dev/null; then
+            echo 'GitHub rejected the archive commit. Check branch head and workflow permissions.' >&2
+            exit 1
+          fi
+          if ! oid="$(jq -er '
+            select((.errors // []) | length == 0)
+            | .data.createCommitOnBranch.commit
+            | select(.signature.isValid == true and .signature.wasSignedByGitHub == true)
+            | .oid | strings | select(test("^[0-9a-f]{40}([0-9a-f]{24})?$"))
+          ' "$response")"; then
+            echo 'GitHub did not confirm a signed archive commit.' >&2
+            exit 1
+          fi
+          head="$(jq -er '.variables.input.expectedHeadOid' "$request")"
+          if ! gh api "repos/$GITHUB_REPOSITORY/commits/$oid" > "$response" 2>/dev/null ||
+            ! jq -e --arg head "$head" '
+              .author.login == "github-actions[bot]" and .commit.verification.verified == true
+              and ([.parents[].sha] == [$head])
+            ' "$response" >/dev/null; then
+            echo 'Could not confirm the archive author, signature, and parent.' >&2
+            exit 1
+          fi
+          echo "Archived evidence in $oid"

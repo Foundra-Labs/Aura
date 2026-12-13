@@ -1,0 +1,65 @@
+name: Verify Aura
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          auto-config: 'false'
+          build: 'false'
+      - run: npm ci --ignore-scripts
+      - name: Run the Aura suite with Lean and LiteSVM
+        run: npm test
+      - name: Replay the public sports example in Lean and the Solana VM
+        run: |
+          npm run verify:sports-demo
+          jq -c . build/sports-lean-replay.json
+          jq -c . build/sports-solana-execution.json
+      - name: Save the verified public demo and its compiled program
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-sports-demo
+          path: |
+            build/public-oracle/
+            build/sports-receipt-anchor.so
+          if-no-files-found: error
+          retention-days: 30
+      - name: Replay the reviewed USGS catalog edition
+        shell: bash
+        run: |
+          lake build Foundra.AuraEarthquakeOracle
+          result="$(node pilot/aura-usgs-earthquake-replay.mjs | lake env lean --run AuraEarthquakeOracleCLI.lean)"
+          test "$result" = yes
+      - name: Build certified programs and run market checks
+        run: |
+          npm run check:aura-axioms
+          npm run check:aura-binary
+          npm run smoke:aura-market-desk
+          npm run verify:noaa-correction
+          node scripts/package-noaa-correction.mjs --check
+          npm run check:aura-oracle
+          npm run build:aura-block-oracle
+          lake env lean --run AuraOracleExplorer.lean --check-evaluator-elf build/aura-block-oracle.so
+          npm run test:aura-block-oracle
+          npm run test:aura-block-publisher
+          npm run build:aura-match
+          npm run build:aura-order-fill
+          npm run test:aura-match
+          npm run test:aura-moneyline
+          npm run test:aura-rehearsal

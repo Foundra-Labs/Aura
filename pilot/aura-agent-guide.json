@@ -1,0 +1,108 @@
+{
+  "format": "foundra-aura/agent-guide/v1",
+  "name": "Foundra Aura",
+  "description": "Peer-to-peer predictions on Solana devnet. Two named wallets agree on the terms and evidence before funding with test SOL.",
+  "network": "solana:devnet",
+  "currency": "test SOL",
+  "valuePolicy": {
+    "redeemable": false,
+    "realMoneyDeposits": false,
+    "realMoneyEntryFees": false,
+    "prizes": false,
+    "cashouts": false
+  },
+  "baseUrl": "https://markets.foundraaura.com",
+  "marketDesk": "/markets/",
+  "replayDemos": "/markets/#replay-demos",
+  "upcomingPicks": "/markets/#picks",
+  "requestPrediction": "/markets/#request-prediction",
+  "methodology": "/methodology/",
+  "oracleExplorer": "/oracle/",
+  "noaaReceipts": {
+    "page": "/receipts/",
+    "historicalExample": "/receipts/noaa-sandy-battery-water-level.json",
+    "forwardArchive": "/api/aura-upcoming-evidence?id={eventId}",
+    "verifier": "/receipts/verify.mjs",
+    "runtime": "Node.js 24, no runtime dependencies",
+    "localCommand": "node verify.mjs receipt.json",
+    "remoteCommand": "node verify.mjs '<HTTPS receipt URL>#sha256=<receipt file SHA-256>'",
+    "termsPin": "For forward picks, supply --terms-sha256 with the independently recorded pre-close fingerprint.",
+    "scope": "Verification of the rule and archived source bytes. Publisher authenticity and capture time depend on the source and collector. The Sandy rule was specified for historical replay."
+  },
+  "sourceRepository": { "url": "https://github.com/Foundra-Labs/Aura", "visibility": "public" },
+  "program": {
+    "address": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+    "binarySha256": "99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996",
+    "accountSchema": 3,
+    "accountBytes": 432,
+    "pdaTag": "AUR3"
+  },
+  "drafts": {
+    "path": "/markets/#catalog",
+    "options": ["own text", "Solana block activity"],
+    "replay": "Use the original signed invite to review its terms. For an existing funded market, look up its address and select the original terms and evidence files in the browser to compare their hashes with the finalized commitments."
+  },
+  "boardWagers": {
+    "pickBoard": "/markets/#picks",
+    "draft": "/markets/?event={eventId}#create",
+    "settlement": "/markets/?market={marketAddress}&event={eventId}#verify",
+    "faucet": "https://faucet.foundralabs.com/",
+    "termsFormat": "foundra-aura/board-wager/v1",
+    "evidence": "The exact published upcoming-evidence JSON. Each reporter replays the embedded source bytes against the committed event rule and signs the verdict and SHA-256 of the entire archive file.",
+    "settlementRule": "Two named bettors choose three distinct publisher wallets. Two matching reports pay at close. A missing quorum refunds both stakes after the report slot on Solana devnet. UTC-to-slot conversion is an estimate."
+  },
+  "offerQuotes": {
+    "path": "/api/aura-offer-quotes",
+    "format": "foundra-aura/offer-quotes/v1",
+    "network": "solana:devnet",
+    "price": "Read the latest published signed stake split per event. yesStake and noStake are exact decimal lamport strings.",
+    "expiry": "Use only an unexpired row whose eventTermsSha256 matches the event feed. A quote reflects a recent proposal for two designated wallets.",
+    "publish": "In the browser, opt in before signing a board wager. POST the authorized envelope from the same site. The feed publishes the stake split and timing.",
+    "funding": "The board quote can change. The funded wager uses the exact stakes signed by its two wallets."
+  },
+  "readEndpoints": [
+    { "path": "/api/aura-upcoming", "query": [], "format": "foundra-aura/upcoming-feed/v1",
+      "verification": "Approved event rules, exact source URLs, lock and capture windows, and SHA-256 fingerprints. Picks are device-local and carry no stake." },
+    { "path": "/api/aura-upcoming-evidence", "query": ["id"], "format": "foundra-aura/upcoming-evidence/v1",
+      "verification": "Replay the exact source bytes against the committed event terms and compare the displayed verdict. HTTP 404 while pending or unresolved." },
+    { "path": "/api/aura-wagers", "query": [], "format": "foundra-aura/wager-board/v1", "pollSeconds": 30,
+      "verification": "Publisher-configured public devnet addresses, checked against the pinned program and finalized account state. Fresh samples advance the finalized slot. Funded rows track observation and reporting slots. Invite links and party identities are never included." },
+    { "path": "/api/aura-challenges", "query": [], "format": "foundra-aura/devnet-challenges/v1", "pollSeconds": 30,
+      "fields": ["status", "observedAt", "finalizedSlot", "challenges"],
+      "challenge": "Public draft with a minimum transaction count and fixed integer acceptBy, cutoff, and reportBy slots. Fresh snapshots can start drafts. Two designated wallets still have to fund each wager." },
+    {
+      "path": "/api/aura-feed",
+      "optionalQuery": ["market"],
+      "format": "foundra-aura/verified-market-feed/v1",
+      "settlementStatuses": ["fresh", "stale", "archived", "unavailable"],
+      "verification": "Checks the pinned program and finalized market account, returns commitments, and reconstructs payouts from account state.",
+      "example": "The unfiltered route also matches the bundled document bytes and links the example proof package.",
+      "archive": "The fallback serves only the verified example. Its observedAt is the release verification time on the hosted desk or the capture time of the pinned RPC observations on the local desk.",
+      "addressLookup": {
+        "successStatuses": ["fresh", "archived"],
+        "errors": { "invalid_market": 400, "not_found": 404, "pending": 409, "unavailable": 503 }
+      }
+    },
+    { "path": "/api/aura-reference-prices", "query": [], "format": "foundra-aura/reference-prices/v1", "pollSeconds": 60,
+      "fields": ["status", "observedAt", "vsCurrency", "assets", "attribution"],
+      "verification": "Server-side CoinGecko coins/markets read for SOL, Bitcoin, and Ethereum. Reference context only. Not an odds source or settlement price. A rate limit keeps the last successful sample briefly, then reports unavailable with no substitute prices." }
+  ],
+  "amounts": { "payoutLamports": "decimal strings", "slots": "decimal strings" },
+  "example": {
+    "market": "5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj",
+    "proofPackage": "/markets/example.json",
+    "replayCommand": "npm run verify:aura-market-example",
+    "replayRequirements": "Node.js 24, installed dependencies, and a Solana devnet RPC with historical transactions and block data.",
+    "offlineReplayCommand": "npm run verify:aura-market-example -- --replay",
+    "offlineReplayScope": "Checks the same market using pinned RPC observations after dependencies are installed.",
+    "replayChecks": "Finalized funding, report and closing transactions, their signers and balance changes, and the reconstructed Solana block evidence."
+  },
+  "keeper": {
+    "command": "npm run keeper:aura -- --market <market-pda>",
+    "mode": "read-only by default",
+    "actions": ["wait", "close-ready", "settled", "submitted"],
+    "submitFlags": ["--submit", "--keypair", "--max-fee-lamports"],
+    "watchSeconds": 15
+  },
+  "signing": { "funding": "both designated wallets sign the exact funding transaction", "reporting": "a committed publisher signs each report", "closing": "a relayer signs after the reporting deadline" }
+}

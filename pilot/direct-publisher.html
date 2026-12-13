@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D0F14">
+  <meta name="description" content="Review and sign a finalized Solana devnet block count for a Foundra Aura challenge.">
+  <title>Aura | Publisher desk</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/markets/aura-mark.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/direct/style.css">
+  <script src="/direct/kit.js"></script>
+  <script type="module" src="/direct/publisher-app.js"></script>
+</head>
+<body class="aura-direct-page">
+  <header class="bar">
+    <div class="bar-inner wrap">
+      <a class="product" href="/direct/" aria-label="Aura Direct home"><img class="aura-wordmark" src="/markets/aura-wordmark.svg" alt="" width="1110" height="342"></a>
+      <nav aria-label="Main navigation"><a href="/direct/#workspace">Challenges</a><a href="/direct/publish/" aria-current="page">Publish evidence</a></nav>
+      <div class="bar-actions">
+        <span class="environment"><i></i> Solana devnet</span>
+        <button class="button quiet" id="wallet-button" type="button">Connect wallet</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="publisher-intro" aria-labelledby="publisher-title">
+      <h1 id="publisher-title">Publisher desk<span>.</span></h1>
+      <p>Read the agreed Solana devnet block and sign your report. Either wallet can check the public receipt.</p>
+    </section>
+    <div class="publisher-desk">
+      <section class="panel editor" aria-labelledby="pair-title">
+        <h2 id="pair-title">Prepare a publisher pair</h2>
+        <p class="muted">Create a receipt address and send the pair to the challenge creator before they fund it. Keep this browser profile and site origin for signing later.</p>
+        <div class="controls"><button class="button quiet" type="button" id="prepare-pair">Create receipt address</button></div>
+        <div class="field" id="saved-pair" hidden>
+          <label for="pair-value">Publisher and receipt addresses</label>
+          <textarea id="pair-value" rows="4" readonly spellcheck="false"></textarea>
+          <button class="button quiet" type="button" id="copy-pair">Copy publisher pair</button>
+        </div>
+        <p class="inline-message" id="pair-notice" role="status" hidden></p>
+        <a class="text-button external" href="https://github.com/Foundra-Labs/receipt_anchor/issues/2" target="_blank" rel="noopener noreferrer">Join the publisher pilot</a>
+      </section>
+      <section class="panel editor" aria-labelledby="report-title">
+        <h2 id="report-title">Publish a block count</h2>
+        <form id="record-form">
+          <div class="field"><label for="record-link">Funded challenge link or escrow address</label>
+            <input id="record-link" required maxlength="600" spellcheck="false" autocomplete="off" placeholder="Paste the on-chain link">
+          </div>
+          <button class="button quiet" id="open-record" type="submit">Load challenge</button>
+        </form>
+        <p class="inline-message" id="report-notice" role="status" hidden></p>
+        <div id="challenge-details" hidden>
+          <dl class="terms" id="report-terms"></dl>
+          <div class="controls" id="report-links"></div>
+          <p class="payout" id="publisher-state" role="status"></p>
+          <div class="field spend-cap"><label for="receipt-cap">Maximum receipt cost <small>Test SOL</small></label>
+            <input id="receipt-cap" inputmode="decimal" autocomplete="off" value="0.002">
+          </div>
+          <div class="controls">
+            <button class="button quiet" id="refresh-report" type="button">Check devnet</button>
+            <button class="button primary" id="quote-report" type="button" hidden>Review report</button>
+            <button class="button primary" id="sign-report" type="button" hidden>Sign and publish</button>
+          </div>
+          <dl class="terms" id="observation-result" hidden></dl>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap footer"><img src="/brand.svg" alt="Foundra Labs" width="711" height="235"><p>Publisher receipts use test SOL on Solana devnet.</p></footer>
+  <dialog id="wallet-dialog" aria-labelledby="wallet-title">
+    <header class="dialog-header"><h2 id="wallet-title">Connect a wallet</h2><button type="button" id="wallet-close" class="close" aria-label="Close">×</button></header>
+    <p class="muted">Choose a Solana wallet with devnet enabled.</p>
+    <div id="wallet-list" class="wallet-list"></div>
+    <p class="inline-message" id="wallet-error" role="status" hidden></p>
+  </dialog>
+</body>
+</html>

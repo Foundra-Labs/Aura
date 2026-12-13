@@ -1,0 +1,18 @@
+{
+  "schema": "foundra-aura/sports-receipt/v1",
+  "observation": {
+    "sourceId": "foundra:demo-publisher",
+    "keyId": "88d16de1c18f22631a6a188a6aa86fd84d06efec88bfe02fac4f4dd6f5c26ff3",
+    "eventId": "demo:harbor-ridge:002",
+    "edition": "demo-record",
+    "revision": 1,
+    "participants": [
+      "harbor",
+      "ridge"
+    ],
+    "publishedAt": 1767276000,
+    "status": "final",
+    "winner": "harbor"
+  },
+  "signature": "hZXU4QEqQlnXDqS6ZYJTVobXu08Q3tIuBl5VPfw3rxwjlV/doexW1rhGROImm5MtRF7nK0b6JpslNadhEwmxAg=="
+}

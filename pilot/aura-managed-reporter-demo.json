@@ -1,0 +1,80 @@
+{
+  "format": "foundra-aura/managed-reporter-rehearsal/v1",
+  "network": "solana:devnet",
+  "program": "8rQqhuYky5d6TmY76t3GqoTPJ92z553ba9pZZvU5aM7d",
+  "elfSha256": "99858c157b8c404acd437d2f296e0aa93e9a2782325162deed5d3a0c524fb996",
+  "operator": "Foundra Labs (all three devnet reporter wallets)",
+  "reporters": [
+    "BuFKQrcEg2EXdTPpSZur6reNdNdCeS42zHBJbSeYCvCT",
+    "2TrxJRCu7CVTx1AzT35RzyDHYvDQ18YZoBPAAwpkzc74",
+    "8VdyEtBUCv3iHFaZmENRyfvg6dspezsqdodEke7146Sp"
+  ],
+  "deployment": {
+    "programData": "4jgKidEtALBCgtk7iGGwDKEKWb6kTnCJotBZS7TCLR5L",
+    "slot": 530291975
+  },
+  "termsDocument": "{\"version\":1,\"question\":\"Will the first finalized Solana devnet block in the 64-slot window starting at the cutoff include at least 1 transaction?\",\"source\":\"Finalized Solana devnet block\",\"target\":\"1\",\"rule\":\"Use the first finalized block in the 64-slot window beginning at the cutoff. Count one first signature per transaction, including votes and failed transactions. Record the slot, parent slot, blockhash, and SHA-256 of the transaction signature list as a JSON array. Yes means the count meets or exceeds the minimum.\",\"unresolved\":\"Refund both stakes if no two publishers agree on the same outcome and evidence before reporting closes.\",\"observation\":{\"format\":\"foundra-aura/first-devnet-block/v1\",\"minimumTransactions\":1}}",
+  "evidenceDocument": "{\"format\":\"foundra-aura/first-devnet-block/v1\",\"cutoff\":532104773,\"slot\":532104773,\"parentSlot\":532104772,\"blockhash\":\"9oKVeuUJXCifitdDnHN2N3qV68ws2z8JDNyKv5L7KmRk\",\"signaturesSha256\":\"3cb969e30649615df7e818a3f59b39f032602bec09bbc2fea483204aac0524f9\",\"count\":13,\"minimumTransactions\":1,\"verdict\":\"yes\"}",
+  "verification": {
+    "id": "payout",
+    "market": "FTvY7wkDAbPyXhpHFshXnC39EZxUJ8LAAjFBwPvGyZLA",
+    "status": "paid-yes",
+    "termsSha256": "dcee5cc2a69f0145b5d877659bde4712228b36451ad8ce6d9a0d6596b706a81b",
+    "evidenceSha256": "f6b858693e4ff4105dad18b52e2568e1d37ab69114990348a6faef726386aec5",
+    "source": {
+      "verification": "native-finalized-block-replay",
+      "slot": 532104773,
+      "parentSlot": 532104772,
+      "blockhash": "9oKVeuUJXCifitdDnHN2N3qV68ws2z8JDNyKv5L7KmRk",
+      "count": 13,
+      "minimumTransactions": 1,
+      "verdict": "yes"
+    },
+    "funding": {
+      "signature": "3esx8yoTZTVcvfduuM2h3q4XPyAtSppH5GBU6Fs5yUNyHet5XCZUYPqKTH1eVAicKuydfVKa3bG7xrQEyeeMe4KZ",
+      "slot": 532104629,
+      "wireSha256": "06cb21aa3a7eee48cd4099842cbc29bf7dc3578573e2bb8e8976f06209b1ddc8",
+      "feeLamports": 10000
+    },
+    "reports": [
+      {
+        "signature": "ztjgCCF3Mf6A4f4xw1w1tYdnrXveBSfybwe1x2djL5VzStbkwJjHs2D8D9Y91m17Y1BHBpGudLAopqbeuwpTz4V",
+        "publisher": "BuFKQrcEg2EXdTPpSZur6reNdNdCeS42zHBJbSeYCvCT",
+        "slot": 532104870,
+        "outcome": "yes",
+        "evidenceSha256": "f6b858693e4ff4105dad18b52e2568e1d37ab69114990348a6faef726386aec5",
+        "wireSha256": "5bcdaead32acb10fc341b1d00ff76d74c0e47639fae198e386a0d737306931a9"
+      },
+      {
+        "signature": "4NbvufSGPeQkz98t7bxhXVDwyn7jk2rER31ktpiRXSya5SGuUezYrWGeZwfWFxifXyV7hAuyXZGrpykXrJLAEb1E",
+        "publisher": "2TrxJRCu7CVTx1AzT35RzyDHYvDQ18YZoBPAAwpkzc74",
+        "slot": 532104902,
+        "outcome": "yes",
+        "evidenceSha256": "f6b858693e4ff4105dad18b52e2568e1d37ab69114990348a6faef726386aec5",
+        "wireSha256": "0ef80e7e32fa32e99d5fd7e6a96cc2725131048212ab12b7240168a19d6015df"
+      }
+    ],
+    "close": {
+      "signature": "2JRkkLLKieM4eHtzhN1UYNQQz9S7jmDFKLAALq1dfd8hRPAkX8TyMzQy7XGgLRLsu9z6s72L1a5aLfTFaQfNwiRJ",
+      "slot": 532105109,
+      "wireSha256": "91f2cf3838265e4499239faf5a95ee1a2d2799740aeef3462aa25b68a3860848",
+      "feeLamports": 5000
+    },
+    "retainedRentLamports": "1442000",
+    "payoutsLamports": {
+      "yes": "400000",
+      "no": "0"
+    }
+  },
+  "readers": [
+    {
+      "endpoint": "https://explorer-api.devnet.solana.com",
+      "status": "verified"
+    },
+    {
+      "endpoint": "https://solana-devnet.api.onfinality.io/public",
+      "status": "unavailable",
+      "reason": "getAccountInfo returned HTTP 429"
+    }
+  ]
+}
