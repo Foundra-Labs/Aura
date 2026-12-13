@@ -32,7 +32,13 @@ function formatChange(value) {
 
 function usableAsset(asset) {
   return asset && known.get(asset.id) === asset.symbol && asset.name &&
+    (asset.sourceStatus === 'fresh' || asset.sourceStatus === 'stale') &&
+    typeof asset.sourceUpdatedAt === 'string' && Number.isFinite(Date.parse(asset.sourceUpdatedAt)) &&
     typeof asset.priceUsd === 'number' && Number.isFinite(asset.priceUsd) && asset.priceUsd > 0;
+}
+
+function displayTime(iso) {
+  return new Date(iso).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 }
 
 function addLine(parent, className, text) {
@@ -48,8 +54,10 @@ function renderAssets(assets) {
     if (!usableAsset(asset)) continue;
     const item = document.createElement('li');
     item.className = 'reference-price-card' + (asset.id === 'solana' ? ' is-stake' : '');
-    addLine(item, 'reference-price-symbol', asset.id === 'solana' ? `${asset.symbol} · stake asset` : `${asset.symbol} · ${asset.name}`);
+    const title = asset.id === 'solana' ? 'SOL · stake asset' : `${asset.symbol} · ${asset.name}`;
+    addLine(item, 'reference-price-symbol', asset.sourceStatus === 'stale' ? `${title} · Stale` : title);
     addLine(item, 'reference-price-value', formatUsd(asset.priceUsd));
+    addLine(item, 'reference-context', `CoinGecko update ${displayTime(asset.sourceUpdatedAt)}`);
     if (typeof asset.change24hPercent === 'number' && Number.isFinite(asset.change24hPercent)) {
       const change = document.createElement('p');
       change.className = 'reference-change' + (asset.change24hPercent < 0 ? ' down' : ' up');
@@ -82,22 +90,25 @@ async function refresh(signal) {
       return;
     }
     const assets = body.assets.filter(usableAsset);
+    const withheld = Array.isArray(body.withheld) ? body.withheld : [];
+    const messages = [];
+    if (body.observedAt && Number.isFinite(Date.parse(body.observedAt))) {
+      messages.push(`Aura fetched prices at ${displayTime(body.observedAt)}.`);
+    }
+    if (body.reason === 'rate_limited') messages.push('CoinGecko rate-limited the latest request.');
+    else if (body.reason === 'unavailable') messages.push('The latest request failed.');
+    for (const asset of withheld) {
+      messages.push(asset.reason === 'expired'
+        ? `${asset.symbol} hidden because the quote is over 15 minutes old.`
+        : `${asset.symbol} hidden because its update time is unknown or invalid.`);
+    }
     if (!assets.length || body.status === 'unavailable') {
       list.replaceChildren();
-      showStatus(body.reason === 'rate_limited'
-        ? 'CoinGecko rate limit reached. Reference prices stay hidden until the next successful response.'
-        : 'CoinGecko reference prices are unavailable.');
-      return;
+      messages.unshift('CoinGecko reference prices are unavailable.');
+    } else {
+      renderAssets(assets);
     }
-    renderAssets(assets);
-    const when = typeof body.observedAt === 'string' ? body.observedAt : '';
-    if (body.status === 'stale') {
-      showStatus(body.reason === 'rate_limited'
-        ? `Last CoinGecko update${when ? ` at ${when}` : ''}. A newer request was rate-limited.`
-        : `Last CoinGecko update${when ? ` at ${when}` : ''}. A newer request did not succeed.`);
-      return;
-    }
-    showStatus(when ? `Live CoinGecko prices at ${when}.` : 'Live CoinGecko prices.');
+    showStatus(messages.join(' '));
   } catch {
     if (signal.aborted) return;
     list.replaceChildren();
