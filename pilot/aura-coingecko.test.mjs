@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   coinGeckoDemoKey, createReferencePriceRoute, parseCoinGeckoMarkets, referencePricesFormat, referencePricesPath,
 } from './aura-coingecko.mjs';
+import { pagesWorkerRoutes } from './aura-market-pages.mjs';
 
 const markets = [
   {
@@ -44,6 +45,10 @@ assert.match(readme, /^## How Solana is used$/m);
 const marketsPage = readFileSync(new URL('aura-markets.html', import.meta.url), 'utf8');
 assert.match(marketsPage, /Data provided by <a href="https:\/\/www\.coingecko\.com\/"/);
 assert.match(marketsPage, /src="\/markets\/reference-prices\.js"/);
+assert.equal(pagesWorkerRoutes().include.includes(referencePricesPath), true);
+const marketsQuery = 'vs_currency=usd&ids=solana%2Cbitcoin%2Cethereum&order=market_cap_desc&per_page=3&page=1&sparkline=false&price_change_percentage=24h';
+const proMarketsUrl = `https://pro-api.coingecko.com/api/v3/coins/markets?${marketsQuery}`;
+const demoMarketsUrl = `https://api.coingecko.com/api/v3/coins/markets?${marketsQuery}`;
 
 let clock = Date.parse('2026-12-13T05:00:00.000Z');
 let calls = 0;
@@ -54,9 +59,16 @@ const route = createReferencePriceRoute({
   apiKey: 'CG-demo_key-1',
   fetchImpl: async (url, init) => {
     calls += 1;
-    seen.push({ url, demoKey: init.headers['x-cg-demo-api-key'], accept: init.headers.Accept });
+    seen.push({
+      url: String(url),
+      proKey: init.headers['x-cg-pro-api-key'],
+      demoKey: init.headers['x-cg-demo-api-key'],
+      accept: init.headers.Accept,
+      userAgent: init.headers['User-Agent'],
+    });
     assert.equal(init.method, 'GET');
-    assert.equal(init.redirect, 'error');
+    assert.equal(init.redirect, 'manual');
+    assert.equal(init.headers['User-Agent'], 'foundra-aura/1.0');
     assert.equal(String(url).includes('CG-demo_key-1'), false);
     if (mode === 'limit') return new Response('{"error":"slow down"}', { status: 429, headers: { 'Content-Type': 'application/json' } });
     if (mode === 'down') return new Response('nope', { status: 503 });
@@ -78,8 +90,10 @@ assert.deepEqual(fresh.assets.map(asset => [asset.symbol, asset.priceUsd, asset.
   ['ETH', 3520.5, -0.4, 2],
 ]);
 assert.equal(JSON.stringify(fresh).includes('CG-demo_key-1'), false);
-assert.equal(seen[0].demoKey, 'CG-demo_key-1');
-assert.equal(seen[0].url, 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=solana%2Cbitcoin%2Cethereum&order=market_cap_desc&per_page=3&page=1&sparkline=false&price_change_percentage=24h');
+assert.equal(seen[0].proKey, 'CG-demo_key-1');
+assert.equal(seen[0].demoKey, undefined);
+assert.equal(seen[0].userAgent, 'foundra-aura/1.0');
+assert.equal(seen[0].url, proMarketsUrl);
 clock += 30_000;
 assert.equal((await (await route(request())).json()).status, 'fresh');
 assert.equal(calls, 1);
@@ -116,14 +130,43 @@ assert.equal(again.assets.length, 3);
 
 const publicRoute = createReferencePriceRoute({
   now: () => clock,
-  fetchImpl: async (_url, init) => {
+  fetchImpl: async (url, init) => {
+    assert.equal(String(url), demoMarketsUrl);
+    assert.equal(init.redirect, 'manual');
+    assert.equal(init.headers['User-Agent'], 'foundra-aura/1.0');
     assert.equal(init.headers['x-cg-demo-api-key'], undefined);
+    assert.equal(init.headers['x-cg-pro-api-key'], undefined);
     return Response.json(markets);
   },
 });
 const open = await (await publicRoute(request())).json();
 assert.equal(open.status, 'fresh');
 assert.equal(open.assets[0].symbol, 'SOL');
+
+for (const status of [400, 401]) {
+  const attempts = [];
+  const fallback = createReferencePriceRoute({
+    now: () => clock,
+    apiKey: 'CG-demo_key-1',
+    fetchImpl: async (url, init) => {
+      attempts.push(String(url));
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.headers['User-Agent'], 'foundra-aura/1.0');
+      if (String(url) === proMarketsUrl) {
+        assert.equal(init.headers['x-cg-pro-api-key'], 'CG-demo_key-1');
+        return new Response('{"error":"plan"}', { status });
+      }
+      assert.equal(String(url), demoMarketsUrl);
+      assert.equal(init.headers['x-cg-demo-api-key'], 'CG-demo_key-1');
+      assert.equal(init.headers['x-cg-pro-api-key'], undefined);
+      return Response.json(markets);
+    },
+  });
+  const recovered = await (await fallback(request())).json();
+  assert.equal(recovered.status, 'fresh');
+  assert.equal(recovered.assets[0].symbol, 'SOL');
+  assert.deepEqual(attempts, [proMarketsUrl, demoMarketsUrl]);
+}
 
 mode = 'junk';
 clock += 61_000;

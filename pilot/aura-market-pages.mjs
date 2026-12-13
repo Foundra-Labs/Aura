@@ -1,10 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { retiredAuraLinkRoutes } from './aura-link-disabled.mjs';
 import { upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
 import { offerQuotesPath } from './aura-offer-quotes.mjs';
 import { devnetReporterRosterPath } from './aura-reporter-roster.mjs';
+import { referencePricesPath } from './aura-coingecko.mjs';
 
 const zone = 'foundraaura.com';
 const hostname = `markets.${zone}`;
@@ -125,18 +128,27 @@ async function configurePages(step) {
   console.log(`Attached https://${hostname}/ to the Aura Pages project.`);
 }
 
-const [step] = process.argv.slice(2);
-if (step === 'routes') {
-  await writeFile(new URL('../build/direct-site/_routes.json', import.meta.url), JSON.stringify({
-    version: 1, include: [upcomingEvidencePath, upcomingFeedPath, offerQuotesPath, devnetReporterRosterPath,
-      ...marketFeedPaths, ...retiredAuraLinkRoutes], exclude: [],
-  }));
-} else if (step === 'verify') {
-  await checkPagesSite();
-} else if (step === 'archive') {
-  await archiveVerifiedSettlement();
-} else if (step === 'prepare' || step === 'attach') {
-  await configurePages(step);
-} else {
-  throw new Error('Select routes, archive, prepare, verify, or attach.');
+export function pagesWorkerRoutes() {
+  return {
+    version: 1,
+    include: [upcomingEvidencePath, upcomingFeedPath, offerQuotesPath, devnetReporterRosterPath,
+      referencePricesPath, ...marketFeedPaths, ...retiredAuraLinkRoutes],
+    exclude: [],
+  };
+}
+
+const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  const step = process.argv[2];
+  if (step === 'routes') {
+    await writeFile(new URL('../build/direct-site/_routes.json', import.meta.url), JSON.stringify(pagesWorkerRoutes()));
+  } else if (step === 'verify') {
+    await checkPagesSite();
+  } else if (step === 'archive') {
+    await archiveVerifiedSettlement();
+  } else if (step === 'prepare' || step === 'attach') {
+    await configurePages(step);
+  } else {
+    throw new Error('Select routes, archive, prepare, verify, or attach.');
+  }
 }

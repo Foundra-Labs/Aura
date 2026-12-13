@@ -11,7 +11,7 @@ const catalog = [
   { id: 'bitcoin', symbol: 'btc', label: 'BTC', name: 'Bitcoin' },
   { id: 'ethereum', symbol: 'eth', label: 'ETH', name: 'Ethereum' },
 ];
-const endpoint = 'https://api.coingecko.com/api/v3/coins/markets?' + new URLSearchParams({
+const marketQuery = new URLSearchParams({
   vs_currency: 'usd',
   ids: catalog.map(asset => asset.id).join(','),
   order: 'market_cap_desc',
@@ -20,6 +20,9 @@ const endpoint = 'https://api.coingecko.com/api/v3/coins/markets?' + new URLSear
   sparkline: 'false',
   price_change_percentage: '24h',
 });
+const demoEndpoint = `https://api.coingecko.com/api/v3/coins/markets?${marketQuery}`;
+const proEndpoint = `https://pro-api.coingecko.com/api/v3/coins/markets?${marketQuery}`;
+const userAgent = 'foundra-aura/1.0';
 const freshFor = 60_000;
 const staleFor = 15 * 60_000;
 const retryAfter = 30_000;
@@ -131,15 +134,23 @@ export function createReferencePriceRoute({ fetchImpl = (...args) => fetch(...ar
   let retryAt = 0;
   let lastReason = 'unavailable';
 
-  async function load() {
-    const headers = { Accept: 'application/json' };
-    if (demoKey) headers['x-cg-demo-api-key'] = demoKey;
-    const response = await fetchImpl(endpoint, {
+  async function fetchMarkets(url, keyHeader) {
+    const headers = { Accept: 'application/json', 'User-Agent': userAgent, ...keyHeader };
+    return fetchImpl(url, {
       method: 'GET',
-      redirect: 'error',
+      redirect: 'manual',
       headers,
       signal: AbortSignal.timeout(timeoutMs),
     });
+  }
+
+  async function load() {
+    let response = await fetchMarkets(demoKey ? proEndpoint : demoEndpoint,
+      demoKey ? { 'x-cg-pro-api-key': demoKey } : {});
+    if (demoKey && (response.status === 400 || response.status === 401)) {
+      await response.body?.cancel().catch(() => {});
+      response = await fetchMarkets(demoEndpoint, { 'x-cg-demo-api-key': demoKey });
+    }
     if (response.status === 429) {
       await response.body?.cancel().catch(() => {});
       const error = new Error('rate_limited');
