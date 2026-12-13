@@ -4,6 +4,7 @@ import { getAddressDecoder } from '@solana/addresses';
 import { createAuraDevnetReader, createMarketFeedRoutes, marketFeedPaths } from './market-feed-routes.mjs';
 import { auraDevnetGenesis } from './aura-published-feed.mjs';
 import { upcomingEvidencePath, upcomingFeedPath } from './aura-upcoming-evidence-route.mjs';
+import { referencePricesPath } from './aura-coingecko.mjs';
 import { marketTerms, templates } from './aura-market-catalog.js';
 import { liveChallengeFeed, liveChallenges } from './aura-live-challenges.js';
 import { americanOdds, readWagerPricing, splitMoneyline, wagerPricing } from './aura-moneyline.js';
@@ -16,7 +17,8 @@ assert.equal(guide.program.address, PROOF_MARKET_PROGRAM);
 assert.equal(guide.program.binarySha256, PROOF_MARKET_BINARY_SHA256);
 assert.equal(guide.example.market, example.market);
 assert.deepEqual(new Set(guide.readEndpoints.map(endpoint => endpoint.path)),
-  new Set([...marketFeedPaths].filter(path => path.startsWith('/api/aura-')).concat(upcomingEvidencePath, upcomingFeedPath)));
+  new Set([...marketFeedPaths].filter(path => path.startsWith('/api/aura-')).concat(
+    upcomingEvidencePath, upcomingFeedPath, referencePricesPath)));
 
 const boardRequest = new Request('https://example.test/api/aura-wagers');
 const emptyBoard = createMarketFeedRoutes({ fetchImpl: () => assert.fail('An empty board must not query RPC.') });

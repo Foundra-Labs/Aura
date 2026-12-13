@@ -178,7 +178,7 @@ function selectTemplate(selected, question = selected.question) {
   resetReporterGroup();
   el('draft-wallet-request').hidden = true;
   el('request-invitee-wallet').hidden = true;
-  el('draft-free-pick').hidden = true;
+  el('draft-practice-pick').hidden = true;
   el('draft-rule-details').open = true;
   setDraftSides(yesNo);
   el('draft-live-quote').hidden = true;
@@ -239,9 +239,9 @@ function selectBoardEvent(event) {
   el('market-target').value = temperatureRuleText(event);
   el('draft-source').textContent = `Locked source · ${event.sourceLabel}`;
   void loadReporterGroup(event);
-  const freePick = el('draft-free-pick');
-  freePick.href = `/markets/?${new URLSearchParams({ pick: event.id })}#picks`;
-  freePick.hidden = false;
+  const practicePick = el('draft-practice-pick');
+  practicePick.href = `/markets/?${new URLSearchParams({ pick: event.id })}#picks`;
+  practicePick.hidden = false;
   el('relative-deadlines').hidden = true;
   const deadlines = el('board-wager-deadlines');
   deadlines.textContent = `Pick closes ${event.closesAt}. The ticket quotes an earlier funding slot and a reporting window for the official archive. The program closes after the report slot.`;

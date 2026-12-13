@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0D0F14">
-  <meta name="description" content="Make free predictions on real events with Aura. See the decision rules and replay published results from public records.">
+  <meta name="description" content="Make predictions on real events with Aura. See the decision rules and replay published results from public records.">
   <title>Prediction board | Aura</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="icon" href="/markets/aura-icon.svg" type="image/svg+xml">
@@ -23,6 +23,7 @@
   <script type="module" src="/markets/official-releases.mjs"></script>
   <script type="module" src="/markets/replay-board.mjs"></script>
   <script type="module" src="/markets/prediction-request-form.mjs"></script>
+  <script type="module" src="/markets/reference-prices.js"></script>
 </head>
 <body class="aura-terminal-page aura-board aura-markets-page">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -39,6 +40,14 @@
   </header>
 
   <main class="wrap" id="main-content" tabindex="-1">
+    <section class="reference-prices" id="reference-prices" aria-labelledby="reference-prices-title">
+      <div class="reference-prices-head">
+        <h2 id="reference-prices-title">Reference prices</h2>
+        <p id="reference-prices-status" role="status">Loading live SOL, Bitcoin, and Ethereum prices from CoinGecko.</p>
+      </div>
+      <ul class="reference-price-list" id="reference-price-list"></ul>
+      <p class="reference-attribution">Test wagers use test SOL. These dollar figures are reference context, not odds or a settlement price. Data provided by <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a>. <a href="/api/aura-reference-prices">Price feed</a></p>
+    </section>
     <div data-board-view="picks">
       <section id="picks" aria-labelledby="picks-title">
         <header class="board-intro board-picks-intro">
@@ -318,7 +327,7 @@
       <article class="panel editor" id="create" hidden>
         <div class="section-head"><h2>Wager ticket</h2><a class="button quiet" href="#picks">Back to picks</a></div>
         <p class="muted" id="draft-source"></p>
-        <p class="board-draft-funding"><strong>Test SOL only</strong><a href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a><a id="draft-free-pick" hidden>Pick for free without a wallet</a></p>
+        <p class="board-draft-funding"><strong>Test SOL only</strong><a href="https://faucet.foundralabs.com/" target="_blank" rel="noopener noreferrer">Get test SOL from the Foundra Faucet</a><a id="draft-practice-pick" hidden>Practice this pick without a wallet</a></p>
         <form id="market-form" class="wager-form">
           <div class="wager-fields">
           <div class="field"><label for="market-question">Question</label><textarea id="market-question" rows="2" required maxlength="280"></textarea></div>

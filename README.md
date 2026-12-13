@@ -8,7 +8,7 @@ All stakes, rent, network fees, payouts and refunds use test SOL. Aura offers no
 
 [Open Aura devnet](https://markets.foundraaura.com/markets/) · [Verify the recorded settlement](https://markets.foundraaura.com/markets/?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj#verify) · [Settlement feed JSON](https://markets.foundraaura.com/api/aura-feed?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj)
 
-- **No wallet needed:** browse the public board, try free headline picks or paper trading, and read finalized Aura records. Use **Verify a settlement** with an exact market address. If you have the original terms and evidence files, the verifier can compare their hashes with the on-chain commitments. The [Oracle Explorer](https://markets.foundraaura.com/oracle/) replays the published example against its source block and two matching reports.
+- **No wallet needed:** browse the public board, try headline picks or paper trading, and read finalized Aura records. Use **Verify a settlement** with an exact market address. If you have the original terms and evidence files, the verifier can compare their hashes with the on-chain commitments. The [Oracle Explorer](https://markets.foundraaura.com/oracle/) replays the published example against its source block and two matching reports.
 - **Wallet required:** signing and funding an invite-only devnet wager, submitting a report as a named publisher, or closing a funded test market. Both peers sign the same funding transaction. Two matching publisher reports over the same evidence can settle a result; if no quorum forms by the reporting deadline, closing returns both stakes. Network fees and account rent are separate. Do not share private invite links: the exact terms are readable by anyone with the link.
 - **Scope:** no mainnet funds, open public matching, or pooled/multiparty wagers. Finalized records prove what was committed and paid or refunded; publisher agreement alone does not prove external event truth. Browser and wallet compatibility vary.
 
@@ -29,7 +29,7 @@ Open [the local markets desk](http://localhost:3000/markets/). `npm run build:au
 
 The [public wager board](https://markets.foundraaura.com/markets/#wagers) lists only finalized devnet accounts approved by both parties and included by the operator in `AURA_PUBLIC_WAGERS` (up to 20). It does not list invite links or party identities; the published verification example is independent of that list.
 
-**Headline picks** are free browser practice, not on-chain records. Picks and custom challenges carry no funds; the link carries the challenge terms and selected side. The browser stores picks and checks deadlines on its own clock.
+**Headline picks** are browser practice, not on-chain records. Picks and custom challenges carry no funds; the link carries the challenge terms and selected side. The browser stores picks and checks deadlines on its own clock.
 
 **Wallet test tools** offer rotating devnet challenges with a 64-slot observation window. The first finalized block in that window supplies the evidence. Drafting pauses when the slot sample is stale. A public challenge link carries a challenge ID, not a signed invite. [Challenge feed specification](pilot/aura-agent-guide.json)
 
@@ -47,11 +47,11 @@ With Node.js 24, the standalone verifier prints one JSON record on success and e
 node scripts/verify-noaa-receipt.mjs receipt.json
 ```
 
-**Upcoming picks** use free, device-local selections. Each shared pick includes the fingerprint of the exact terms, including the named evidence URL, parser version, pick deadline and collection window. After the event, an hourly GitHub Actions collector can append the first usable response to the public `aura-event-evidence` branch. Missing, delayed or ambiguous records stay unresolved. The capture time comes from the collector clock. A digest checks the captured bytes, and the replay evaluates what those bytes report. [Upcoming picks](https://markets.foundraaura.com/markets/#picks) · [Archive branch](https://github.com/Foundra-Labs/Aura/tree/aura-event-evidence)
+**Upcoming picks** use device-local selections. Each shared pick includes the fingerprint of the exact terms, including the named evidence URL, parser version, pick deadline and collection window. After the event, an hourly GitHub Actions collector can append the first usable response to the public `aura-event-evidence` branch. Missing, delayed or ambiguous records stay unresolved. The capture time comes from the collector clock. A digest checks the captured bytes, and the replay evaluates what those bytes report. [Upcoming picks](https://markets.foundraaura.com/markets/#picks) · [Archive branch](https://github.com/Foundra-Labs/Aura/tree/aura-event-evidence)
 
-**Try a real event on devnet.** Choose **Test wager** on an upcoming pick. The ticket carries the locked source and exact event rule into an invite for two named wallets. Both bettors agree to three separate devnet reporter wallets, which can replay the same source. Get test SOL from the faucet for each wallet that signs a transaction. The ticket also links to the same event's free pick, which needs no wallet. [Prediction board](https://markets.foundraaura.com/markets/#picks) · [Foundra Faucet](https://faucet.foundralabs.com/)
+**Try a real event on devnet.** Choose **Test wager** on an upcoming pick. The ticket carries the locked source and exact event rule into an invite for two named wallets. Both bettors agree to three separate devnet reporter wallets, which can replay the same source. Get test SOL from the faucet for each wallet that signs a transaction. The ticket also links to the same event's practice pick, which needs no wallet. [Prediction board](https://markets.foundraaura.com/markets/#picks) · [Foundra Faucet](https://faucet.foundralabs.com/)
 
-When a named reporting group is configured for an event, Aura can fill those three addresses in a blank ticket. Both bettors still review and agree to the wallets, and either can ask for different reporters before signing. The existing wallet-free pick remains available for every listed event. [Configure a devnet reporting group](AURA-PROOF-MARKET.md#list-a-devnet-reporting-group)
+When a named reporting group is configured for an event, Aura can fill those three addresses in a blank ticket. Both bettors still review and agree to the wallets, and either can ask for different reporters before signing. The existing pick that needs no wallet remains available for every listed event. [Configure a devnet reporting group](AURA-PROOF-MARKET.md#list-a-devnet-reporting-group)
 
 Share the funded market's settlement link with the publishers. They replay the same public archive and sign the derived verdict and archive hash. After the report slot, a wallet can close the market. Two matching reports pay the winner, and a missing quorum refunds both stakes. Solana enforces the signed slot deadlines and publisher agreement. The ticket estimates slots from the event's UTC schedule, and the browser checks the source and result separately.
 
@@ -99,6 +99,18 @@ npm run capture:official-source -- nyfed-sofr 2025-01-02 /tmp/aura-sofr-capture
 The collector saves the response body bytes returned by Fetch and a manifest with the source URL, exact edition, observation time, byte length, and SHA-256. The BLS manifest records the archive edition as observed. The NY Fed manifest preserves the publisher’s revision indicator. Capture a later edition into a new directory so each observation can be replayed independently. First-publication verification and correction coverage are separate checks before a captured source can settle a market.
 
 Set `AURA_HELIUS_API_KEY` as a server-side secret to use Helius devnet for finalized `/api/aura-feed` reads. In Cloudflare, add it to the `foundra-aura-markets` Pages project’s production secrets. The service falls back to public devnet RPCs when Helius is unavailable. Wallet transactions continue through the browser’s devnet RPC.
+
+## How CoinGecko API is used
+
+The markets desk shows live reference prices for SOL, Bitcoin, and Ethereum so visitors can see dollar context for the Solana asset behind test-SOL stakes. Aura’s server calls CoinGecko `GET /api/v3/coins/markets` on `https://api.coingecko.com`. With `COINGECKO_API_KEY` unset, that is the public API. When the variable is set to a Demo API key, the same endpoint receives it only in the `x-cg-demo-api-key` header. The key stays on the server. The browser calls `/api/aura-reference-prices` and renders the returned USD price, 24-hour change, market-cap rank, market cap, and 24-hour volume.
+
+These figures are reference context. They are not odds, not a settlement price, and not an input to the on-chain program. A successful response is reused for one minute. If CoinGecko then rate-limits or fails, the desk keeps that last response for up to 15 minutes and labels it stale. With nothing successful left to show, the page says reference prices are unavailable and does not substitute estimates. Every state includes a visible “Data provided by CoinGecko” link to [CoinGecko](https://www.coingecko.com/). Leave `COINGECKO_API_KEY` empty in [`.env.example`](.env.example) unless the deployment has a Demo key. The public API is enough for the desk, and it is subject to CoinGecko’s public rate limit.
+
+## How Solana is used
+
+Aura settles peer-to-peer test wagers on Solana devnet. Two named wallets sign one funding transaction that locks test SOL in a market account owned by the Aura proof-market program. Stakes, rent, network fees, payouts, and refunds are test SOL. Aura does not accept mainnet deposits, entry fees, or cash prizes, and test SOL cannot be redeemed through Aura.
+
+The program stores the terms hash, evidence hash, publisher roster, and slot deadlines. Named publishers submit reports. Two matching reports can pay the winning side when a wallet closes the market after the report slot. If that quorum is missing, closing refunds both stakes. The hosted desk reads finalized accounts from public devnet RPC endpoints, or from Helius when `AURA_HELIUS_API_KEY` is set. Browser wallets sign on devnet. Settlement reads the Solana account state and the committed evidence. It does not read CoinGecko.
 
 ## Verify the market code
 
