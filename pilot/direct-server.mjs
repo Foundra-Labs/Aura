@@ -13,6 +13,7 @@ import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomin
 import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
 import { createOfferVerifier } from './aura-verify-offer.mjs';
 import { devnetReporterRosterPath, serveDevnetReporterRoster } from './aura-reporter-roster.mjs';
+import { createReferencePriceRoute, referencePricesPath } from './aura-coingecko.mjs';
 
 const assets = new Map(directAssets.map(([route, path, contentType]) => ['/' + route, { path, contentType }]));
 for (const [path, contentType, bytes] of await buildNoaaReceiptAssets()) {
@@ -62,6 +63,7 @@ const quoteDatabase = {
   },
 };
 const readDevnet = createAuraDevnetReader({ heliusApiKey: process.env.AURA_HELIUS_API_KEY });
+const referencePrices = createReferencePriceRoute({ apiKey: process.env.COINGECKO_API_KEY });
 const offerQuotes = createOfferQuotesRoute({ db: quoteDatabase,
   verifyOffer: createOfferVerifier({ request: (method, params) => readDevnet(rpc => rpc(method, params)) }) });
 
@@ -70,6 +72,11 @@ createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
+    if (path === referencePricesPath) {
+      const result = await referencePrices(new Request(url, { method: request.method }));
+      response.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text());
+      return;
+    }
     if (path === devnetReporterRosterPath) {
       const result = serveDevnetReporterRoster(new Request(url, { method: request.method }), process.env.AURA_DEVNET_REPORTER_ROSTER);
       response.writeHead(result.status, Object.fromEntries(result.headers)).end(await result.text());

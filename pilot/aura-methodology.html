@@ -63,7 +63,7 @@
         </section>
         <section class="methodology-section" id="evidence">
           <h2>Evidence and settlement</h2>
-          <p><a href="/receipts/">Replay a NOAA receipt</a> to check the exact source bytes and recompute a free pick's Yes or No result. People and bots can run the same verifier from a shared link or a downloaded file.</p>
+          <p><a href="/receipts/">Replay a NOAA receipt</a> to check the exact source bytes and recompute a practice pick's Yes or No result. People and bots can run the same verifier from a shared link or a downloaded file.</p>
           <p>The address lookup checks the devnet genesis, deployed program hash, and finalized market account. It returns the terms and evidence commitments and reconstructs the payout from the recorded stakes and publisher quorum. The bundled example also matches its terms and evidence bytes to those commitments.</p>
           <p>For a Solana block activity wager, load its committed terms in the verifier and select <strong>Read finalized block evidence</strong> once the 64-slot window finalizes. Aura counts one signature per transaction and prepares the observation and verdict for publishers to review and sign.</p>
           <p>To decode an account, use byte offsets 0–55 for status, deadlines, stakes, and closing slot, 56–119 for the wallets, 120–151 for the terms hash, and 152–183 for the nonce. Three publisher keys start at 184, the schema version is at 280, and three 48-byte report records start at 288. The PDA commits the opening instruction and wallet addresses with the <code>AUR3</code> seed and bump 255.</p>
@@ -76,7 +76,8 @@
           <p>Fetch the public JSON with an HTTP client such as curl. Use a 30-second polling interval for snapshot reads. Treat publishers, terms and market identity as pinned inputs when routing any follow-up action.</p>
           <div class="method-table">
             <table><thead><tr><th>GET path</th><th>Inputs</th><th>Output</th></tr></thead><tbody>
-              <tr><td><a href="/api/aura-upcoming"><code>/api/aura-upcoming</code></a></td><td>None</td><td>Free practice picks with exact event terms and source links.</td></tr>
+              <tr><td><a href="/api/aura-upcoming"><code>/api/aura-upcoming</code></a></td><td>None</td><td>Practice picks with exact event terms and source links.</td></tr>
+              <tr><td><a href="/api/aura-reference-prices"><code>/api/aura-reference-prices</code></a></td><td>None</td><td>Live SOL, Bitcoin, and Ethereum reference prices from CoinGecko.</td></tr>
               <tr><td><code>/api/aura-upcoming-evidence</code></td><td><code>id</code></td><td>Archived source bytes and verdict for a resolved practice pick.</td></tr>
               <tr><td><a href="/api/aura-wagers"><code>/api/aura-wagers</code></a></td><td>None</td><td>Publicly listed devnet wagers and their finalized account state. Funded rows are already paired.</td></tr>
               <tr><td><a href="/api/aura-challenges"><code>/api/aura-challenges</code></a></td><td>None</td><td>Devnet block activity challenges and their slot deadlines.</td></tr>

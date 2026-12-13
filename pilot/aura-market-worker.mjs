@@ -4,9 +4,19 @@ import { serveUpcomingEvidence, serveUpcomingFeed, upcomingEvidencePath, upcomin
 import { createOfferQuotesRoute, offerQuotesPath } from './aura-offer-quotes.mjs';
 import { createOfferVerifier } from './aura-verify-offer.mjs';
 import { devnetReporterRosterPath, serveDevnetReporterRoster } from './aura-reporter-roster.mjs';
+import { createReferencePriceRoute, referencePricesPath } from './aura-coingecko.mjs';
 
 let gateway;
 let quoteGateway;
+let referencePrices;
+
+function referencePriceRoute(apiKey) {
+  const key = apiKey ?? '';
+  if (!referencePrices || referencePrices.apiKey !== key) {
+    referencePrices = { apiKey: key, route: createReferencePriceRoute({ apiKey: key }) };
+  }
+  return referencePrices.route;
+}
 
 function response(body, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -15,6 +25,7 @@ function response(body, status = 200) {
 export default {
   async fetch(request, env) {
     const { pathname: path, search } = new URL(request.url);
+    if (path === referencePricesPath) return referencePriceRoute(env.COINGECKO_API_KEY)(request);
     if (path === devnetReporterRosterPath) return serveDevnetReporterRoster(request, env.AURA_DEVNET_REPORTER_ROSTER);
     if (path === offerQuotesPath) {
       const db = env.AURA_OFFER_QUOTES;

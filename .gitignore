@@ -3,6 +3,7 @@ build/
 .lake/
 .env
 .env.*
+!.env.example
 .dev.vars
 .wrangler/
 *.keypair.json
