@@ -17,7 +17,7 @@
     "build:aura-block-oracle": "lake build Foundra.AuraBlockOracle && mkdir -p build && lake exe lean-svm build Foundra.AuraBlockOracle Foundra.AuraBlockOracle.evaluateEntrypoint -o build/aura-block-oracle.so --certify",
     "pilot:direct": "node --use-env-proxy pilot/direct-server.mjs",
     "build:aura-static": "node pilot/build-direct.mjs",
-    "build:aura-market-worker": "node pilot/aura-market-pages.mjs routes && esbuild pilot/aura-market-worker.mjs --bundle --minify --format=esm --platform=browser --conditions=browser --target=es2022 --outfile=build/direct-site/_worker.js",
+    "build:aura-market-worker": "node pilot/aura-market-pages.mjs routes && node --conditions=workerd pilot/build-market-worker.mjs && node pilot/verify-market-worker.mjs",
     "build:aura-oracle": "lake build Foundra.AuraBlockOracle LeanSVM.Verify.CryptoPda && lake env lean --run AuraOracleExplorer.lean --site pilot/aura-market-example.json pilot/oracle",
     "check:aura-oracle": "lake build Foundra.AuraBlockOracle LeanSVM.Verify.CryptoPda && lake env lean --run AuraOracleExplorer.lean --check-site pilot/aura-market-example.json pilot/oracle",
     "build:aura-pages": "npm run build:aura-oracle && npm run build:aura-static && npm run build:aura-market-worker",
@@ -49,6 +49,7 @@
   "devDependencies": {
     "@solana-program/system": "0.14.0",
     "@solana/addresses": "8.0.0",
+    "@solana/assertions": "8.0.0",
     "@solana/kit": "8.0.0",
     "esbuild": "0.25.12",
     "litesvm": "1.6.3"
