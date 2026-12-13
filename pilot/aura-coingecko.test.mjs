@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import {
   coinGeckoDemoKey, createReferencePriceRoute, parseCoinGeckoMarkets, referencePricesFormat, referencePricesPath,
 } from './aura-coingecko.mjs';
@@ -51,6 +53,7 @@ const proMarketsUrl = `https://pro-api.coingecko.com/api/v3/coins/markets?${mark
 const demoMarketsUrl = `https://api.coingecko.com/api/v3/coins/markets?${marketsQuery}`;
 
 let clock = Date.parse('2026-12-13T05:00:00.000Z');
+const currentMarkets = () => markets.map(row => ({ ...row, last_updated: new Date(clock).toISOString() }));
 let calls = 0;
 let mode = 'ok';
 const seen = [];
@@ -73,7 +76,7 @@ const route = createReferencePriceRoute({
     if (mode === 'limit') return new Response('{"error":"slow down"}', { status: 429, headers: { 'Content-Type': 'application/json' } });
     if (mode === 'down') return new Response('nope', { status: 503 });
     if (mode === 'junk') return Response.json([{ id: 'solana', symbol: 'sol', name: 'Solana', current_price: null }]);
-    return Response.json(markets);
+    return Response.json(currentMarkets());
   },
 });
 
@@ -136,7 +139,7 @@ const publicRoute = createReferencePriceRoute({
     assert.equal(init.headers['User-Agent'], 'foundra-aura/1.0');
     assert.equal(init.headers['x-cg-demo-api-key'], undefined);
     assert.equal(init.headers['x-cg-pro-api-key'], undefined);
-    return Response.json(markets);
+    return Response.json(currentMarkets());
   },
 });
 const open = await (await publicRoute(request())).json();
@@ -159,7 +162,7 @@ for (const status of [400, 401]) {
       assert.equal(String(url), demoMarketsUrl);
       assert.equal(init.headers['x-cg-demo-api-key'], 'CG-demo_key-1');
       assert.equal(init.headers['x-cg-pro-api-key'], undefined);
-      return Response.json(markets);
+      return Response.json(currentMarkets());
     },
   });
   const recovered = await (await fallback(request())).json();
@@ -178,3 +181,114 @@ clock += 15 * 60_000;
 const empty = await route(request());
 assert.equal(empty.status, 503);
 assert.deepEqual((await empty.json()).assets, []);
+
+const at = Date.parse('2026-12-13T05:00:00.000Z');
+const quote = (row, age) => ({ ...row, last_updated: new Date(at - age).toISOString() });
+
+function fixture(rows) {
+  let now = at;
+  let requests = 0;
+  const prices = createReferencePriceRoute({
+    now: () => now,
+    fetchImpl: async () => {
+      requests++;
+      return Response.json(rows);
+    },
+  });
+  return {
+    requests: () => requests,
+    async read(elapsed = 0) {
+      now = at + elapsed;
+      const response = await prices(request());
+      return { status: response.status, body: await response.json() };
+    },
+  };
+}
+
+// Run the shipped browser script against a minimal document with no network or timers.
+async function render(body) {
+  const element = () => ({
+    children: [], textContent: '',
+    append(child) { this.children.push(child); },
+    replaceChildren() { this.children = []; },
+  });
+  const list = element();
+  const status = element();
+  const document = {
+    createElement: element,
+    getElementById: id => id === 'reference-price-list' ? list : id === 'reference-prices-status' ? status : element(),
+    addEventListener() {},
+  };
+  const fetch = async path => {
+    assert.equal(path, referencePricesPath);
+    return Response.json(body);
+  };
+  const script = readFileSync(new URL('aura-reference-prices.js', import.meta.url), 'utf8');
+  runInNewContext(script, { document, fetch, AbortController, setInterval() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  return { message: status.textContent, cards: list.children.map(card => card.children.map(p => p.textContent).join(' ')) };
+}
+
+test('a newly fetched day-old quote is withheld and never appears live', async () => {
+  const { status, body } = await fixture([quote(markets[2], 86_400_000)]).read();
+  assert.equal(status, 503);
+  assert.equal(body.status, 'unavailable');
+  assert.equal(body.reason, 'source_time');
+  assert.deepEqual(body.assets, []);
+  assert.equal(body.withheld[0].reason, 'expired');
+  assert.doesNotMatch(JSON.stringify(body), /188\.42/);
+  const page = await render(body);
+  assert.deepEqual(page.cards, []);
+  assert.match(page.message, /SOL hidden.*over 15 minutes/);
+  assert.doesNotMatch(page.message, /live|request failed/i);
+});
+
+test('each card distinguishes its source time from the fetch time on a mixed response', async () => {
+  const { status, body } = await fixture([
+    quote(markets[2], 30_000), quote(markets[0], 60_000), quote(markets[1], 900_001),
+  ]).read();
+  assert.equal(status, 200);
+  assert.equal(body.status, 'stale');
+  assert.equal(body.reason, 'source_time');
+  assert.deepEqual(body.assets.map(a => [a.symbol, a.sourceStatus]), [['SOL', 'fresh'], ['BTC', 'stale']]);
+  const page = await render(body);
+  assert.equal(page.cards.length, 2);
+  assert.match(page.cards[0], /SOL.*CoinGecko update 2026-12-13 04:59:30 UTC/);
+  assert.doesNotMatch(page.cards[0], /stale/i);
+  assert.match(page.cards[1], /BTC.*Stale.*CoinGecko update 2026-12-13 04:59:00 UTC/);
+  assert.match(page.message, /Aura fetched prices at 2026-12-13 05:00:00 UTC.*ETH hidden/);
+  assert.doesNotMatch(page.message, /live|request failed/i);
+});
+
+test('source age crosses freshness and visibility limits inside the one-minute cache', async () => {
+  const cache = fixture([quote(markets[2], 59_999), quote(markets[0], 900_000)]);
+  const first = await cache.read();
+  assert.deepEqual(first.body.assets.map(a => a.sourceStatus), ['fresh', 'stale']);
+  const next = await cache.read(1);
+  assert.equal(cache.requests(), 1);
+  assert.equal(next.body.observedAt, first.body.observedAt);
+  assert.deepEqual(next.body.assets.map(a => a.sourceStatus), ['stale']);
+  assert.equal(next.body.withheld[0].symbol, 'BTC');
+});
+
+test('missing, invalid and future source times remain unknown on cache hits', async () => {
+  for (const last_updated of [undefined, null, 'invalid', '2026-02-30T00:00:00Z', '2026-12-13T05:00:01Z']) {
+    const cache = fixture([{ ...markets[2], last_updated }, markets[0]]);
+    for (const elapsed of [0, 30_000]) {
+      const { body } = await cache.read(elapsed);
+      assert.equal(body.status, 'stale');
+      assert.deepEqual(body.assets.map(a => a.symbol), ['BTC']);
+      assert.deepEqual(body.withheld, [{ symbol: 'SOL', reason: 'unknown_time' }]);
+      assert.match((await render(body)).message, /SOL hidden.*unknown or invalid/);
+    }
+    assert.equal(cache.requests(), 1);
+  }
+});
+
+test('cache fallback retains the original update and distinguishes a rate limit from source age', async () => {
+  const page = await render(stale);
+  assert.match(page.message, /rate-limited/);
+  assert.match(page.cards[0], /Stale.*CoinGecko update 2026-12-13 05:00:00 UTC/);
+  assert.doesNotMatch(page.message, /live/i);
+  assert.match((await render(held)).message, /latest request failed/);
+});

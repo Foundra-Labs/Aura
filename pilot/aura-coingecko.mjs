@@ -127,6 +127,31 @@ function envelope(status, observedAt, assets, reason) {
   };
 }
 
+// Re-evaluate on every read. A successful HTTP refresh can return an old observation.
+function priceSnapshot(cached, now, lastReason) {
+  const assets = [];
+  const withheld = [];
+  for (const asset of cached.assets) {
+    const updated = Date.parse(asset.sourceUpdatedAt);
+    const age = now - updated;
+    // A timestamp in the future at retrieval must not age into a trusted value.
+    if (!Number.isFinite(updated) || updated > cached.at) {
+      withheld.push({ symbol: asset.symbol, reason: 'unknown_time' });
+    } else if (age > staleFor) {
+      withheld.push({ symbol: asset.symbol, reason: 'expired', sourceUpdatedAt: asset.sourceUpdatedAt });
+    } else {
+      assets.push({ ...asset, sourceStatus: age < freshFor ? 'fresh' : 'stale' });
+    }
+  }
+  const cachedAfterFailure = now - cached.at >= freshFor;
+  const stale = cachedAfterFailure || withheld.length > 0 || assets.some(asset => asset.sourceStatus === 'stale');
+  const status = !assets.length ? 'unavailable' : stale ? 'stale' : 'fresh';
+  const reason = cachedAfterFailure ? lastReason : stale ? 'source_time' : undefined;
+  const body = envelope(status, new Date(cached.at).toISOString(), assets, reason);
+  if (withheld.length) body.withheld = withheld;
+  return json(body, assets.length ? 200 : 503);
+}
+
 export function createReferencePriceRoute({ fetchImpl = (...args) => fetch(...args), apiKey = '', now = Date.now } = {}) {
   const demoKey = coinGeckoDemoKey(apiKey);
   let cached;
@@ -185,9 +210,8 @@ export function createReferencePriceRoute({ fetchImpl = (...args) => fetch(...ar
       await pending;
     }
     const observed = now();
-    if (cached && observed - cached.at <= staleFor) {
-      const status = observed - cached.at < freshFor ? 'fresh' : 'stale';
-      return json(envelope(status, new Date(cached.at).toISOString(), cached.assets, status === 'stale' ? lastReason : undefined));
+    if (cached && observed >= cached.at && observed - cached.at <= staleFor) {
+      return priceSnapshot(cached, observed, lastReason);
     }
     return json(envelope('unavailable', null, [], lastReason), 503);
   };
