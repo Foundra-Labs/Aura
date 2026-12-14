@@ -14,6 +14,18 @@ All stakes, rent, network fees, payouts and refunds use test SOL. Aura offers no
 
 See the [methodology](https://markets.foundraaura.com/methodology/), [machine-readable agent guide](https://markets.foundraaura.com/methodology/agent-guide.json), and [Oracle build instructions](AURA-BLOCK-ORACLE.md).
 
+## Long Tail submission: timestamped market context
+
+**Built during the hackathon:** The [December 13 price-freshness update](https://github.com/Foundra-Labs/Aura/pull/42) separates CoinGecko's source update time from Aura's fetch time. The reference-price feed marks aging quotes stale and withholds quotes older than 15 minutes or without a valid source timestamp. This keeps an old SOL price from looking current when someone checks the dollar context for a test-SOL stake. The prices do not set odds or determine outcomes or payouts.
+
+[Open the public reference-price panel](https://markets.foundraaura.com/markets/#reference-prices). No wallet needed. The screenshot is a point-in-time capture, not a live quote. [Data by CoinGecko API](https://www.coingecko.com/en/api).
+
+![Aura's public reference price panel showing timestamped SOL, BTC, and ETH data with CoinGecko attribution](docs/screenshots/long-tail-reference-prices.jpg)
+
+[Open the published settlement example](https://markets.foundraaura.com/markets/?market=5QEvNBULfk5H7VeFCvUM5srkMzrp8qpWEuZRsE3GDUpj#verify) and choose **Verify the devnet example**. The verifier shows the finalized Solana record, matching evidence and a 0.0004 test-SOL payout. This is a separate on-chain check, not a CoinGecko price settlement.
+
+![Aura's signed-out devnet verifier showing a matched source replay, matching evidence, and the finalized test-SOL payout](docs/screenshots/long-tail-devnet-settlement.jpg)
+
 ## Run the desk
 
 Use Node.js 24 or later. Install dependencies and run the local server.
