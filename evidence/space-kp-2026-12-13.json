@@ -1,0 +1,51 @@
+{
+  "format": "foundra-aura/upcoming-evidence/v1",
+  "terms": {
+    "format": "foundra-aura/upcoming-terms/v1",
+    "id": "space-kp-2026-12-13",
+    "category": "Space weather",
+    "question": "Will NOAA report an estimated planetary Kp of 5 or higher in any three-hour UTC bin on 2026-12-13?",
+    "sourceLabel": "NOAA Space Weather Prediction Center · Estimated Planetary Kp",
+    "sourceUrl": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+    "closesAt": "2026-12-13T00:00:00Z",
+    "resolvesAfter": "2026-12-14T00:00:00Z",
+    "captureThrough": "2026-12-17T00:00:00Z",
+    "rule": "Use the first valid archive of the exact NOAA SWPC observation feed collected from the end of the UTC day through the next 72 hours. Require all eight three-hour UTC bins. Yes if NOAA reported an estimated Kp of at least 5 in any bin. No if all eight values are below 5. Missing, duplicate, or malformed evidence leaves the question unresolved unless a later in-window capture passes validation.",
+    "ruleData": {
+      "parserVersion": "noaa-swpc-planetary-kp-day-v1",
+      "sourceUrl": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+      "sourceProductUrl": "https://www.spaceweather.gov/products/planetary-k-index",
+      "sourceChartCodeUrl": "https://www.spaceweather.gov/modules/custom/swpc_planetary_k_index/planetary_k_index.js",
+      "sourceTermsUrl": "https://www.weather.gov/disclaimer",
+      "sourceProduct": "NOAA SWPC estimated 3-hour planetary Kp observations",
+      "sourceTimeConvention": "time_tag marks the start of a three-hour UTC bin and has no timezone suffix",
+      "date": "2026-12-13",
+      "closesAt": "2026-12-13T00:00:00Z",
+      "resolvesAfter": "2026-12-14T00:00:00Z",
+      "captureThrough": "2026-12-17T00:00:00Z",
+      "requiredTimeTags": [
+        "2026-12-13T00:00:00",
+        "2026-12-13T03:00:00",
+        "2026-12-13T06:00:00",
+        "2026-12-13T09:00:00",
+        "2026-12-13T12:00:00",
+        "2026-12-13T15:00:00",
+        "2026-12-13T18:00:00",
+        "2026-12-13T21:00:00"
+      ],
+      "observationValidation": "unique on-grid UTC time_tag and numeric Kp in 0–9 for every observation",
+      "thresholdKp": 5,
+      "comparison": "greater or equal",
+      "archiveSelection": "first valid exact source bytes captured from resolvesAfter through captureThrough inclusive",
+      "archiveRowLimit": 96,
+      "archiveByteLimit": 32768,
+      "unavailable": "unresolved"
+    }
+  },
+  "termsSha256": "cda6c866746011d3148025e79c3f4fa61830ba01d391867dafd9479c2310b727",
+  "capturedAt": "2026-12-14T10:46:05.626Z",
+  "evidenceSha256": "e8cdb60443963e1efde72a4c6997b61606b5bb8b0de63a35a4e3d513cd037f94",
+  "captureBase64": "W3sidGltZV90YWciOiIyMDI2LTEyLTA3VDAwOjAwOjAwIiwiS3AiOjIuNjcsImFfcnVubmluZyI6MTIsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA3VDAzOjAwOjAwIiwiS3AiOjMuMDAsImFfcnVubmluZyI6MTUsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA3VDA2OjAwOjAwIiwiS3AiOjIuMzMsImFfcnVubmluZyI6OSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDdUMDk6MDA6MDAiLCJLcCI6MS42NywiYV9ydW5uaW5nIjo2LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0wN1QxMjowMDowMCIsIktwIjoxLjAwLCJhX3J1bm5pbmciOjQsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA3VDE1OjAwOjAwIiwiS3AiOjEuMzMsImFfcnVubmluZyI6NSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDdUMTg6MDA6MDAiLCJLcCI6Mi42NywiYV9ydW5uaW5nIjoxMiwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDdUMjE6MDA6MDAiLCJLcCI6MS42NywiYV9ydW5uaW5nIjo2LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0wOFQwMDowMDowMCIsIktwIjoxLjAwLCJhX3J1bm5pbmciOjQsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA4VDAzOjAwOjAwIiwiS3AiOjIuMDAsImFfcnVubmluZyI6Nywic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDhUMDY6MDA6MDAiLCJLcCI6MS4zMywiYV9ydW5uaW5nIjo1LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0wOFQwOTowMDowMCIsIktwIjoxLjY3LCJhX3J1bm5pbmciOjYsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA4VDEyOjAwOjAwIiwiS3AiOjEuNjcsImFfcnVubmluZyI6Niwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDhUMTU6MDA6MDAiLCJLcCI6MS42NywiYV9ydW5uaW5nIjo2LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0wOFQxODowMDowMCIsIktwIjoxLjAwLCJhX3J1bm5pbmciOjQsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA4VDIxOjAwOjAwIiwiS3AiOjAuNjcsImFfcnVubmluZyI6Mywic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDlUMDA6MDA6MDAiLCJLcCI6MS4wMCwiYV9ydW5uaW5nIjo0LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0wOVQwMzowMDowMCIsIktwIjoxLjMzLCJhX3J1bm5pbmciOjUsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA5VDA2OjAwOjAwIiwiS3AiOjEuMzMsImFfcnVubmluZyI6NSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDlUMDk6MDA6MDAiLCJLcCI6MS42NywiYV9ydW5uaW5nIjo2LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0wOVQxMjowMDowMCIsIktwIjoyLjAwLCJhX3J1bm5pbmciOjcsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTA5VDE1OjAwOjAwIiwiS3AiOjIuMDAsImFfcnVubmluZyI6Nywic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDlUMTg6MDA6MDAiLCJLcCI6Mi42NywiYV9ydW5uaW5nIjoxMiwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMDlUMjE6MDA6MDAiLCJLcCI6Mi4zMywiYV9ydW5uaW5nIjo5LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMFQwMDowMDowMCIsIktwIjoyLjAwLCJhX3J1bm5pbmciOjcsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEwVDAzOjAwOjAwIiwiS3AiOjIuMzMsImFfcnVubmluZyI6OSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTBUMDY6MDA6MDAiLCJLcCI6Mi4wMCwiYV9ydW5uaW5nIjo3LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMFQwOTowMDowMCIsIktwIjoxLjAwLCJhX3J1bm5pbmciOjQsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEwVDEyOjAwOjAwIiwiS3AiOjEuMDAsImFfcnVubmluZyI6NCwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTBUMTU6MDA6MDAiLCJLcCI6Mi4wMCwiYV9ydW5uaW5nIjo3LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMFQxODowMDowMCIsIktwIjoxLjMzLCJhX3J1bm5pbmciOjUsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEwVDIxOjAwOjAwIiwiS3AiOjEuNjcsImFfcnVubmluZyI6Niwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTFUMDA6MDA6MDAiLCJLcCI6My4wMCwiYV9ydW5uaW5nIjoxNSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTFUMDM6MDA6MDAiLCJLcCI6Mi4wMCwiYV9ydW5uaW5nIjo3LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMVQwNjowMDowMCIsIktwIjowLjY3LCJhX3J1bm5pbmciOjMsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTExVDA5OjAwOjAwIiwiS3AiOjEuMzMsImFfcnVubmluZyI6NSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTFUMTI6MDA6MDAiLCJLcCI6Mi4zMywiYV9ydW5uaW5nIjo5LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMVQxNTowMDowMCIsIktwIjoyLjY3LCJhX3J1bm5pbmciOjEyLCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMVQxODowMDowMCIsIktwIjoxLjMzLCJhX3J1bm5pbmciOjUsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTExVDIxOjAwOjAwIiwiS3AiOjIuMzMsImFfcnVubmluZyI6OSwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTJUMDA6MDA6MDAiLCJLcCI6Mi4zMywiYV9ydW5uaW5nIjo5LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMlQwMzowMDowMCIsIktwIjozLjY3LCJhX3J1bm5pbmciOjIyLCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMlQwNjowMDowMCIsIktwIjoyLjMzLCJhX3J1bm5pbmciOjksInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEyVDA5OjAwOjAwIiwiS3AiOjEuNjcsImFfcnVubmluZyI6Niwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTJUMTI6MDA6MDAiLCJLcCI6MC4zMywiYV9ydW5uaW5nIjoyLCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xMlQxNTowMDowMCIsIktwIjoxLjAwLCJhX3J1bm5pbmciOjQsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEyVDE4OjAwOjAwIiwiS3AiOjEuNjcsImFfcnVubmluZyI6Niwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTJUMjE6MDA6MDAiLCJLcCI6MS4wMCwiYV9ydW5uaW5nIjo0LCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xM1QwMDowMDowMCIsIktwIjowLjY3LCJhX3J1bm5pbmciOjMsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEzVDAzOjAwOjAwIiwiS3AiOjAuMzMsImFfcnVubmluZyI6Miwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTNUMDY6MDA6MDAiLCJLcCI6MC4wMCwiYV9ydW5uaW5nIjowLCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xM1QwOTowMDowMCIsIktwIjowLjAwLCJhX3J1bm5pbmciOjAsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEzVDEyOjAwOjAwIiwiS3AiOjAuMDAsImFfcnVubmluZyI6MCwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTNUMTU6MDA6MDAiLCJLcCI6MC42NywiYV9ydW5uaW5nIjozLCJzdGF0aW9uX2NvdW50Ijo4fSx7InRpbWVfdGFnIjoiMjAyNi0xMi0xM1QxODowMDowMCIsIktwIjowLjY3LCJhX3J1bm5pbmciOjMsInN0YXRpb25fY291bnQiOjh9LHsidGltZV90YWciOiIyMDI2LTEyLTEzVDIxOjAwOjAwIiwiS3AiOjIuMDAsImFfcnVubmluZyI6Nywic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTRUMDA6MDA6MDAiLCJLcCI6Mi42NywiYV9ydW5uaW5nIjoxMiwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTRUMDM6MDA6MDAiLCJLcCI6Mi42NywiYV9ydW5uaW5nIjoxMiwic3RhdGlvbl9jb3VudCI6OH0seyJ0aW1lX3RhZyI6IjIwMjYtMTItMTRUMDY6MDA6MDAiLCJLcCI6Mi4zMywiYV9ydW5uaW5nIjo5LCJzdGF0aW9uX2NvdW50Ijo4fV0=",
+  "verdict": "no",
+  "displayValue": "NOAA reported estimated Kp up to 2 (8 of 8 UTC bins)"
+}
