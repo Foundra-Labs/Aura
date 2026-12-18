@@ -1,0 +1,72 @@
+8e76b96c8ccda21af72b4084db54906633668781c5ea0124a4667298c718ec8c signed.json
+ca5d1d458ac666a24c570304a49980a4af79edfb5e4fbef5d871c540874037ec silent.json
+b19da154b9f2cf42a9f502af98f0518de5cd9957dc0f5a0bc3c37e6826002e21 verdicts.json
+Build completed successfully (140 jobs).
+[lean-svm] Compiled Foundra.AuraIndependentMarket.entrypoint (sBPF v3)
+  instructions : 1970 (helpers: 29)
+  .text size   : 15760 bytes
+  .rodata size : 0 bytes
+  stack frame  : 264 bytes (spills: 69)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 16096 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 181 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 16096 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-independent-market.so
+1a90c756c404378d0b2904884770197e776a91b1c5b28aac5470f948863a2260 aura-independent-market.so
+[lean-svm] Compiled Foundra.AuraChallengeMarket.entrypoint (sBPF v3)
+  instructions : 1861 (helpers: 26)
+  .text size   : 14888 bytes
+  .rodata size : 0 bytes
+  stack frame  : 264 bytes (spills: 69)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 15224 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 171 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 15224 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-challenge-market.so
+2c1762c6dca9fe862792a9acb48c26eff6e86936045293adfce8ddf4d169a238 aura-challenge-market.so
+Build completed successfully (41 jobs).
+Lean rejected the one-lamport overstatement in refundToEmpty
+Lean rejected omission of the second debit in bothOrders
+✔ [11/14] Built Foundra.AuraBlockOracle (465ms)
+✔ [13/14] Built Foundra.AuraSportsOracle (1.1s)
+Build completed successfully (14 jobs).
+30832c8a0da922ed5aed246de8985862106d52a45dd3b1860505b45c1fbbf000 original.ndjson
+Build completed successfully (211 jobs).
+440319cc2754a6d3a42e388bfda46366f15ccf86fd110a0704708cc6a0e324cb disputes.ndjson
+97 proof terms present. Axioms: Classical.choice, Quot.sound, propext
+Lean default kernel accepts the solution
+[anonymous]:thmDecl Foundra.AuraIndependentMarket.Payment.Example.actualDispute: lean4lean took 1773
+checked 9554 declarations
+2315021ffdf3a2023f06f3425e3110e211584c0c95d8e90fe9de16fed352a5f9 paired.json
+✔ funding requires both signatures and the exact signed rent reserve at a valid PDA (134.658432ms)
+✔ legacy client and V5 program reject cross-version funding and three-account closing (55.164424ms)
+✔ split evidence refunds with Yes emptied and no released first (86.805102ms)
+✔ split evidence refunds with No emptied and yes released first (52.983747ms)
+✔ split evidence refunds with both emptied and yes released first (86.2786ms)
+✔ split evidence refunds with both emptied and no released first (52.760993ms)
+✔ matching reviews pay the winner and return the losing reserve. Close batches roll back on a bad release (46.535861ms)
+✔ silent publishers allow an atomic permissionless refund at reportBy (23.963979ms)
+✔ even a later rent increase blocking one release cannot block finalization or the other release (121.055346ms)
+✔ read-only keeper plans without signing and one watch pass finalizes then pays twice separately (140.560369ms)
+✔ a failed release leaves the other independent and the next run skips the paid side (96.760615ms)
+✔ wrong genesis, fee above cap, or a changed binary cannot trigger a send (58.721651ms)
+✔ an RPC signature without a finalized state change cannot start releases or repeated fee spending (122.71135ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 943.69571
+2315021ffdf3a2023f06f3425e3110e211584c0c95d8e90fe9de16fed352a5f9 paired.json
+Reproduced paired measurements {'scenarios': 40, 'v4RentRollbacks': 14, 'v4Completed': 26, 'v5Completed': 80}
+b19da154b9f2cf42a9f502af98f0518de5cd9957dc0f5a0bc3c37e6826002e21 verdicts.json
+ca5d1d458ac666a24c570304a49980a4af79edfb5e4fbef5d871c540874037ec silent.json
+Reproduced 130 review and payout runs plus a separate witness capture
+Ordered triples {'refunded-dispute': 34, 'paid-yes': 10, 'paid-no': 10, 'refunded-void': 10}
+8e76b96c8ccda21af72b4084db54906633668781c5ea0124a4667298c718ec8c signed.json
+Reproduced the fixed-receipt comparison and 10 reference-rule cases
+Expanded dispute verification passed

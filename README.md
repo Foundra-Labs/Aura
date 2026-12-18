@@ -1,4 +1,26 @@
-# Aura V5 independent settlement
+# Aura V5 settlement research
+
+**An empty wallet cannot veto the settlement decision. Reviewers can still agree on the wrong outcome.** Our signed-result control held the contract and result constant and observed opposite awards from V5. The separate reference check approved the correct award and required a refund for the contrary votes. V5 does not enforce this check on chain.
+
+- [Read the dispute results, assumptions and counterexample](proof/independent/DISPUTES.md)
+- [Read the original technical note](proof/independent/FINDINGS.md)
+- [Inspect the constructive settlement proof](proof/independent/Resolution.lean), [truth assumptions](proof/independent/Truth.lean) and [reference policy](proof/independent/OracleRule.lean)
+- [Inspect the signed comparison](proof/independent/signed.json), [review matrix](proof/independent/verdicts.json) and [rent measurements](proof/independent/paired.json)
+
+## Reproduce the full study
+
+Run from the archive root with the official Lean 4.36.0 toolchain, Git, Python 3.12 and Node 24. Use a fresh extraction for a cold build. Once Lean is installed the first two commands work offline. Installing npm dependencies requires a local cache or registry access.
+
+```sh
+sha256sum -c SHA256SUMS
+python3 -B proof/independent/disputes.py --replay
+npm ci --ignore-scripts
+python3 -B proof/independent/disputes.py --experiment
+```
+
+The full export contains 97 named theorem bodies, including the original 31, and 9,554 checked declarations. Its uncompressed SHA-256 is `440319cc2754a6d3a42e388bfda46366f15ccf86fd110a0704708cc6a0e324cb`. The separate original commands below reproduce the narrower wallet study described in the four-page paper. The two programs are byte-identical across the studies.
+
+## Original wallet study
 
 **Local Solana prototype for new wagers.** A market can reach a final decision while both bettors have zero lamports. Each party can then be paid independently. V5 needs its own program address. The prototype leaves V3 and V4 wagers, governance and the public desk unchanged.
 
@@ -34,7 +56,7 @@ npm run keeper:aura-v5 -- --program "$PROGRAM" --market "$MARKET" --watch
 
 For live fee spending the operator must explicitly add `--submit --keypair PATH --max-fee-lamports 5000`. Use a dedicated funded devnet payer. The example cap is per transaction. A run attempts each action at most once, checks the devnet genesis and program hash and uses finalized state to determine completion. An incomplete run can be restarted by any payer. One keeper has no authority over another.
 
-## Reproduce
+## Reproduce the original 31-proof study
 
 Run from the project root. We tested Linux x86-64, Python 3.12, Git, the official Lean 4.36.0 toolchain with Elan, Node 24.22.3 and npm 11.19.1. The standalone archive contains a source subset, the certified ELFs, the proof export, both Git dependency bundles and the Node lockfile. Use the commands below for that subset. The full repository has additional unrelated npm scripts.
 
@@ -54,7 +76,7 @@ Start in a fresh extraction for a cold build. The verifier uses local bundles if
 
 To rerun just the experiment after installing dependencies, run `node proof/independent/paired.mjs > observed.json` and `cmp observed.json proof/independent/paired.json`. Output is canonical compact JSON with one trailing newline. The `balanceOrder` field defines each three-element array as Yes wallet, No wallet and record. Values exclude transaction fees paid by the separate payer. Each row holds the V4 start and end, V5 decision balances, two alternative first releases, and the common final result. The harness checks each repeat rejection against the latest record and balances. No RPC calls, wallet files or cluster connection are required.
 
-## What is proved
+## What the original study proves
 
 The 31 selected proof terms use the `Foundra.AuraIndependentMarket` namespace. The verifier checks their presence, the Lean revision, the full export digest and the exact axiom set (`propext`, `Classical.choice` and `Quot.sound`). It then runs `leanchecker-paranoid` and `lean4lean`.
 
