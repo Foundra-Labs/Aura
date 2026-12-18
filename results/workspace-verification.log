@@ -1,0 +1,57 @@
+Build completed successfully (140 jobs).
+[lean-svm] Compiled Foundra.AuraIndependentMarket.entrypoint (sBPF v3)
+  instructions : 1970 (helpers: 29)
+  .text size   : 15760 bytes
+  .rodata size : 0 bytes
+  stack frame  : 264 bytes (spills: 69)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 16096 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 181 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 16096 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-independent-market.so
+1a90c756c404378d0b2904884770197e776a91b1c5b28aac5470f948863a2260 aura-independent-market.so
+[lean-svm] Compiled Foundra.AuraChallengeMarket.entrypoint (sBPF v3)
+  instructions : 1861 (helpers: 26)
+  .text size   : 14888 bytes
+  .rodata size : 0 bytes
+  stack frame  : 264 bytes (spills: 69)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 15224 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 171 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 15224 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-challenge-market.so
+2c1762c6dca9fe862792a9acb48c26eff6e86936045293adfce8ddf4d169a238 aura-challenge-market.so
+Build completed successfully (41 jobs).
+Lean rejected the one-lamport overstatement in refundToEmpty
+Lean rejected omission of the second debit in bothOrders
+30832c8a0da922ed5aed246de8985862106d52a45dd3b1860505b45c1fbbf000 v5.ndjson
+31 proof terms present. Axioms: Classical.choice, Quot.sound, propext
+Lean default kernel accepts the solution
+checked 3636 declarations
+2315021ffdf3a2023f06f3425e3110e211584c0c95d8e90fe9de16fed352a5f9 paired.json
+✔ funding requires both signatures and the exact signed rent reserve at a valid PDA (198.52398ms)
+✔ legacy client and V5 program reject cross-version funding and three-account closing (65.917216ms)
+✔ split evidence refunds with Yes emptied and no released first (106.911241ms)
+✔ split evidence refunds with No emptied and yes released first (84.919991ms)
+✔ split evidence refunds with both emptied and yes released first (118.057949ms)
+✔ split evidence refunds with both emptied and no released first (93.694119ms)
+✔ matching reviews pay the winner and return the losing reserve. Close batches roll back on a bad release (82.249362ms)
+✔ silent publishers allow an atomic permissionless refund at reportBy (47.241538ms)
+✔ even a later rent increase blocking one release cannot block finalization or the other release (63.273201ms)
+✔ read-only keeper plans without signing and one watch pass finalizes then pays twice separately (264.778483ms)
+✔ a failed release leaves the other independent and the next run skips the paid side (141.93285ms)
+✔ wrong genesis, fee above cap, or a changed binary cannot trigger a send (56.837415ms)
+✔ an RPC signature without a finalized state change cannot start releases or repeated fee spending (155.863415ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1606.775521
+2315021ffdf3a2023f06f3425e3110e211584c0c95d8e90fe9de16fed352a5f9 paired.json
+Reproduced paired measurements {'scenarios': 40, 'v4RentRollbacks': 14, 'v4Completed': 26, 'v5Completed': 80}
+V5 settlement verification passed
