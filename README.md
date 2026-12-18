@@ -1,3 +1,30 @@
+# Aura V6 research on score-based settlement
+
+**Can a review pair pay No when A won 3–1?** In V5, yes. In the new local Solana program, both the finalization and each payment check the same three signed score records. If A wins 3–1 and the reviewers choose No, both stakes and reserves are refunded. The only question covered is whether A strictly outscores B. A tie also refunds.
+
+- [Read the new findings and limitations](proof/score/README.md)
+- [Inspect the Solana program](Foundra/AuraScoreMarket.lean), [score rule](Foundra/AuraScoreRule.lean) and [wire-level proofs](Foundra/AuraScoreWire.lean)
+- [Review the 44 bank runs](proof/score/score.json) and [reproduction log](results/score-verification.log)
+
+The proof requires at least one stored source record to be correct, absent or invalidated. This suffices to prevent an incorrect award. A single unresponsive source can force a refund. If all sources provide the same false score, the mechanism can pay the wrong side. The Lean counterexample is included. This research makes no claim that a signature establishes real-world truth or that every compiled instruction has been formally verified.
+
+## Reproduce V6
+
+From a clean extraction on Linux, use the official Lean 4.36.0 toolchain through Elan, Python 3.12, Git and Node 24.
+
+```sh
+sha256sum -c SHA256SUMS
+python3 -B proof/score/reproduce.py --replay
+npm ci --ignore-scripts
+python3 -B proof/score/reproduce.py --experiment
+```
+
+The replay checks 25 named proofs and 4,108 declarations. The full run rebuilds the program and proof export, then repeats all 44 bank runs twice. V6 is a separate local research program. No real wagers, public endpoints, deployed programs or governance roles were changed.
+
+---
+
+The [earlier release](https://github.com/Foundra-Labs/Aura/releases/tag/aura-v5-settlement-research-v1) contains the V5 study below. Its programs, proof inputs and signed-result counterexample remain here for comparison.
+
 # Aura V5 settlement research
 
 **An empty wallet cannot veto the settlement decision. Reviewers can still agree on the wrong outcome.** Our signed-result control held the contract and result constant and observed opposite awards from V5. The separate reference check approved the correct award and required a refund for the contrary votes. V5 does not enforce this check on chain.

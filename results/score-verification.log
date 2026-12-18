@@ -1,0 +1,23 @@
+29f08e8129a9bee325d2eb7e6b73039dab7fb60e4da4a89c208f233041648d39 aura-score-market.so
+79081ba3886189d6d4b55ba8e03636c63b2218154ee702d1d1fe4f2a78b0912f score.json
+Build completed successfully (144 jobs).
+[lean-svm] Compiled Foundra.AuraScoreMarket.entrypoint (sBPF v3)
+  instructions : 2221 (helpers: 33)
+  .text size   : 17768 bytes
+  .rodata size : 0 bytes
+  stack frame  : 264 bytes (spills: 76)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 18104 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 192 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 18104 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-score-market.so
+29f08e8129a9bee325d2eb7e6b73039dab7fb60e4da4a89c208f233041648d39 aura-score-market.so
+8da28e7a51347b408d74cb9b83435c33f0cac20951f7c9a5e1a6a3da6dcaf45b score.ndjson
+25 proof terms present. Axioms: Classical.choice, Quot.sound, propext
+Lean default kernel accepts the solution
+checked 4108 declarations
+79081ba3886189d6d4b55ba8e03636c63b2218154ee702d1d1fe4f2a78b0912f run-1.json
+79081ba3886189d6d4b55ba8e03636c63b2218154ee702d1d1fe4f2a78b0912f run-2.json
+Reproduced 44 bank runs and 366 rejected transactions twice.
+Score verification passed.
