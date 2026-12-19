@@ -6,6 +6,12 @@ Five synthetic observers signed reports tied to different rescalings of the same
 
 Can more reports break that deadlock? A separate Lean model shows when they can. Open [the offline explorer](proof/five/explorer.html) from the extracted files to change the reports, or run the examples below.
 
+## Solana devnet lab
+
+[Read the white paper](devnet/site/Aura-V11-Whitepaper.pdf) · [Try the deployed classifier](https://markets.foundraaura.com/research/settlement/v11/) · [Verify the lab and seven transactions](devnet/README.md)
+
+This companion tag adds a stateless implementation of both decision rules to the [research release](https://github.com/Foundra-Labs/Aura/releases/tag/aura-v11-reserve-research-v1). It accepts synthetic reports and returns classifications. It does not enroll observers or handle funds. The original payment tests below run in local banks.
+
 ## Try it with Node 24
 
 No package installation, wallet or network connection is needed for these commands.
@@ -63,6 +69,6 @@ The original export contains 95 named proof terms. The supplemental check covers
 
 ## Credit and contribute
 
-Please cite **Foundra Labs LLC, Aura V11, reserve observers and settlement under correlated evidence**, version `aura-v11-reserve-research-v1`. See [reuse, acknowledgments and source licenses](NOTICE.md). Visible credit is welcome. The MIT notice requirement is in [LICENSE](LICENSE).
+Please cite **Foundra Labs LLC, Aura V11, reserve observers and settlement under correlated evidence**, version `aura-v11-devnet-lab-v1`. See [reuse, acknowledgments and source licenses](NOTICE.md). Visible credit is welcome. The MIT notice requirement is in [LICENSE](LICENSE).
 
 Reproductions, counterexamples and ports are welcome in the [Aura issue tracker](https://github.com/Foundra-Labs/Aura/issues). Include the version, command, tool versions, expected result and actual result. Use synthetic reports and omit personal information, signing material and wallet credentials.

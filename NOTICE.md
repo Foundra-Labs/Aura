@@ -4,7 +4,7 @@ Foundra Labs LLC maintains Aura. The Foundra portions of this release are offere
 
 ## Suggested credit
 
-> Based on Aura V11 by Foundra Labs LLC. Reserve observers and settlement under correlated evidence. Source at https://github.com/Foundra-Labs/Aura, version `aura-v11-reserve-research-v1`.
+> Based on Aura V11 by Foundra Labs LLC. Reserve observers and settlement under correlated evidence. Source at https://github.com/Foundra-Labs/Aura, version `aura-v11-devnet-lab-v1`.
 
 A public acknowledgment in a README, paper, acknowledgments page or credits screen is appreciated and optional. The [citation metadata](CITATION.cff) provides a machine-readable entry. Please identify your changes so readers can distinguish a derivative from the tested release. Reuse does not imply Foundra endorses a product or has verified it.
 

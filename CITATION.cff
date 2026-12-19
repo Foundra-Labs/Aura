@@ -4,7 +4,7 @@ type: software
 title: "Aura V11: Reserve observers and settlement under correlated evidence"
 authors:
   - name: "Foundra Labs LLC"
-version: "aura-v11-reserve-research-v1"
+version: "aura-v11-devnet-lab-v1"
 repository-code: "https://github.com/Foundra-Labs/Aura"
 license: MIT
 abstract: >-

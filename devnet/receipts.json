@@ -1,0 +1,71 @@
+{
+  "programAddress": "E3gRw5bkAoQ2CntJy6hnBVHr2HZ6UGqbjH6LmCTUsAct",
+  "storage": "Hsmam1HKiwkqozdA7TH66WaYV1ntgNwCV3mkFmtW2KpA",
+  "sha256": "135befd369c4f5bf3982ee925ad478f9bf74dd426d09c0e00261b690012c9b2c",
+  "deployment": "5zcQMp5fzbjRcHkZhYHbyLo7tpta4bAspaedn3Jn1xMTr1y5QPBAp8YsibDroQoAjWhiCmCAwATtQ4qm635A4QQE",
+  "receipts": [
+    {
+      "pattern": "NNYYNNNY----",
+      "nine": 0,
+      "twelve": 0,
+      "signature": "43NSQCzYyhhsdLYinFZFhCod3Pji61XLBZukpxJbiYMEcwXnuZpM6HAZnxfSW2csewQuL8jQPW24KdFmdnSRDL1W",
+      "slot": 534596870,
+      "computeUnits": 1036,
+      "fee": 5000
+    },
+    {
+      "pattern": "NNYYNNNY-YYY",
+      "nine": 0,
+      "twelve": 2,
+      "signature": "4uLoFi3UC9JDyPvgGGDDmtmyXNTzEfYiefcMGkeDNi6TsMb9nSeaJuDvxX3px3UQEm6KKGUyN5rzqwE6nh3yyHk3",
+      "slot": 534596873,
+      "computeUnits": 1090,
+      "fee": 5000
+    },
+    {
+      "pattern": "TTTNNYNYY---",
+      "nine": 0,
+      "twelve": 6,
+      "signature": "hvQHoxXyTbNgYiro4qpcdFj2uxA3uGDuQQ6go39qVU1gUb4ZYD5KwnUGJ3zNZwuhHeSApEvBUsZvpnBBUCL4nG1",
+      "slot": 534596877,
+      "computeUnits": 1134,
+      "fee": 5000
+    },
+    {
+      "pattern": "YNTYNTYYN---",
+      "nine": 2,
+      "twelve": 2,
+      "signature": "32hbCWWytPyfvduH9hYHuso5BfoVL52PTQQjAq4Aa1mxYZcYx7xQBvaLYSnkW1vNgsm4da19Y5j1jgcsM3sNSUrd",
+      "slot": 534596880,
+      "computeUnits": 1526,
+      "fee": 5000
+    },
+    {
+      "pattern": "YYYYYYNNNNN-",
+      "nine": 0,
+      "twelve": 0,
+      "signature": "39WEfV2s6trvh4BtyPRyMCm2Dq3JGuYjm181SceXLKmM9Sj2gCmJYtMjiZvwpoC6E3ebgJfUCTGWgzmeDGnH8CxE",
+      "slot": 534596885,
+      "computeUnits": 1123,
+      "fee": 5000
+    },
+    {
+      "pattern": "YYYYYYNNNNNN",
+      "nine": 0,
+      "twelve": 3,
+      "signature": "VVsTgw6k1ovXhxptZKnchq4kEVTX4fTwLiibEnh2tcdePQFW5tp9NacLAuvt4KvH2Bxc2HyqW6enpT5KAFSofuf",
+      "slot": 534596888,
+      "computeUnits": 1158,
+      "fee": 5000
+    },
+    {
+      "pattern": "NNYNNYNNY---",
+      "nine": 3,
+      "twelve": 3,
+      "signature": "66z8q7JzFAwTdae5UVvZaoKzeTc8xKBKmwxpj7NEsjJMtieKAjnDJwanmGpkse8VxnYEUVh23CjfaHFdLYvLWtpT",
+      "slot": 534596892,
+      "computeUnits": 1516,
+      "fee": 5000
+    }
+  ]
+}
