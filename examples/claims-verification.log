@@ -1,0 +1,10 @@
+ℹ [257/258] Built Foundra.AuraFiveClaimChecks (1.2s)
+info: Foundra/AuraFiveClaimChecks.lean:34:0: 'Foundra.AuraFive.ClaimChecks.uniqueTieStillPending' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Foundra/AuraFiveClaimChecks.lean:35:0: 'Foundra.AuraFive.ClaimChecks.uniqueTieBlocksRelease' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Foundra/AuraFiveClaimChecks.lean:36:0: 'Foundra.AuraFive.ClaimChecks.sameReportsDifferentRules' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (258 jobs).
+47ffca4ba08a013840a524fcaa915339c29f42ad68753517ab42dc6a51bcef8b claims.ndjson
+3 proof terms present. Axioms: Classical.choice, Quot.sound, propext
+Lean default kernel accepts the solution
+[anonymous]:thmDecl Foundra.AuraFive.feasibleExact: lean4lean took 3117
+checked 3029 declarations

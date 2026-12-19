@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If Aura helps your research, software or product, please cite Foundra Labs LLC and the version you used."
+type: software
+title: "Aura V11: Reserve observers and settlement under correlated evidence"
+authors:
+  - name: "Foundra Labs LLC"
+version: "aura-v11-reserve-research-v1"
+repository-code: "https://github.com/Foundra-Labs/Aura"
+license: MIT
+abstract: >-
+  Reproducible Lean proofs, local Solana settlement tests and a separate
+  reserve observer model for decisions under correlated reporting errors.
+  The guarantees depend on explicit limits on which observations can be wrong.
+keywords:
+  - Lean
+  - Solana
+  - oracle
+  - correlated errors
+  - formal verification
+  - prediction markets

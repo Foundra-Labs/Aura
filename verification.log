@@ -1,0 +1,68 @@
+3da7d517dcdc322da1b84c661df58311bad3c5b556e02ca0f5fdd9a0a9c05a33 aura-five.so
+84c6c15e1a99e88052469beb51e0a614256eda7445d597cd85466bd0013e3877 aura-enforce.so
+018b1804966eb92354e6360310221933ebdeddae08c01b4d3fb63fc9b996a4d6 aura-earned.so
+c99583e5693c7d48460a0075d8c2f064e16159e2d5c1206e0223114ac553ab71 bank.json
+acb7ac539a0926144ff6dec0d5fa0bb173054d0fce9808b4a68aece9a1ebc1c0 witness.json
+6cf9206b99a43dcd8dfeccd0de500b43655d53a7538d07ae8af1f35cdfc313a2 audit.json
+553fdcf8b57ed8e47fb74ec866f547efc135245a6a0196af6eff09ee928a67e1 receipts.json
+f54fcec5912f14c88bd5fc041eabb31ffee4c6f04c3bebc656c60c156da32b2b grid.json
+a14a16362d732fe21fab5692720bf91df3fefa6d4a486f0ea6704d2de9adacc1 reserve.json
+✔ [267/272] Built Foundra.AuraFiveReserve (2.1s)
+✔ [269/272] Built Foundra.AuraFiveBoundary (1.8s)
+✔ [271/272] Built Foundra.AuraFiveCheck (1.1s)
+Build completed successfully (272 jobs).
+[lean-svm] Compiled Foundra.AuraFive.entrypoint (sBPF v3)
+  instructions : 4726 (helpers: 72)
+  .text size   : 37808 bytes
+  .rodata size : 0 bytes
+  stack frame  : 280 bytes (spills: 142)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 38144 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 631 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 38144 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-five.so
+3da7d517dcdc322da1b84c661df58311bad3c5b556e02ca0f5fdd9a0a9c05a33 aura-five.so
+[lean-svm] Compiled Foundra.AuraEnforce.entrypoint (sBPF v3)
+  instructions : 4726 (helpers: 72)
+  .text size   : 37808 bytes
+  .rodata size : 0 bytes
+  stack frame  : 280 bytes (spills: 142)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 38144 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 631 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 38144 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-enforce.so
+84c6c15e1a99e88052469beb51e0a614256eda7445d597cd85466bd0013e3877 aura-enforce.so
+[lean-svm] Compiled Foundra.AuraEarned.entrypoint (sBPF v3)
+  instructions : 529 (helpers: 4)
+  .text size   : 4232 bytes
+  .rodata size : 0 bytes
+  stack frame  : 56 bytes (spills: 11)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 4568 bytes
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 89 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 4568 B, 0 unverified peephole rewrites)
+  output       : <build>/aura-earned.so
+018b1804966eb92354e6360310221933ebdeddae08c01b4d3fb63fc9b996a4d6 aura-earned.so
+bd2009ef1a70359366593f95ac97c9f2ca837027c261a6cd104433735c7e359b five.ndjson
+95 proof terms present. Axioms: Classical.choice, Quot.sound, propext
+Lean default kernel accepts the solution
+[anonymous]:thmDecl Foundra.AuraFive.feasibleExact: lean4lean took 3960
+[anonymous]:thmDecl _private.Foundra.AuraProvenanceMessage.0.Foundra.AuraProvenance.Message.filled: lean4lean took 1866
+[anonymous]:thmDecl Foundra.AuraFive.Witness.funded: lean4lean took 1009
+checked 6734 declarations
+6cf9206b99a43dcd8dfeccd0de500b43655d53a7538d07ae8af1f35cdfc313a2 audit.json
+Matched six Lean examples to signed disclosures and simulation results, plus five V10 controls.
+f54fcec5912f14c88bd5fc041eabb31ffee4c6f04c3bebc656c60c156da32b2b grid.json
+Checked 262144 simulator grids and 591360 compatible worlds.
+a14a16362d732fe21fab5692720bf91df3fefa6d4a486f0ea6704d2de9adacc1 reserve.json
+Checked 16777216 reserve views and 19525632 compatible worlds with 0 incorrect decisions.
+Verified 9 enrollments, 32 observations and 64 P-256 endorsements.
+c99583e5693c7d48460a0075d8c2f064e16159e2d5c1206e0223114ac553ab71 bank.json
+c99583e5693c7d48460a0075d8c2f064e16159e2d5c1206e0223114ac553ab71 bank.json
+acb7ac539a0926144ff6dec0d5fa0bb173054d0fce9808b4a68aece9a1ebc1c0 witness.json
+Reproduced 42 bank runs and 7476 rejected transactions twice.
+V11 verification passed.
