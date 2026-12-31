@@ -1,0 +1,50 @@
+{
+  "format": "foundra-aura/upcoming-evidence/v1",
+  "terms": {
+    "format": "foundra-aura/upcoming-terms/v1",
+    "id": "usgs-weekly-2026-12-21",
+    "category": "Earth science",
+    "question": "Will the USGS catalog record at least one M6.0+ earthquake worldwide in the UTC week starting 2026-12-21?",
+    "sourceLabel": "U.S. Geological Survey · Earthquake Catalog",
+    "sourceUrl": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-12-21T00%3A00%3A00.000Z&endtime=2026-12-27T23%3A59%3A59.999Z&minmagnitude=6&eventtype=earthquake&orderby=time-asc&limit=20000&offset=1",
+    "closesAt": "2026-12-21T00:00:00.000Z",
+    "resolvesAfter": "2026-12-31T00:00:00.000Z",
+    "captureThrough": "2027-01-07T00:00:00.000Z",
+    "rule": "Use earthquake origin times from Monday 00:00 UTC through the final millisecond before the next Monday. Wait 72 hours after the week ends and use the first valid archived, complete USGS catalog response. One or more reviewed earthquakes of magnitude 6.0 or greater resolves Yes. A complete empty response resolves No. Unreviewed candidates, unavailable or ambiguous evidence stay unresolved.",
+    "ruleData": {
+      "parserVersion": "usgs-weekly-magnitude-geojson-v1",
+      "provider": "USGS Earthquake Catalog FDSN GeoJSON",
+      "sourceUrl": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-12-21T00%3A00%3A00.000Z&endtime=2026-12-27T23%3A59%3A59.999Z&minmagnitude=6&eventtype=earthquake&orderby=time-asc&limit=20000&offset=1",
+      "query": {
+        "format": "geojson",
+        "starttime": "2026-12-21T00:00:00.000Z",
+        "endtime": "2026-12-27T23:59:59.999Z",
+        "minmagnitude": "6",
+        "eventtype": "earthquake",
+        "orderby": "time-asc",
+        "limit": "20000",
+        "offset": "1"
+      },
+      "geography": "worldwide",
+      "weekStartsAt": "2026-12-21T00:00:00.000Z",
+      "weekEndsBefore": "2026-12-28T00:00:00.000Z",
+      "reviewDelayDays": 3,
+      "closesAt": "2026-12-21T00:00:00.000Z",
+      "resolvesAfter": "2026-12-31T00:00:00.000Z",
+      "captureThrough": "2027-01-07T00:00:00.000Z",
+      "archiveSelection": "first valid exact-query response generated and captured in the collection window",
+      "completeness": "HTTP 200 GeoJSON with matching query, first page, and fewer than 20000 events",
+      "reviewSelection": "all queried candidates must have reviewed status",
+      "eventTime": "properties.time in Unix milliseconds",
+      "magnitude": "preferred catalog magnitude in properties.mag, greater than or equal to 6.0",
+      "maxBytes": 2097152,
+      "unavailable": "unresolved"
+    }
+  },
+  "termsSha256": "6983530432fcf2fce279771faaf22ff05c2d57325da782b0474720283941a0aa",
+  "capturedAt": "2026-12-31T02:42:50.343Z",
+  "evidenceSha256": "b9ddbf07edcfc339124c2fa7de06dc21e530fe469e6ad4693a45071718578ded",
+  "captureBase64": "eyJ0eXBlIjoiRmVhdHVyZUNvbGxlY3Rpb24iLCJtZXRhZGF0YSI6eyJnZW5lcmF0ZWQiOjE3OTg2ODQ5NzAwMDAsInVybCI6Imh0dHBzOi8vZWFydGhxdWFrZS51c2dzLmdvdi9mZHNud3MvZXZlbnQvMS9xdWVyeT9mb3JtYXQ9Z2VvanNvbiZzdGFydHRpbWU9MjAyNi0xMi0yMVQwMCUzQTAwJTNBMDAuMDAwWiZlbmR0aW1lPTIwMjYtMTItMjdUMjMlM0E1OSUzQTU5Ljk5OVombWlubWFnbml0dWRlPTYmZXZlbnR0eXBlPWVhcnRocXVha2Umb3JkZXJieT10aW1lLWFzYyZsaW1pdD0yMDAwMCZvZmZzZXQ9MSIsInRpdGxlIjoiVVNHUyBFYXJ0aHF1YWtlcyIsInN0YXR1cyI6MjAwLCJhcGkiOiIyLjkuMCIsImxpbWl0IjoyMDAwMCwib2Zmc2V0IjoxfSwiZmVhdHVyZXMiOltdfQ==",
+  "verdict": "no",
+  "displayValue": "0 reviewed M6.0+ earthquakes"
+}
